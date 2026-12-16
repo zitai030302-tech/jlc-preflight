@@ -1,0 +1,240 @@
+"""BOM / CPL (pick & place) parsing: CSV and minimal XLSX via stdlib."""
+from __future__ import annotations
+
+import csv
+import io
+import re
+import zipfile
+from dataclasses import dataclass, field
+from xml.etree import ElementTree
+
+
+def decode_bytes(data: bytes) -> str:
+    for enc in ("utf-8-sig", "gb18030", "latin-1"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("latin-1", "replace")
+
+
+def read_table(filename: str, data: bytes) -> list[dict[str, str]]:
+    """Return rows as dicts keyed by original header text."""
+    if filename.lower().endswith(".xlsx"):
+        rows = _read_xlsx(data)
+    else:
+        text = decode_bytes(data)
+        # Strip comment lines (KiCad .pos starts with "# ...").
+        lines = []
+        for ln in text.splitlines():
+            stripped = ln.lstrip()
+            if stripped.startswith("#"):
+                # KiCad .pos header itself starts with "# Ref Val ...".
+                content = stripped.lstrip("#").strip()
+                if re.search(r"\b(ref|designator|posx)\b", content, re.I):
+                    lines.append(content)
+                continue
+            lines.append(ln)
+        sample = "\n".join(lines[:20])
+        first = next((ln for ln in lines if ln.strip()), "")
+        if not any(c in first for c in ",\t;") and len(first.split()) >= 4:
+            # Whitespace-delimited table (Altium pick-place report).
+            # "Mid X"/"Mid Y"/"Ref X" contain spaces; normalise them first.
+            norm = re.sub(r"\b(Mid|Ref|Pad) ([XY])\b", r"\1_\2",
+                          "\n".join(lines), flags=re.I)
+            rows = [ln.split() for ln in norm.splitlines() if ln.strip()]
+        else:
+            try:
+                dialect = csv.Sniffer().sniff(sample, delimiters=",\t;")
+            except csv.Error:
+                dialect = csv.excel
+            rows = list(csv.reader(io.StringIO("\n".join(lines)), dialect))
+    rows = [r for r in rows if any(c.strip() for c in r)]
+    if not rows:
+        return []
+    # Header = first row containing a recognisable keyword, else first row.
+    header_idx = 0
+    for i, r in enumerate(rows[:10]):
+        joined = " ".join(r).lower()
+        if any(k in joined for k in ("designator", "位号", "comment", "footprint",
+                                      "封装", "quantity", "数量", "rotation",
+                                      "mid x", "mid_x", "posx", "layer", "rot")) \
+                or re.search(r"\bref\b", joined):
+            header_idx = i
+            break
+    header = [h.strip() for h in rows[header_idx]]
+    out = []
+    for r in rows[header_idx + 1:]:
+        out.append({header[i]: (r[i].strip() if i < len(r) else "")
+                    for i in range(len(header))})
+    return out
+
+
+def _read_xlsx(data: bytes) -> list[list[str]]:
+    zf = zipfile.ZipFile(io.BytesIO(data))
+    shared: list[str] = []
+    if "xl/sharedStrings.xml" in zf.namelist():
+        root = ElementTree.fromstring(zf.read("xl/sharedStrings.xml"))
+        ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        for si in root.findall("m:si", ns):
+            shared.append("".join(t.text or "" for t in si.iter()
+                                  if t.tag.endswith("}t")))
+    sheet_name = next((n for n in zf.namelist()
+                       if re.match(r"xl/worksheets/sheet\d+\.xml", n)), None)
+    if not sheet_name:
+        return []
+    root = ElementTree.fromstring(zf.read(sheet_name))
+    rows: list[list[str]] = []
+    for row in root.iter():
+        if not row.tag.endswith("}row"):
+            continue
+        cells: dict[int, str] = {}
+        for c in row:
+            if not c.tag.endswith("}c"):
+                continue
+            ref = c.get("r", "")
+            col = 0
+            for ch in re.match(r"[A-Z]+", ref).group(0) if re.match(r"[A-Z]+", ref) else "":
+                col = col * 26 + (ord(ch) - 64)
+            v = next((e.text for e in c if e.tag.endswith("}v")), None)
+            if c.get("t") == "s" and v is not None:
+                v = shared[int(v)] if int(v) < len(shared) else ""
+            elif c.get("t") == "inlineStr":
+                v = "".join(t.text or "" for t in c.iter() if t.tag.endswith("}t"))
+            cells[col - 1] = v or ""
+        if cells:
+            rows.append([cells.get(i, "") for i in range(max(cells) + 1)])
+    return rows
+
+
+_COLUMN_RULES: list[tuple[str, list[str]]] = [
+    ("designator", ["designator", "位号", "refdes", "reference", "标号", "ref"]),
+    ("quantity", ["quantity", "qty", "数量", "用量"]),
+    ("value", ["comment", "value", "值", "型号", "规格", "description", "描述"]),
+    ("footprint", ["footprint", "封装", "package"]),
+    ("lcsc", ["lcsc", "立创编号", "立创商城", "jlcpcb part", "supplier part",
+              "供应商编号", "供应商料号", "嘉立创编号", "物料编号", "料号"]),
+    ("layer", ["layer", "side", "贴装层", "层", "面别"]),
+    ("rotation", ["rotation", "rotate", "rot", "角度", "旋转"]),
+    ("x", ["mid x", "mid_x", "posx", "pos x", "x坐标", "center-x", "center x"]),
+    ("y", ["mid y", "mid_y", "posy", "pos y", "y坐标", "center-y", "center y"]),
+]
+
+
+def map_columns(headers: list[str]) -> dict[str, str]:
+    """Map logical field -> actual header (first match wins, exact-ish first)."""
+    mapping: dict[str, str] = {}
+    lowered = {h: h.lower().strip() for h in headers}
+    for field_name, keys in _COLUMN_RULES:
+        for h, low in lowered.items():
+            if h in mapping.values():
+                continue
+            if any((low == k or low.startswith(k))
+                   and not (k in ("ref", "rot") and low not in (k, "reference",
+                                                                "rotation"))
+                   for k in keys):
+                mapping[field_name] = h
+                break
+        if field_name not in mapping:
+            for h, low in lowered.items():
+                if h in mapping.values():
+                    continue
+                if any(k in low for k in keys if len(k) > 3 or k in
+                       ("位号", "数量", "封装", "角度", "旋转", "料号")):
+                    mapping[field_name] = h
+                    break
+    # bare "x"/"y" headers for CPL
+    for axis in ("x", "y"):
+        if axis not in mapping:
+            for h, low in lowered.items():
+                if low == axis and h not in mapping.values():
+                    mapping[axis] = h
+    return mapping
+
+
+def split_designators(cell: str) -> list[str]:
+    parts = re.split(r"[,;、\s]+", cell.strip())
+    return [p for p in parts if p]
+
+
+@dataclass
+class BomInfo:
+    filename: str
+    rows: int = 0
+    columns: dict[str, str] = field(default_factory=dict)
+    designators: list[str] = field(default_factory=list)
+    missing_lcsc: list[str] = field(default_factory=list)
+    qty_mismatch: list[str] = field(default_factory=list)
+    duplicates: list[str] = field(default_factory=list)
+    total_qty: int = 0
+    dnp_rows: int = 0
+
+
+@dataclass
+class CplInfo:
+    filename: str
+    rows: int = 0
+    columns: dict[str, str] = field(default_factory=dict)
+    designators: list[str] = field(default_factory=list)
+    top_count: int = 0
+    bottom_count: int = 0
+    missing_rotation: int = 0
+    duplicates: list[str] = field(default_factory=list)
+
+
+def parse_bom(filename: str, data: bytes) -> BomInfo:
+    rows = read_table(filename, data)
+    info = BomInfo(filename=filename, rows=len(rows))
+    if not rows:
+        return info
+    info.columns = map_columns(list(rows[0].keys()))
+    seen: dict[str, int] = {}
+    for r in rows:
+        des = split_designators(r.get(info.columns.get("designator", ""), ""))
+        qty_raw = r.get(info.columns.get("quantity", ""), "")
+        try:
+            qty = int(float(qty_raw)) if qty_raw else len(des)
+        except ValueError:
+            qty = len(des)
+        blob = " ".join(r.values()).lower()
+        if des and (qty == 0 or "dnp" in blob or "不贴" in blob
+                    or "空贴" in blob):
+            info.dnp_rows += 1
+            continue
+        info.designators.extend(des)
+        for d in des:
+            seen[d] = seen.get(d, 0) + 1
+        info.total_qty += qty
+        if des and qty != len(des):
+            info.qty_mismatch.append(
+                f"{','.join(des[:4])} 数量列={qty} 但位号 {len(des)} 个")
+        lcsc = r.get(info.columns.get("lcsc", ""), "") if "lcsc" in info.columns else ""
+        if des and not lcsc.strip():
+            label = r.get(info.columns.get("value", ""), "") or ",".join(des[:3])
+            info.missing_lcsc.append(label)
+    info.duplicates = sorted(d for d, n in seen.items() if n > 1)
+    return info
+
+
+def parse_cpl(filename: str, data: bytes) -> CplInfo:
+    rows = read_table(filename, data)
+    info = CplInfo(filename=filename, rows=len(rows))
+    if not rows:
+        return info
+    info.columns = map_columns(list(rows[0].keys()))
+    seen: dict[str, int] = {}
+    for r in rows:
+        des = split_designators(r.get(info.columns.get("designator", ""), ""))
+        info.designators.extend(des)
+        for d in des:
+            seen[d] = seen.get(d, 0) + 1
+        layer = r.get(info.columns.get("layer", ""), "").lower()
+        if layer in ("t", "top", "顶层", "正面") or "top" in layer or "顶" in layer:
+            info.top_count += len(des) or 1
+        elif layer in ("b", "bottom", "底层", "反面") or "bot" in layer or "底" in layer:
+            info.bottom_count += len(des) or 1
+        rot = r.get(info.columns.get("rotation", ""), "")
+        if "rotation" in info.columns and rot.strip() == "":
+            info.missing_rotation += 1
+    info.duplicates = sorted(d for d, n in seen.items() if n > 1)
+    return info

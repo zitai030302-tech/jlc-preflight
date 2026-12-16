@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>嘉立创打板前检查 · jlc-preflight</title>
+<meta name="description" content="把 Gerber 压缩包拖进来，下单前 10 秒查图层、板框、钻孔、线宽、BOM 与坐标文件。全部本地运行，文件不上传。">
+<style>
+  :root{--bg:#eef1f6;--card:#fff;--ink:#17202e;--muted:#667085;--line:#e6eaf0;
+        --green:#16a34a;--amber:#d97706;--red:#dc2626;--blue:#2563eb;--navy:#0f1e3d}
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+       background:var(--bg);color:var(--ink);margin:0;-webkit-font-smoothing:antialiased}
+  .hero{background:linear-gradient(135deg,#0f1e3d 0%,#173a75 60%,#1d5bbf 100%);
+        color:#fff;padding:44px 20px 84px}
+  .hero .wrap{max-width:820px;margin:0 auto}
+  .hero h1{font-size:32px;margin:0 0 10px;letter-spacing:.5px}
+  .hero p{margin:0;color:#c7d7f5;line-height:1.75;font-size:16px;max-width:640px}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .badge{border:1px solid rgba(255,255,255,.35);color:#eaf1ff;border-radius:999px;
+         padding:4px 12px;font-size:13px;background:rgba(255,255,255,.08)}
+  .badge b{color:#7ee2a8}
+  .main{max-width:820px;margin:-58px auto 0;padding:0 16px 40px}
+  .panel{background:var(--card);border-radius:18px;box-shadow:0 10px 34px rgba(15,30,61,.13);
+         padding:24px}
+  #drop{border:2px dashed #b9c6da;border-radius:14px;padding:40px 18px;text-align:center;
+        cursor:pointer;transition:.15s;background:#fbfcfe}
+  #drop:hover{border-color:var(--blue)}
+  #drop.over{border-color:var(--blue);background:#eff6ff;transform:scale(1.005)}
+  #drop .big{font-size:19px;font-weight:700}
+  #drop .small{color:var(--muted);font-size:13.5px;margin-top:9px;line-height:1.75}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;justify-content:center}
+  button{border:0;border-radius:10px;padding:11px 18px;font-size:15px;font-weight:600;
+         cursor:pointer;transition:.15s}
+  button:hover{opacity:.92}
+  button:active{transform:translateY(1px)}
+  .btn-primary{background:var(--blue);color:#fff}
+  .btn-ghost{background:#eef2f8;color:var(--navy)}
+  .checks{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:18px}
+  .checks span{background:#f1f5fb;color:#3c4c66;border-radius:8px;padding:5px 11px;font-size:13px}
+  #error{display:none;margin-top:16px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;
+         border-radius:12px;padding:13px 16px;font-size:14.5px;line-height:1.6}
+  #result{display:none;margin-top:20px}
+  .score-row{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+  .ring{--p:0;--c:var(--green);width:128px;height:128px;border-radius:50%;flex:none;
+        background:conic-gradient(var(--c) calc(var(--p)*1%),#e8edf4 0);
+        display:flex;align-items:center;justify-content:center}
+  .ring .inner{width:102px;height:102px;border-radius:50%;background:#fff;
+        display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .num{font-size:42px;font-weight:800;line-height:1}
+  .ring .of{font-size:12px;color:#98a2b3;margin-top:2px}
+  .grade{font-size:21px;font-weight:800;margin:0 0 6px}
+  .meta{color:var(--muted);font-size:14px;line-height:1.7;word-break:break-all}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .chip{border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
+  .chip.fail{background:#fee2e2;color:#b91c1c}.chip.warn{background:#fef3c7;color:#92400e}
+  .chip.pass{background:#dcfce7;color:#166534}.chip.info{background:#e0e7ff;color:#3730a3}
+  ul{list-style:none;padding:0;margin:16px 0 4px}
+  li{display:flex;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
+  li:last-child{border-bottom:0}
+  li b{font-size:15px}
+  li p{margin:4px 0 0;color:var(--muted);font-size:13.5px;line-height:1.65}
+  .tag{flex:none;height:fit-content;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+  .fail .tag{background:#fee2e2;color:#b91c1c}.warn .tag{background:#fef3c7;color:#92400e}
+  .pass .tag{background:#dcfce7;color:#166534}.info .tag{background:#e0e7ff;color:#3730a3}
+  .result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .foot{color:#98a2b3;font-size:12.5px;margin-top:26px;line-height:1.8;text-align:center}
+  .foot a{color:#667085}
+  @media (max-width:560px){
+    .hero{padding:32px 18px 76px}.hero h1{font-size:26px}
+    .panel{padding:18px}#drop{padding:30px 12px}
+    .ring{width:108px;height:108px}.ring .inner{width:86px;height:86px}
+    .ring .num{font-size:36px}.actions button{flex:1 1 auto;white-space:nowrap;padding:11px 10px;font-size:14px}
+  }
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <h1>嘉立创打板前检查</h1>
+  <p>把 Gerber 压缩包拖进来，下单前 10 秒查一遍：图层齐不齐、板框有没有、钻孔合不合规、
+     线宽够不够、BOM 和坐标文件对不对得上，生成一张能截图分享的报告卡。</p>
+  <div class="badges">
+    <span class="badge"><b>●</b> 全部本地运行，文件不上传</span>
+    <span class="badge">零安装 · 断网可用</span>
+    <span class="badge">开源 MIT</span>
+  </div>
+</div></header>
+
+<div class="main">
+  <div class="panel">
+    <div id="drop" role="button" tabindex="0" aria-label="选择或拖放 Gerber 文件">
+      <div class="big">拖放 Gerber .zip 到这里，或点击选择</div>
+      <div class="small">BOM / 坐标文件（CSV）可以一起拖；也可以直接拖一堆 Gerber 文件<br>
+      支持立创EDA / KiCad / Altium 导出的常见命名与 X2 属性</div>
+    </div>
+    <input type="file" id="picker" multiple
+           accept=".zip,.csv,.txt,.pos,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gtp,.gbp,.gko,.gm1,.drl,.gbr" hidden>
+    <div class="actions">
+      <button class="btn-primary" id="pickBtn">选择文件</button>
+      <button class="btn-ghost" id="demoGood">试试示例：好板</button>
+      <button class="btn-ghost" id="demoBad">试试示例：坏板</button>
+    </div>
+    <div class="checks">
+      <span>图层完整性</span><span>板框与尺寸</span><span>钻孔孔径</span>
+      <span>最细走线估算</span><span>BOM 立创编号</span><span>BOM×坐标位号对齐</span>
+    </div>
+    <div id="error" role="alert"></div>
+    <div id="result"></div>
+  </div>
+  <p class="foot">jlc-preflight · 开源本地工具 ·
+    <a href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a><br>
+    非嘉立创官方工具，最终以嘉立创工程审核为准 ·
+    工艺阈值来源：<a href="https://www.jlc.com/portal/vtechnology.html">嘉立创工艺能力页</a></p>
+</div>
+
+<script>
+"use strict";
+/* ================= minimal ZIP reader (store + deflate) ================= */
+async function parseZip(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= 0 && i > buf.byteLength - 66000; i--){
+    if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("不是有效的 zip 文件（可能已损坏，或其实是改了后缀的其他格式）");
+  const count = dv.getUint16(eocd + 10, true);
+  if (count === 0xffff) throw new Error("暂不支持 zip64 压缩包，请重新打包为普通 zip");
+  let off = dv.getUint32(eocd + 16, true);
+  const files = [];
+  const utf8 = new TextDecoder("utf-8"), gbk = new TextDecoder("gb18030");
+  for (let n = 0; n < count; n++){
+    if (off + 46 > buf.byteLength || dv.getUint32(off, true) !== 0x02014b50)
+      throw new Error("zip 目录损坏，无法读取");
+    const flags = dv.getUint16(off + 8, true);
+    const method = dv.getUint16(off + 10, true);
+    const compSize = dv.getUint32(off + 20, true);
+    const rawSize = dv.getUint32(off + 24, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const commentLen = dv.getUint16(off + 32, true);
+    const localOff = dv.getUint32(off + 42, true);
+    if (compSize === 0xffffffff || rawSize === 0xffffffff)
+      throw new Error("暂不支持 zip64 压缩包，请重新打包为普通 zip");
+    if (flags & 1) throw new Error("压缩包已加密，请提供未加密的 zip");
+    // Filename encoding: bit 11 = UTF-8, otherwise often GBK on Windows.
+    const nameBytes = u8.subarray(off + 46, off + 46 + nameLen);
+    const name = (flags & 0x800 ? utf8 : gbk).decode(nameBytes);
+    const lNameLen = dv.getUint16(localOff + 26, true);
+    const lExtraLen = dv.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const comp = u8.subarray(dataStart, dataStart + compSize);
+    let data;
+    if (method === 0) data = comp.slice();
+    else if (method === 8){
+      if (typeof DecompressionStream === "undefined")
+        throw new Error("当前浏览器不支持本地解压，请换 Chrome/Edge/Safari 新版，或用命令行版");
+      const stream = new Blob([comp]).stream()
+        .pipeThrough(new DecompressionStream("deflate-raw"));
+      data = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else throw new Error("不支持的 zip 压缩方式（method=" + method + "）");
+    if (!name.endsWith("/")) files.push({name, data});
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return files;
+}
+function decodeText(bytes){
+  const text = new TextDecoder("utf-8").decode(bytes);
+  // GBK-encoded Chinese CSVs decode to many replacement chars under UTF-8.
+  const bad = (text.match(/\uFFFD/g) || []).length;
+  if (bad > 2 && bad > text.length / 200)
+    return new TextDecoder("gb18030").decode(bytes);
+  return text;
+}
+
+/* ================= layer identification ================= */
+const EXT_MAP = {".gtl":"top_copper",".gbl":"bottom_copper",".gts":"top_mask",
+  ".gbs":"bottom_mask",".gto":"top_silk",".gbo":"bottom_silk",".gtp":"top_paste",
+  ".gbp":"bottom_paste",".gpt":"top_paste",".gpb":"bottom_paste",
+  ".gko":"outline",".gm1":"outline",".gml":"outline",".gmb":"outline",
+  ".drl":"drill",".xln":"drill",".exc":"drill",".nc":"drill"};
+const LABELS = {top_copper:"顶层铜箔",bottom_copper:"底层铜箔",inner_copper:"内层铜箔",
+  top_mask:"顶层阻焊",bottom_mask:"底层阻焊",top_silk:"顶层丝印",bottom_silk:"底层丝印",
+  top_paste:"顶层钢网",bottom_paste:"底层钢网",outline:"板框/外形",drill:"钻孔",other:"未识别"};
+const NAME_RULES = [
+  [/f[_-]?silkscreen|top.*(silk|legend)|顶层丝印|顶层字符/,"top_silk"],
+  [/b[_-]?silkscreen|bot.*(silk|legend)|底层丝印|底层字符/,"bottom_silk"],
+  [/f[_-]?paste|top.*(paste|stencil)|顶层钢网|顶层锡膏/,"top_paste"],
+  [/b[_-]?paste|bot.*(paste|stencil)|底层钢网|底层锡膏/,"bottom_paste"],
+  [/f[_-]?mask|top.*(mask|solder)|顶层阻焊|顶层防焊/,"top_mask"],
+  [/b[_-]?mask|bot.*(mask|solder)|底层阻焊|底层防焊/,"bottom_mask"],
+  [/outline|board.?shape|profile|edge.?cuts?|板框|外形|边框/,"outline"],
+  [/drill|钻孔/,"drill"],
+  [/f[_-]?cu\b|top.*(layer|copper)|toplayer|顶层/,"top_copper"],
+  [/b[_-]?cu\b|bot.*(layer|copper)|bottomlayer|底层/,"bottom_copper"],
+  [/in\d+[_-]?cu\b|inner|内层/,"inner_copper"]];
+function x2Layer(ff){
+  const parts = ff.toLowerCase().split(",").map(s => s.trim());
+  const head = parts[0], rest = parts.slice(1);
+  const side = rest.includes("top") ? "top" : rest.includes("bot") ? "bot" : null;
+  if (head === "copper"){
+    if (side === "top" || rest[0] === "l1") return "top_copper";
+    if (side === "bot") return "bottom_copper";
+    return "inner_copper";
+  }
+  if (head === "soldermask") return side === "top" ? "top_mask" : side ? "bottom_mask" : null;
+  if (head === "legend") return side === "top" ? "top_silk" : side ? "bottom_silk" : null;
+  if (head === "paste") return side === "top" ? "top_paste" : side ? "bottom_paste" : null;
+  if (head === "profile" || head === "boardoutline") return "outline";
+  if (head === "plated" || head === "nonplated") return "drill";
+  return null;
+}
+function identifyLayer(name, head){
+  const m = head.match(/%TF\.FileFunction,([^*%]+)\*%/i);
+  if (m){ const k = x2Layer(m[1].trim()); if (k) return k; }
+  const lower = name.toLowerCase();
+  for (const ext in EXT_MAP) if (lower.endsWith(ext)) return EXT_MAP[ext];
+  const g = lower.match(/\.g(\d+)$/);
+  if (g && +g[1] >= 1) return "inner_copper";
+  if (/\.gl\d+$/.test(lower)) return "inner_copper";
+  const base = lower.split(/[\\/]/).pop();
+  for (const [re, kind] of NAME_RULES) if (re.test(base)) return kind;
+  return "other";
+}
+
+/* ================= Gerber / Excellon parsing ================= */
+function parseGerber(name, text){
+  const info = {name, layer:identifyLayer(name, text.slice(0,8000)),
+                units:null, bbox:null, minDraw:null,
+                hasX2:text.slice(0,8000).includes("%TF.")};
+  const mo = text.match(/%MO(MM|IN)\*%/);
+  if (mo) info.units = mo[1] === "MM" ? "mm" : "inch";
+  const fs = text.match(/%FS([LT])[AI]X(\d)(\d)Y(\d)(\d)\*%/);
+  const dec = fs ? +fs[3] : 6, intD = fs ? +fs[2] : 4;
+  const omit = fs ? fs[1] : "L", scale = info.units === "inch" ? 25.4 : 1;
+  const coord = raw => {
+    if (raw.includes(".")) return parseFloat(raw) * scale;
+    const sign = raw.startsWith("-") ? -1 : 1;
+    let digits = raw.replace("-","");
+    if (omit === "T") digits = digits.padEnd(intD + dec, "0");
+    if (dec === 0) return sign * parseInt(digits || "0", 10) * scale;
+    digits = digits.padStart(dec + 1, "0");
+    return sign * (parseInt(digits.slice(0,-dec) || "0", 10)
+                 + parseInt(digits.slice(-dec), 10) / 10 ** dec) * scale;
+  };
+  const apertures = {};
+  for (const m of text.matchAll(/%ADD(\d+)([A-Za-z][\w.]*)(?:,([^*%]*))?\*%/g))
+    if (m[2].toUpperCase() === "C" && m[3])
+      apertures[m[1]] = parseFloat(m[3].split("X")[0]) * scale;
+  let cur = null, modalOp = null;
+  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity, any=false;
+  for (const rawBlock of text.split("*")){
+    const block = rawBlock.trim().replace(/^%+|%+$/g,"").trim().split("\n").pop().trim();
+    if (!block) continue;
+    const sel = block.match(/^(?:G54|G55|G56)?D(\d+)$/);
+    if (sel && +sel[1] >= 10){ cur = sel[1]; continue; }
+    let cm = block.match(/(?:X(-?\d+(?:\.\d+)?))?(?:Y(-?\d+(?:\.\d+)?))?(?:I-?[\d.]+)?(?:J-?[\d.]+)?D0([123])$/);
+    if (!cm && modalOp){
+      const mm = block.match(/^(?:G0?[123])?(?:X(-?\d+(?:\.\d+)?))?(?:Y(-?\d+(?:\.\d+)?))?$/);
+      if (mm && (mm[1] || mm[2])) cm = [null, mm[1], mm[2], modalOp];
+    }
+    if (cm && (cm[1] || cm[2])){
+      modalOp = cm[3]; any = true;
+      if (cm[1]){ const v = coord(cm[1]); if (v<minX)minX=v; if (v>maxX)maxX=v; }
+      if (cm[2]){ const v = coord(cm[2]); if (v<minY)minY=v; if (v>maxY)maxY=v; }
+      if (cm[3] === "1" && apertures[cur])
+        info.minDraw = info.minDraw === null ? apertures[cur]
+                                             : Math.min(info.minDraw, apertures[cur]);
+    }
+  }
+  if (any && isFinite(minX) && isFinite(minY)) info.bbox = [minX,minY,maxX,maxY];
+  return info;
+}
+function parseDrill(name, text){
+  const info = {name, tools:{}, used:{}, holes:0, slots:0};
+  const scale = /INCH/i.test(text.slice(0,4000)) ? 25.4 : 1;
+  for (const m of text.matchAll(/^T(\d+)(?:F\d+S\d+)?C([\d.]+)/gm))
+    info.tools[m[1]] = parseFloat(m[2]) * scale;
+  let cur = null, body = false;
+  for (const raw of text.split("\n")){
+    const line = raw.trim().toUpperCase();
+    if (line === "%" || line.startsWith("G90") || line === "G05"){ body = true; continue; }
+    if (line.startsWith("M30") || line === "M02") break;
+    const sel = line.match(/^T(\d+)$/);
+    if (sel){ cur = sel[1]; body = true; continue; }
+    if (!body || !cur) continue;
+    if (line.includes("G85")){ info.slots++; info.holes++; info.used[cur]=(info.used[cur]||0)+1; }
+    else if (/X-?[\d.]+Y-?[\d.]+/.test(line) || /^[XY]-?[\d.]+$/.test(line)){
+      info.holes++; info.used[cur] = (info.used[cur]||0)+1;
+    }
+  }
+  const diams = Object.keys(info.used).map(t => info.tools[t])
+                .filter(v => v !== undefined).sort((a,b)=>a-b);
+  info.minD = diams.length ? diams[0] : null;
+  info.maxD = diams.length ? diams[diams.length-1] : null;
+  return info;
+}
+
+/* ================= BOM / CPL tables ================= */
+function parseDelimited(text, delim){
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++){
+    const ch = text[i];
+    if (quoted){
+      if (ch === '"' && text[i+1] === '"'){ cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === delim){ row.push(cell); cell = ""; }
+    else if (ch === "\n"){ row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (ch !== "\r") cell += ch;
+  }
+  if (cell || row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim()));
+}
+function tableObjects(text){
+  // KiCad .pos: header line starts with "# Ref Val ..."; other # lines are comments.
+  const lines = [];
+  for (const ln of text.split("\n")){
+    const t = ln.trim();
+    if (t.startsWith("#")){
+      const content = t.replace(/^#+/, "").trim();
+      if (/\b(ref|designator|posx)\b/i.test(content)) lines.push(content);
+      continue;
+    }
+    lines.push(ln);
+  }
+  const first = lines.find(l => l.trim()) || "";
+  let rows;
+  if (!/[,;\t]/.test(first) && first.trim().split(/\s+/).length >= 4){
+    const norm = lines.join("\n").replace(/\b(Mid|Ref|Pad) ([XY])\b/gi, "$1_$2");
+    rows = norm.split("\n").filter(l => l.trim()).map(l => l.trim().split(/\s+/));
+  } else {
+    const delim = ["\t",";",","].sort((a,b) =>
+      first.split(b).length - first.split(a).length)[0];
+    rows = parseDelimited(lines.join("\n"), delim);
+  }
+  if (!rows.length) return {headers:[], rows:[]};
+  let hi = 0;
+  for (let i = 0; i < Math.min(rows.length, 10); i++){
+    const joined = rows[i].join(" ").toLowerCase();
+    if (/designator|位号|footprint|封装|quantity|数量|rotation|mid[ _]x|posx|layer|rot/.test(joined)
+        || /\bref\b/.test(joined)){ hi = i; break; }
+  }
+  const headers = rows[hi].map(h => h.trim());
+  return {headers, rows: rows.slice(hi+1).map(r =>
+    Object.fromEntries(headers.map((h,i) => [h, (r[i]||"").trim()])))};
+}
+const COL_RULES = {designator:["designator","位号","refdes","reference","标号","ref"],
+  quantity:["quantity","qty","数量","用量"], value:["comment","value","型号","规格"],
+  footprint:["footprint","封装","package"],
+  lcsc:["lcsc","立创编号","立创商城","jlcpcb part","supplier part","供应商料号","供应商编号","料号"],
+  layer:["layer","side","贴装层","层"], rotation:["rotation","rotate","rot","角度","旋转"],
+  x:["mid x","mid_x","posx","pos x","x坐标","center-x"],
+  y:["mid y","mid_y","posy","pos y","y坐标","center-y"]};
+function mapCols(headers){
+  const map = {}, used = new Set();
+  for (const field in COL_RULES){
+    let found = null;
+    for (const h of headers){
+      if (used.has(h)) continue;
+      const low = h.toLowerCase().trim();
+      if (COL_RULES[field].some(k => (low === k || low.startsWith(k))
+          && !( (k === "ref" || k === "rot")
+                && low !== k && low !== "reference" && low !== "rotation" ))){
+        found = h; break;
+      }
+    }
+    if (!found) for (const h of headers){
+      if (used.has(h)) continue;
+      const low = h.toLowerCase();
+      if (COL_RULES[field].some(k => k.length > 3 && low.includes(k))){ found = h; break; }
+    }
+    if (found){ map[field] = found; used.add(found); }
+  }
+  return map;
+}
+const splitDes = cell => (cell||"").split(/[,;、\s]+/).filter(Boolean);
+const fmt = v => (Math.round(v * 1000) / 1000).toString();
+
+/* ================= checks (mirrors the Python CLI) ================= */
+function runChecks(files){ /* files: [{name, text}] */
+  const F = [];
+  const add = (level, cat, title, detail="") => F.push({level, cat, title, detail});
+  const gerbers = [], drills = [];
+  let bom = null, cpl = null, jlcEda = false;
+  if (!files.length) add("fail","文件结构","包里没有任何文件");
+  if (files.length && files.every(f => f.name.includes("/"))){
+    const top = files[0].name.split("/")[0];
+    if (files.every(f => f.name.startsWith(top + "/")))
+      add("warn","文件结构",`所有文件都套在子文件夹「${top}/」里`,
+          "部分下单入口只认根目录文件，建议 Gerber 放在压缩包根目录。");
+  }
+  const baseNames = files.map(f => f.name.split(/[\\/]/).pop().toLowerCase());
+  const dupNames = [...new Set(baseNames.filter((n,i) => baseNames.indexOf(n) !== i))];
+  if (dupNames.length)
+    add("warn","文件结构",`同名文件重复：${dupNames.join(", ")}`,"同名重复容易拿错版本。");
+  for (const f of files){
+    const base = f.name.split(/[\\/]/).pop(), lower = base.toLowerCase();
+    if (lower === "flyingprobetesting.json") jlcEda = true;
+    if (!f.text){ add("fail","文件结构",`文件为空（0 字节）：${base}`,"重新导出这一层。"); continue; }
+    if (/\.(csv|xlsx|txt|pos)$/.test(lower) && /bom|物料/.test(lower) && !bom){
+      bom = {name:base, text:f.text}; continue;
+    }
+    if (/\.(csv|xlsx|txt|pos)$/.test(lower)
+        && /cpl|pick|place|pos|坐标|贴片|placement/.test(lower) && !cpl){
+      cpl = {name:base, text:f.text}; continue;
+    }
+    const head = f.text.slice(0, 8000);
+    if (/(^|\n)M48\b/.test(head) || head.includes(";FILE_FORMAT")
+        || identifyLayer(base, head) === "drill"){
+      drills.push(parseDrill(base, f.text));
+    } else if (head.includes("%FS") || head.includes("%MO") || head.includes("%TF")
+               || head.includes("%ADD")
+               || /\.(gtl|gbl|gts|gbs|gto|gbo|gtp|gbp|gko|gm1|gbr|ger|pho)$/.test(lower)){
+      gerbers.push(parseGerber(base, f.text));
+    } else if (/\.(png|jpe?g|gif|bmp|pdf|docx?)$/.test(lower)){
+      add("warn","文件结构",`压缩包里有无关文件：${base}`,"建议下单包只保留 Gerber 与钻孔文件。");
+    } else if (/\.(json|txt|md)$/.test(lower)){
+      add("info","文件结构",`附带说明文件：${base}`,"一般无害；确认不是误放的设计源文件。");
+    } else if (lower.endsWith(".xlsx")){
+      add("warn","文件结构",`网页版暂不支持 XLSX：${base}`,
+          "请另存为 CSV 再拖进来，或使用命令行版（支持 XLSX）。");
+    } else if (!lower.endsWith(".csv")){
+      add("warn","文件结构",`无法识别的文件：${base}`,"既不是 Gerber 也不是钻孔文件，确认是否误打包。");
+    }
+  }
+  const byKind = {};
+  for (const g of gerbers) (byKind[g.layer] = byKind[g.layer] || []).push(g);
+  const inner = (byKind.inner_copper || []).length;
+  const hasTop = !!byKind.top_copper, hasBot = !!byKind.bottom_copper;
+  const layerCount = hasTop && hasBot ? 2 + inner : (hasTop || hasBot ? 1 + inner : null);
+  if (layerCount) add("info","图层",`识别为 ${layerCount} 层板`,
+    `顶层铜箔 ${(byKind.top_copper||[]).length}、内层 ${inner}、底层铜箔 ${(byKind.bottom_copper||[]).length}。嘉立创支持 1–64 层。`);
+  const single = layerCount === 1;
+  const required = [["top_copper","fail","没有顶层铜箔无法生产，检查导出设置。"],
+    ["outline","fail","缺板框层时嘉立创会按铜箔范围猜外形，尺寸容易出错，务必导出 Board Outline。"],
+    ["top_mask","fail","缺顶层阻焊，焊盘会被油墨盖住或整板无阻焊。"],
+    ["bottom_mask", single ? "info" : "fail",
+     single ? "单层板无底层阻焊属正常。" : "缺底层阻焊，焊盘会被油墨盖住或整板无阻焊。"],
+    ["top_silk","warn","没有顶层丝印，贴片和调试时找不到位号。"],
+    ["bottom_silk","warn","没有底层丝印（底层无器件时可忽略）。"],
+    ["top_paste","warn","缺顶层钢网层：只打板不贴片可忽略，要 SMT 贴片必须有。"],
+    ["bottom_paste","warn","缺底层钢网层：底层无贴片器件可忽略。"]];
+  for (const [kind, level, hint] of required)
+    if (!byKind[kind]) add(level,"图层",`缺少${LABELS[kind]}`,hint);
+  if (layerCount > 1 && layerCount % 2)
+    add("warn","图层",`识别为奇数层（${layerCount} 层）`,"常规板为偶数层，多半漏导出一层内层或多放了文件。");
+  if (!hasBot && single)
+    add("warn","图层","只有单面铜箔（单层板）","确认是故意做单层板；双面板应同时有顶层和底层铜箔。");
+  if (byKind.other)
+    add("info","图层",`有 ${byKind.other.length} 个 Gerber 文件未识别图层`,
+        byKind.other.slice(0,6).map(g=>g.name).join("、") + " —— 确认不是漏认的铜箔层。");
+  for (const kind in byKind)
+    if (kind !== "inner_copper" && kind !== "other" && byKind[kind].length > 1)
+      add("warn","图层",`${LABELS[kind]}有 ${byKind[kind].length} 个文件`,
+          byKind[kind].map(g=>g.name).join("、") + " —— 同一层多个文件容易混版，只保留最新一个。");
+  if (["top_copper","bottom_copper","top_mask","bottom_mask","outline"].every(k => byKind[k]))
+    add("pass","图层","关键图层齐全（铜箔/阻焊/板框）");
+
+  const units = new Set(gerbers.map(g => g.units).filter(Boolean));
+  if (units.size > 1) add("warn","格式","Gerber 单位不统一（mm 与 inch 混用）","混用单位是尺寸出错的常见原因，建议全部导出为 mm。");
+  else if (units.size === 1) add("pass","格式",`Gerber 单位统一为 ${[...units][0]}`);
+  else if (gerbers.length) add("warn","格式","Gerber 未声明单位（无 %MO）","无单位声明时按 mm 估算尺寸。");
+  if (gerbers.length && gerbers.every(g => !g.hasX2))
+    add("info","格式","Gerber 无 X2 属性（%TF.FileFunction）","只能靠文件名识别图层；导出时开启 X2 属性可减少认错层。");
+
+  let boardSize = null;
+  const outline = gerbers.find(g => g.layer === "outline" && g.bbox);
+  const ref = outline || gerbers.find(g => g.layer === "top_copper" && g.bbox);
+  if (ref){
+    const w = ref.bbox[2]-ref.bbox[0], h = ref.bbox[3]-ref.bbox[1];
+    boardSize = [Math.round(w*100)/100, Math.round(h*100)/100];
+    add("info","尺寸",`板子尺寸约 ${w.toFixed(1)} × ${h.toFixed(1)} mm（按${outline?"板框层":"顶层铜箔（无板框时的估算）"}坐标范围）`,
+        "坐标范围含线宽近似值，与下单填写尺寸差零点几毫米属正常。");
+    if (Math.min(w,h) < 3)
+      add("fail","尺寸",`板子最小边 ${Math.min(w,h).toFixed(2)}mm 小于嘉立创最小 3×3mm`,"FR4 最小成型尺寸 3×3mm，更小需拼板或改设计。");
+    if (Math.max(w,h) > 560 || Math.min(w,h) > 460)
+      add("warn","尺寸","板子尺寸接近/超过嘉立创常规上限（约 560×460mm）","超大板需确认工艺与报价。");
+    if (outline) for (const g of gerbers){
+      if (["top_copper","bottom_copper"].includes(g.layer) && g.bbox){
+        const over = Math.max(outline.bbox[0]-g.bbox[0], g.bbox[2]-outline.bbox[2],
+                              outline.bbox[1]-g.bbox[1], g.bbox[3]-outline.bbox[3]);
+        if (over > 1.0){
+          add("warn","尺寸",`${LABELS[g.layer]}超出板框约 ${over.toFixed(1)}mm`,
+              "铜箔超出板框会被铣掉，检查是否有器件/走线越界或板框画错。");
+          break;
+        }
+      }
+    }
+  } else add("warn","尺寸","无法从 Gerber 坐标推算板子尺寸","板框层缺失或无坐标数据。");
+
+  const copper = gerbers.filter(g =>
+    ["top_copper","bottom_copper","inner_copper"].includes(g.layer) && g.minDraw);
+  if (copper.length){
+    const smallest = Math.min(...copper.map(g => g.minDraw));
+    const limit = (layerCount || 2) <= 2 ? 0.10 : 0.09;
+    if (smallest < limit - 1e-9)
+      add("warn","工艺",`最细走线约 ${smallest.toFixed(3)}mm，低于嘉立创 ${layerCount||2} 层板线宽下限 ${limit}mm（估算）`,
+          "按铜箔层最小圆形光圈估算；BGA 局部可到 3mil(0.076mm)，若细线只在 BGA 区域可忽略，否则加粗或改 HDI 工艺。");
+    else add("pass","工艺",`最细走线约 ${smallest.toFixed(3)}mm ≥ 下限 ${limit}mm（估算）`);
+  }
+
+  let drillSummary = null;
+  if (!drills.length){
+    if (jlcEda) add("warn","钻孔","包内无独立钻孔文件（检测到立创EDA下单包标记）",
+      "包里有 FlyingProbeTesting.json，属立创EDA导出的下单包，嘉立创系统通常能识别；但若换到其他板厂或手动上传，请确认钻孔信息是否齐全。");
+    else add("fail","钻孔","没有找到钻孔文件（Excellon .drl）",
+      "没有钻孔文件过孔和插件孔都做不出来。导出 Gerber 时确认勾选钻孔，或检查钻孔文件是否漏打包。");
+  } else {
+    const holes = drills.reduce((s,d)=>s+d.holes,0);
+    const slots = drills.reduce((s,d)=>s+d.slots,0);
+    const mins = drills.map(d=>d.minD).filter(v=>v!==null);
+    const maxs = drills.map(d=>d.maxD).filter(v=>v!==null);
+    if (drills.length > 1)
+      add("info","钻孔",`共 ${drills.length} 个钻孔文件（金属化/非金属化分开属正常）`);
+    if (mins.length){
+      const minD = Math.min(...mins), maxD = Math.max(...maxs);
+      drillSummary = {holes, slots, minD, maxD};
+      add("info","钻孔",`共 ${holes} 个孔，孔径 ${fmt(minD)}–${fmt(maxD)}mm`
+          + (slots ? `，含 ${slots} 个槽孔` : ""));
+      if (minD < 0.15) add("fail","钻孔",`最小孔径 ${fmt(minD)}mm 小于嘉立创机械钻下限 0.15mm`,
+        "0.1mm 仅限 2–12 层且板厚 ≤1mm 的激光微孔（HDI）；普通工艺请把孔径改到 ≥0.15mm（过孔推荐 0.2–0.3mm）。");
+      else if (minD < 0.2) add("warn","钻孔",`最小孔径 ${fmt(minD)}mm 偏小（<0.2mm）`,
+        "能做但可能加价且断针风险高，过孔建议 ≥0.2mm。");
+      if (maxD > 6.3) add("warn","钻孔",`最大孔径 ${fmt(maxD)}mm 超过 6.3mm`,"大孔通常改铣槽/铣圆，确认下单选项。");
+    }
+    if (holes === 0) add("warn","钻孔","钻孔文件里解析到 0 个孔","确认钻孔文件格式（Excellon）与导出是否正确。");
+  }
+
+  let bomDes = null, cplDes = null;
+  if (bom){
+    const {headers, rows} = tableObjects(bom.text), cols = mapCols(headers);
+    if (!cols.designator) add("fail","BOM","BOM 缺少位号列（Designator/位号）",
+      "识别到的列：" + (headers.join("、") || "无"));
+    else {
+      bomDes = []; const seen = {}; let missingLcsc = 0, qtyBad = 0, total = 0, dnp = 0;
+      for (const r of rows){
+        const des = splitDes(r[cols.designator]);
+        const qty = cols.quantity && r[cols.quantity]
+          ? parseInt(r[cols.quantity], 10) : des.length;
+        const blob = Object.values(r).join(" ").toLowerCase();
+        if (des.length && (qty === 0 || blob.includes("dnp")
+            || blob.includes("不贴") || blob.includes("空贴"))){ dnp++; continue; }
+        bomDes.push(...des);
+        des.forEach(d => seen[d] = (seen[d]||0)+1);
+        total += isNaN(qty) ? des.length : qty;
+        if (des.length && qty !== des.length) qtyBad++;
+        if (cols.lcsc && des.length && !r[cols.lcsc]) missingLcsc++;
+      }
+      add("info","BOM",`BOM 共 ${rows.length} 行、${bomDes.length} 个位号、总数量 ${total}`
+          + (dnp ? `（另有 ${dnp} 行 DNP/不贴，已排除）` : ""));
+      if (!cols.lcsc) add("warn","BOM","BOM 没有立创编号列（LCSC/JLCPCB Part #）",
+        "SMT 贴片需要立创商城编号匹配物料；只打板可忽略。");
+      else if (missingLcsc) add("warn","BOM",`${missingLcsc} 行物料缺立创编号`,
+        "缺编号的料贴片时无法自动匹配，需手动选型或自备料。");
+      else add("pass","BOM","BOM 每行都有立创编号");
+      if (!cols.footprint) add("warn","BOM","BOM 缺少封装列（Footprint/封装）");
+      if (qtyBad) add("warn","BOM",`${qtyBad} 行数量与位号个数不一致`);
+      const dup = Object.keys(seen).filter(d => seen[d] > 1);
+      if (dup.length) add("fail","BOM",`BOM 位号重复：${dup.slice(0,10).join(", ")}`,
+        "同一位号出现多次，贴片会冲突，检查导出是否合并了多份 BOM。");
+    }
+  }
+  if (cpl){
+    const {headers, rows} = tableObjects(cpl.text), cols = mapCols(headers);
+    if (!cols.designator) add("fail","CPL","坐标文件缺少位号列（Designator）");
+    else {
+      cplDes = []; const seen = {}; let top = 0, bot = 0, noRot = 0;
+      for (const r of rows){
+        const des = splitDes(r[cols.designator]);
+        cplDes.push(...des);
+        des.forEach(d => seen[d] = (seen[d]||0)+1);
+        const layer = (cols.layer ? r[cols.layer] : "").toLowerCase();
+        if (layer.includes("top") || layer === "t" || layer.includes("顶")) top += des.length || 1;
+        else if (layer.includes("bot") || layer === "b" || layer.includes("底")) bot += des.length || 1;
+        if (cols.rotation && !r[cols.rotation]) noRot++;
+      }
+      const missing = [["x","X 坐标"],["y","Y 坐标"],["rotation","旋转角度"],["layer","层/面"]]
+        .filter(([f]) => !cols[f]).map(([,l]) => l);
+      if (missing.length) add("warn","CPL",`坐标文件缺少列：${missing.join("、")}`,
+        "嘉立创 SMT 需要位号、坐标、角度、层四要素。");
+      add("info","CPL",`坐标文件共 ${cplDes.length} 个位号（顶层 ${top}、底层 ${bot}）`);
+      if (noRot) add("warn","CPL",`${noRot} 行缺旋转角度`);
+      const dup = Object.keys(seen).filter(d => seen[d] > 1);
+      if (dup.length) add("fail","CPL",`坐标文件位号重复：${dup.slice(0,10).join(", ")}`,
+        "同一位号两个坐标，贴片机会重复贴或报错。");
+    }
+  }
+  if (bomDes && cplDes){
+    const bomSet = new Set(bomDes), cplSet = new Set(cplDes);
+    const onlyCpl = [...cplSet].filter(d => !bomSet.has(d));
+    const onlyBom = [...bomSet].filter(d => !cplSet.has(d));
+    if (onlyCpl.length) add("fail","BOM×CPL",
+      `${onlyCpl.length} 个位号在坐标文件里有、BOM 里没有`,
+      `例如：${onlyCpl.slice(0,10).join(", ")}。贴片机找不到料，检查两份文件是否同一次导出。`);
+    if (onlyBom.length) add("warn","BOM×CPL",
+      `${onlyBom.length} 个位号在 BOM 里有、坐标文件里没有`,
+      `例如：${onlyBom.slice(0,10).join(", ")}。可能是手焊/插件料，确认是否需要贴片。`);
+    if (!onlyCpl.length && !onlyBom.length && bomSet.size)
+      add("pass","BOM×CPL","BOM 与坐标文件位号完全对齐");
+  }
+
+  const score = Math.max(0, 100 - F.reduce((s,f) =>
+    s + (f.level === "fail" ? 15 : f.level === "warn" ? 5 : 0), 0));
+  const grade = score >= 90 ? "优秀，可直接下单" : score >= 75 ? "基本可下单"
+              : score >= 60 ? "建议修改后再下单" : "不建议下单，先修问题";
+  return {findings:F, score, grade, layerCount, boardSize, drillSummary,
+          fileCount: files.length};
+}
+
+/* ================= built-in synthetic samples ================= */
+function sampleFiles(broken){
+  const c = mm => String(Math.round(mm * 1e6)).padStart(10, "0");
+  const gerber = (ff, body, ap) =>
+    ["%FSLAX46Y46*%","%MOMM*%",`%TF.FileFunction,${ff}*%`,ap,"G01*",...body,"M02*"].join("\n") + "\n";
+  const rect = (x0,y0,x1,y1) => ["D10*",
+    `X${c(x0)}Y${c(y0)}D02*`,`X${c(x1)}Y${c(y0)}D01*`,`X${c(x1)}Y${c(y1)}D01*`,
+    `X${c(x0)}Y${c(y1)}D01*`,`X${c(x0)}Y${c(y0)}D01*`];
+  const pads = [[10,10],[20,10],[30,10],[10,30],[20,30],[30,30]];
+  const flashes = ["D11*", ...pads.map(([x,y]) => `X${c(x)}Y${c(y)}D03*`)];
+  const ap = "%ADD10C,0.200*%\n%ADD11C,1.000*%";
+  const files = [
+    ["sample-TopLayer.GTL", gerber("Copper,L1,Top", [...rect(2,2,48,38), ...flashes], ap)],
+    ["sample-BottomLayer.GBL", gerber("Copper,L2,Bot", [...rect(2,2,48,38), ...flashes], ap)],
+    ["sample-TopSolderMask.GTS", gerber("Soldermask,Top", flashes, ap)],
+    ["sample-BottomSolderMask.GBS", gerber("Soldermask,Bot", flashes, ap)],
+    ["sample-TopSilkscreen.GTO", gerber("Legend,Top", rect(5,5,15,15), "%ADD10C,0.150*%")],
+    ["sample-BottomSilkscreen.GBO", gerber("Legend,Bot", rect(5,25,15,35), "%ADD10C,0.150*%")],
+    ["sample-TopPaste.GTP", gerber("Paste,Top", flashes, ap)],
+    ["sample-BottomPaste.GBP", gerber("Paste,Bot", flashes, ap)],
+  ];
+  if (!broken)
+    files.push(["sample-BoardOutline.GKO", gerber("Profile,NP", rect(0,0,50,40), "%ADD10C,0.100*%")]);
+  const holes = pads.map(([x,y]) => `X${x}Y${y}`).join("\n");
+  files.push(["sample-Drill.DRL",
+    `M48\n;DRILL file (synthetic sample)\nMETRIC,TZ,000.000\nT1C${broken ? "0.100" : "0.300"}\nT2C0.800\n%\nG90\nG05\nT1\n${holes}\nT2\nX5Y5\nX45Y35\nM30\n`]);
+  files.push(["sample_bom.csv", broken
+    ? 'Designator,Quantity,Value,Footprint,LCSC Part #\n"R1,R2,R3",2,10k,0603,\n"C1,C2",2,100nF,0603,C14663\n"U1,U1",2,AMS1117-3.3,SOT-223,C6186\n'
+    : 'Designator,Quantity,Value,Footprint,LCSC Part #\n"R1,R2,R3",3,10k,0603,C25804\n"C1,C2",2,100nF,0603,C14663\nU1,1,AMS1117-3.3,SOT-223,C6186\n']);
+  files.push(["sample_cpl.csv", broken
+    ? "Designator,Mid X,Mid Y,Layer,Rotation\nR1,10,10,Top,0\nR2,20,10,Top,\nR3,30,10,Top,0\nC1,10,30,Top,0\nC2,20,30,Bottom,180\nU1,30,30,Top,0\nD9,40,20,Top,0\n"
+    : "Designator,Mid X,Mid Y,Layer,Rotation\nR1,10,10,Top,0\nR2,20,10,Top,90\nR3,30,10,Top,0\nC1,10,30,Top,0\nC2,20,30,Bottom,180\nU1,30,30,Top,0\n"]);
+  return files.map(([name, text]) => ({name, text}));
+}
+
+/* ================= UI ================= */
+let lastReport = null, lastName = "";
+const esc = s => String(s).replace(/[&<>"']/g,
+  ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+function scoreColor(score){
+  return score >= 90 ? "#16a34a" : score >= 75 ? "#ca8a04"
+       : score >= 60 ? "#ea580c" : "#dc2626";
+}
+function render(report, sourceName){
+  lastReport = report; lastName = sourceName;
+  const color = scoreColor(report.score);
+  const order = {fail:0, warn:1, pass:2, info:3};
+  const tag = {fail:"必改", warn:"警告", pass:"通过", info:"信息"};
+  const counts = {fail:0, warn:0, pass:0, info:0};
+  report.findings.forEach(f => counts[f.level]++);
+  const items = [...report.findings].sort((a,b) => order[a.level]-order[b.level])
+    .map(f => `<li class="${f.level}"><span class="tag">${tag[f.level]}</span>
+      <div><b>[${esc(f.cat)}] ${esc(f.title)}</b>${f.detail ? `<p>${esc(f.detail)}</p>` : ""}</div></li>`)
+    .join("");
+  const meta = [sourceName,
+    report.layerCount ? report.layerCount + " 层" : "",
+    report.boardSize ? `约 ${report.boardSize[0]}×${report.boardSize[1]} mm` : "",
+    report.drillSummary ? report.drillSummary.holes + " 个孔" : "",
+    report.fileCount + " 个文件"].filter(Boolean).join(" · ");
+  const el = document.getElementById("result");
+  el.innerHTML = `
+    <div class="score-row">
+      <div class="ring" style="--p:${report.score};--c:${color}">
+        <div class="inner"><div class="num" style="color:${color}">${report.score}</div>
+        <div class="of">/ 100 分</div></div>
+      </div>
+      <div>
+        <p class="grade">${esc(report.grade)}</p>
+        <div class="meta">${esc(meta)}</div>
+        <div class="chips">
+          <span class="chip fail">必改 ${counts.fail}</span>
+          <span class="chip warn">警告 ${counts.warn}</span>
+          <span class="chip pass">通过 ${counts.pass}</span>
+          <span class="chip info">信息 ${counts.info}</span>
+        </div>
+      </div>
+    </div>
+    <ul>${items}</ul>
+    <div class="result-actions">
+      <button class="btn-primary" id="pngBtn">导出报告卡 PNG</button>
+      <button class="btn-ghost" id="copyBtn">复制文字摘要</button>
+    </div>`;
+  el.style.display = "block";
+  document.getElementById("pngBtn").onclick = () => {
+    const a = document.createElement("a");
+    a.download = "jlc-preflight-report.png";
+    a.href = exportPngDataUrl();
+    a.click();
+  };
+  document.getElementById("copyBtn").onclick = async ev => {
+    const lines = [`嘉立创打板前检查 ${report.score}/100 · ${report.grade}`,
+      ...report.findings.filter(f => f.level === "fail" || f.level === "warn")
+        .map(f => `[${tag[f.level]}] ${f.title}`),
+      "jlc-preflight 本地检查 · 文件未上传"];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      ev.target.textContent = "已复制 ✓";
+    } catch { ev.target.textContent = "复制失败，请手动截图"; }
+    setTimeout(() => ev.target.textContent = "复制文字摘要", 2000);
+  };
+  el.scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+function truncate(ctx, text, maxWidth){
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let t = text;
+  while (t.length && ctx.measureText(t + "…").width > maxWidth) t = t.slice(0, -1);
+  return t + "…";
+}
+function exportPngDataUrl(){
+  const r = lastReport, W = 900, lineH = 40, pad = 54;
+  const shown = r.findings.filter(f => f.level !== "info").slice(0, 12);
+  const H = 330 + shown.length * lineH + 76;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  const font = (w, s) => `${w} ${s}px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif`;
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#0f1e3d"; ctx.fillRect(0, 0, W, 10);
+  const color = scoreColor(r.score);
+  ctx.font = font(800, 118);
+  ctx.fillStyle = color;
+  const scoreText = String(r.score);
+  ctx.fillText(scoreText, pad, 168);
+  const scoreW = ctx.measureText(scoreText).width;
+  ctx.font = font(600, 36); ctx.fillStyle = "#98a2b3";
+  ctx.fillText("/100", pad + scoreW + 14, 168);
+  ctx.font = font(800, 40); ctx.fillStyle = "#17202e";
+  ctx.fillText(truncate(ctx, r.grade, W - pad * 2), pad, 232);
+  ctx.font = font(400, 27); ctx.fillStyle = "#667085";
+  const meta = [lastName, r.layerCount ? r.layerCount + " 层" : "",
+    r.boardSize ? `约 ${r.boardSize[0]}×${r.boardSize[1]} mm` : ""]
+    .filter(Boolean).join(" · ");
+  ctx.fillText(truncate(ctx, meta, W - pad * 2), pad, 278);
+  let y = 338;
+  const icon = {fail:"✕", warn:"!", pass:"✓"};
+  const iconColor = {fail:"#dc2626", warn:"#d97706", pass:"#16a34a"};
+  ctx.font = font(400, 28);
+  for (const f of shown){
+    ctx.fillStyle = iconColor[f.level];
+    ctx.fillText(icon[f.level], pad, y);
+    ctx.fillStyle = "#17202e";
+    ctx.fillText(truncate(ctx, `[${f.cat}] ${f.title}`, W - pad * 2 - 46), pad + 46, y);
+    y += lineH;
+  }
+  ctx.font = font(400, 23); ctx.fillStyle = "#98a2b3";
+  ctx.fillText("jlc-preflight 本地检查 · 文件未上传 · 非嘉立创官方工具", pad, H - 36);
+  return cv.toDataURL("image/png");
+}
+function showError(msg){
+  const el = document.getElementById("error");
+  el.textContent = "读取失败：" + msg;
+  el.style.display = "block";
+}
+function hideError(){ document.getElementById("error").style.display = "none"; }
+async function handleFiles(fileList){
+  hideError();
+  const files = [];
+  let sourceName = "";
+  for (const file of fileList){
+    const buf = await file.arrayBuffer();
+    if (file.name.toLowerCase().endsWith(".zip")){
+      sourceName = file.name;
+      for (const entry of await parseZip(buf))
+        files.push({name: entry.name, text: decodeText(entry.data)});
+    } else {
+      if (!sourceName) sourceName = file.name;
+      files.push({name: file.name, text: decodeText(new Uint8Array(buf))});
+    }
+  }
+  if (!files.length) throw new Error("没有读到任何文件");
+  render(runChecks(files), sourceName);
+}
+if (typeof document !== "undefined"){
+  const drop = document.getElementById("drop");
+  const picker = document.getElementById("picker");
+  const pick = () => picker.click();
+  drop.onclick = pick;
+  drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") pick(); };
+  document.getElementById("pickBtn").onclick = pick;
+  picker.onchange = () => {
+    if (picker.files.length)
+      handleFiles(picker.files).catch(e => showError(e.message));
+    picker.value = "";
+  };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = e => {
+    e.preventDefault(); drop.classList.remove("over");
+    if (e.dataTransfer.files.length)
+      handleFiles(e.dataTransfer.files).catch(err => showError(err.message));
+  };
+  const demo = broken => () => {
+    hideError();
+    render(runChecks(sampleFiles(broken)),
+           broken ? "示例坏板（合成数据）" : "示例好板（合成数据）");
+  };
+  document.getElementById("demoGood").onclick = demo(false);
+  document.getElementById("demoBad").onclick = demo(true);
+  // Headless verification hook: ?autotest=good|bad runs a demo and exports PNG.
+  const q = new URLSearchParams(location.search).get("autotest");
+  if (q === "good" || q === "bad"){
+    demo(q === "bad")();
+    const url = exportPngDataUrl();
+    document.body.dataset.autotest =
+      `score=${lastReport.score};png=${url.length};pngok=${url.startsWith("data:image/png")}`;
+  }
+}
+if (typeof module !== "undefined")
+  module.exports = {parseZip, runChecks, identifyLayer, parseGerber, parseDrill,
+                    sampleFiles, tableObjects, mapCols};
+</script>
+</body>
+</html>

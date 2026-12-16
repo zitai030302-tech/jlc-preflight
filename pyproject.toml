@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jlc-preflight"
+version = "0.2.0"
+description = "Local-first JLCPCB （嘉立创） pre-order checker for Gerber/BOM/CPL files"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+jlc-preflight = "jlc_preflight.cli:main"
+
+[tool.setuptools]
+packages = ["jlc_preflight"]

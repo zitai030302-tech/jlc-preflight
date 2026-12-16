@@ -1,0 +1,284 @@
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "examples"))
+
+from jlc_preflight import gerber as G
+from jlc_preflight.bomcpl import parse_bom, parse_cpl
+from jlc_preflight.checker import run_check
+from jlc_preflight.cli import main as cli_main
+from jlc_preflight.drill import parse_drill
+import make_sample
+
+
+class TestLayerId(unittest.TestCase):
+    def test_extensions(self):
+        self.assertEqual(G.identify_layer("a.GTL"), G.TOP_CU)
+        self.assertEqual(G.identify_layer("a.GBL"), G.BOT_CU)
+        self.assertEqual(G.identify_layer("a.GKO"), G.OUTLINE)
+        self.assertEqual(G.identify_layer("a.G2"), G.INNER_CU)
+        self.assertEqual(G.identify_layer("a.DRL"), G.DRILL)
+
+    def test_easyeda_names(self):
+        self.assertEqual(G.identify_layer("Gerber_TopLayer.GTL"), G.TOP_CU)
+        self.assertEqual(G.identify_layer("Gerber_BoardOutlineLayer.GKO"),
+                         G.OUTLINE)
+        self.assertEqual(G.identify_layer("Gerber_BottomSolderMaskLayer.GBS"),
+                         G.BOT_MASK)
+
+    def test_x2_wins_over_name(self):
+        head = "%TF.FileFunction,Copper,L3,Inr*%"
+        self.assertEqual(G.identify_layer("weird.GTL", head), G.INNER_CU)
+        head = "%TF.FileFunction,Profile,NP*%"
+        self.assertEqual(G.identify_layer("weird.GBR", head), G.OUTLINE)
+
+
+class TestGerberParse(unittest.TestCase):
+    def test_bbox_and_aperture(self):
+        text = ("%FSLAX46Y46*%\n%MOMM*%\n%ADD10C,0.200*%\n"
+                "G54D10*\nX0000000000Y0000000000D02*\n"
+                "X0050000000Y0040000000D01*\nM02*\n")
+        info = G.parse_gerber("x.GKO", text)
+        self.assertEqual(info.units, "mm")
+        self.assertAlmostEqual(info.width_mm, 50.0)
+        self.assertAlmostEqual(info.height_mm, 40.0)
+        self.assertAlmostEqual(info.min_draw_aperture_mm, 0.2)
+
+    def test_inch_units(self):
+        text = ("%FSLAX24Y24*%\n%MOIN*%\n%ADD10C,0.010*%\nD10*\n"
+                "X000000Y000000D02*\nX010000Y010000D01*\nM02*\n")
+        info = G.parse_gerber("x.GTL", text)
+        self.assertEqual(info.units, "inch")
+        self.assertAlmostEqual(info.width_mm, 25.4, places=3)
+
+
+class TestDrill(unittest.TestCase):
+    def test_parse(self):
+        text = ("M48\nMETRIC,TZ,000.000\nT1C0.300\nT2C0.800\n%\nG90\n"
+                "T1\nX10Y10\nX20Y10\nT2\nX5Y5\nM30\n")
+        d = parse_drill("x.DRL", text)
+        self.assertEqual(d.hole_count, 3)
+        self.assertAlmostEqual(d.min_diameter, 0.3)
+        self.assertAlmostEqual(d.max_diameter, 0.8)
+
+    def test_slot(self):
+        text = "M48\nMETRIC\nT1C0.500\n%\nT1\nX10Y10G85X12Y10\nM30\n"
+        d = parse_drill("x.DRL", text)
+        self.assertEqual(d.slot_count, 1)
+
+
+class TestBomCpl(unittest.TestCase):
+    def test_bom_issues(self):
+        bom = parse_bom("bom.csv", make_sample.BROKEN_BOM.encode())
+        self.assertIn("U1", bom.duplicates)
+        self.assertTrue(bom.missing_lcsc)
+        self.assertTrue(bom.qty_mismatch)
+
+    def test_bom_chinese_headers(self):
+        csv_text = "位号,数量,值,封装,立创编号\n\"R1,R2\",2,10k,0603,C25804\n"
+        bom = parse_bom("bom.csv", csv_text.encode("utf-8"))
+        self.assertEqual(bom.designators, ["R1", "R2"])
+        self.assertFalse(bom.missing_lcsc)
+
+    def test_cpl_sides(self):
+        cpl = parse_cpl("cpl.csv", make_sample.GOOD_CPL.encode())
+        self.assertEqual(cpl.top_count, 5)
+        self.assertEqual(cpl.bottom_count, 1)
+
+
+class TestEndToEnd(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        cls.paths = make_sample.build(cls.tmp)
+
+    def test_good_scores_high(self):
+        r = run_check(self.paths["sample_good"],
+                      bom_path=self.paths["sample_good_bom"],
+                      cpl_path=self.paths["sample_good_cpl"])
+        self.assertEqual(r.layer_count, 2)
+        self.assertEqual(r.board_size_mm, (50.0, 40.0))
+        self.assertGreaterEqual(r.score, 90)
+        self.assertEqual(r.summary()["下单前必改"], [])
+
+    def test_broken_scores_low(self):
+        r = run_check(self.paths["sample_broken"],
+                      bom_path=self.paths["sample_broken_bom"],
+                      cpl_path=self.paths["sample_broken_cpl"])
+        self.assertLess(r.score, 60)
+        titles = " ".join(r.summary()["下单前必改"])
+        self.assertIn("板框", titles)
+        self.assertIn("孔径", titles)
+
+    def test_cli_exit_codes(self):
+        self.assertEqual(cli_main(["check", self.paths["sample_good"]]), 0)
+        self.assertEqual(cli_main(["check", self.paths["sample_broken"]]), 1)
+
+    def test_directory_input(self):
+        import zipfile
+        d = os.path.join(self.tmp, "unzipped")
+        os.makedirs(d, exist_ok=True)
+        with zipfile.ZipFile(self.paths["sample_good"]) as zf:
+            zf.extractall(d)
+        r = run_check(d)
+        self.assertGreaterEqual(r.score, 90)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class TestLayerIdVariants(unittest.TestCase):
+    def test_kicad_names_without_x2(self):
+        self.assertEqual(G.identify_layer("board-F_Cu.gbr"), G.TOP_CU)
+        self.assertEqual(G.identify_layer("board-B_Cu.gbr"), G.BOT_CU)
+        self.assertEqual(G.identify_layer("board-In2_Cu.gbr"), G.INNER_CU)
+        self.assertEqual(G.identify_layer("board-F_Mask.gbr"), G.TOP_MASK)
+        self.assertEqual(G.identify_layer("board-B_Silkscreen.gbr"), G.BOT_SILK)
+        self.assertEqual(G.identify_layer("board-Edge_Cuts.gm1"), G.OUTLINE)
+
+    def test_altium_and_protel(self):
+        self.assertEqual(G.identify_layer("a.G1"), G.INNER_CU)
+        self.assertEqual(G.identify_layer("a.GPT"), G.TOP_PASTE)
+        self.assertEqual(G.identify_layer("a.GPB"), G.BOT_PASTE)
+
+    def test_x2_multilayer_bottom(self):
+        # 4-layer board: bottom copper is L4, not "Copper,Bot".
+        head = "%TF.FileFunction,Copper,L4,Bot*%"
+        self.assertEqual(G.identify_layer("x.gbr", head), G.BOT_CU)
+        head = "%TF.FileFunction,Copper,L2,Inr*%"
+        self.assertEqual(G.identify_layer("x.gbr", head), G.INNER_CU)
+        head = "%TF.FileFunction,Plated,1,4,PTH*%"
+        self.assertEqual(G.identify_layer("x.gbr", head), G.DRILL)
+
+    def test_chinese_names(self):
+        self.assertEqual(G.identify_layer("顶层线路.gbr"), G.TOP_CU)
+        self.assertEqual(G.identify_layer("底层阻焊.gbr"), G.BOT_MASK)
+        self.assertEqual(G.identify_layer("板框.gbr"), G.OUTLINE)
+
+
+class TestGerberEdgeCases(unittest.TestCase):
+    def test_modal_coordinates(self):
+        # Second point omits D01 (modal operation).
+        text = ("%FSLAX46Y46*%\n%MOMM*%\n%ADD10C,0.200*%\nD10*\n"
+                "X0000000000Y0000000000D02*\nX0050000000Y0000000000D01*\n"
+                "X0050000000Y0040000000*\nM02*\n")
+        info = G.parse_gerber("x.GKO", text)
+        self.assertAlmostEqual(info.width_mm, 50.0)
+        self.assertAlmostEqual(info.height_mm, 40.0)
+
+    def test_trailing_zero_omission(self):
+        text = ("%FSTAX24Y24*%\n%MOMM*%\n%ADD10C,0.200*%\nD10*\n"
+                "X0Y0D02*\nX1Y1D01*\nM02*\n")   # 10.0000mm with TZ omission
+        info = G.parse_gerber("x.GKO", text)
+        self.assertAlmostEqual(info.width_mm, 10.0)
+
+    def test_empty_text(self):
+        info = G.parse_gerber("x.GTL", "")
+        self.assertIsNone(info.bbox)
+
+
+class TestDrillVariants(unittest.TestCase):
+    def test_inch_units(self):
+        text = ("M48\nINCH,LZ,000.000\nT1C0.012\n%\nG90\nT1\n"
+                "X1000Y1000\nM30\n")
+        d = parse_drill("x.DRL", text)
+        self.assertAlmostEqual(d.min_diameter, 0.012 * 25.4, places=4)
+        self.assertEqual(d.hole_count, 1)
+
+    def test_decimal_coordinates_and_g81(self):
+        text = ("M48\nMETRIC,TZ,000.000\nT1C0.300\n%\nG90\nG05\nT1\n"
+                "G81X10.5Y20.25\nX11.5Y20.25\nM30\n")
+        d = parse_drill("x.DRL", text)
+        self.assertEqual(d.hole_count, 2)
+
+
+class TestBomCplVariants(unittest.TestCase):
+    def test_kicad_pos_file(self):
+        data = (b"# Module positions\n# Ref Val Package PosX PosY Rot Side\n"
+                b"R1 10k 0603 10.0 20.0 90 top\n"
+                b"C1 100n 0603 15.0 20.0 0 bottom\n")
+        cpl = parse_cpl("board-pos.csv", data)
+        self.assertEqual(cpl.designators, ["R1", "C1"])
+        self.assertEqual((cpl.top_count, cpl.bottom_count), (1, 1))
+
+    def test_altium_pick_place_txt(self):
+        data = (b"Designator Footprint Mid X Mid Y Ref X Ref Y Layer Rotation\n"
+                b"R1 0603 10 20 10 20 TopLayer 90\n"
+                b"U1 SOT-223 30 40 30 40 BottomLayer 180\n")
+        cpl = parse_cpl("Pick Place.txt", data)
+        self.assertEqual(cpl.designators, ["R1", "U1"])
+        self.assertEqual((cpl.top_count, cpl.bottom_count), (1, 1))
+
+    def test_lceda_bom_and_dnp(self):
+        data = ("位号,数量,封装,供应商料号\n"
+                "\"R1,R2\",2,0603,C25804\nTP1,0,TP,\n").encode("utf-8")
+        bom = parse_bom("BOM_board.xlsx.csv", data)
+        self.assertEqual(bom.designators, ["R1", "R2"])
+        self.assertEqual(bom.dnp_rows, 1)
+        self.assertFalse(bom.missing_lcsc)
+
+    def test_gbk_encoded_bom(self):
+        data = "位号,数量,封装,立创编号\nR1,1,0603,C25804\n".encode("gbk")
+        bom = parse_bom("bom.csv", data)
+        self.assertEqual(bom.designators, ["R1"])
+
+    def test_cpl_duplicates(self):
+        data = b"Designator,Mid X,Mid Y,Layer,Rotation\nR1,1,1,Top,0\nR1,2,2,Top,0\n"
+        cpl = parse_cpl("cpl.csv", data)
+        self.assertEqual(cpl.duplicates, ["R1"])
+
+
+class TestRobustness(unittest.TestCase):
+    def test_corrupt_zip_clear_error(self):
+        from jlc_preflight.checker import PreflightError
+        with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as fh:
+            fh.write(b"not a zip at all")
+            path = fh.name
+        with self.assertRaises(PreflightError):
+            run_check(path)
+        self.assertEqual(cli_main(["check", path]), 2)
+
+    def test_empty_zip_no_traceback(self):
+        import zipfile
+        with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as fh:
+            path = fh.name
+        zipfile.ZipFile(path, "w").close()
+        r = run_check(path)
+        self.assertEqual(r.score, 0)
+        self.assertTrue(r.summary()["下单前必改"])
+
+    def test_nested_folder_and_empty_file(self):
+        import zipfile
+        files = make_sample.board_files(broken=False)
+        with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as fh:
+            path = fh.name
+        with zipfile.ZipFile(path, "w") as zf:
+            for name, content in files.items():
+                zf.writestr(f"gerber/{name}", content)
+            zf.writestr("gerber/empty.GTO", "")
+        r = run_check(path)
+        titles = " ".join(f.title for f in r.findings)
+        self.assertIn("子文件夹", titles)
+        self.assertIn("文件为空", titles)
+
+    def test_two_drill_files_tool_numbers_not_conflated(self):
+        # PTH T1 = 0.3mm, NPTH T1 = 3.2mm: merged min must stay 0.3.
+        import zipfile
+        files = make_sample.board_files(broken=False)
+        files["sample-Drill.DRL"] = (
+            "M48\nMETRIC,TZ,000.000\nT1C0.300\n%\nG90\nT1\nX10Y10\nM30\n")
+        files["sample-NPTH.DRL"] = (
+            "M48\nMETRIC,TZ,000.000\nT1C3.200\n%\nG90\nT1\nX5Y5\nM30\n")
+        with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as fh:
+            path = fh.name
+        with zipfile.ZipFile(path, "w") as zf:
+            for name, content in files.items():
+                zf.writestr(name, content)
+        r = run_check(path)
+        self.assertAlmostEqual(r.drill.min_diameter, 0.3)
+        self.assertAlmostEqual(r.drill.max_diameter, 3.2)
+        self.assertEqual(r.drill.hole_count, 2)

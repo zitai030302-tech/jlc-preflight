@@ -1,0 +1,501 @@
+"""Preflight orchestration: collect files, run checks, score.
+
+Thresholds follow JLC's published process capabilities
+(https://www.jlc.com/portal/vtechnology.html):
+- 1-64 layers; min trace/space 1oz: 2-layer 0.10/0.10mm, multilayer 0.09/0.09mm
+- drill 0.15-6.3mm (2-layer/multilayer); 0.1mm microvia only 2-12 layer, board <=1mm
+- min via 0.15mm ID / 0.25mm OD; min board 3x3mm; max ~560x460 (HDI)
+- silkscreen line >=0.15mm, height >=1mm
+"""
+from __future__ import annotations
+
+import io
+import os
+import zipfile
+from dataclasses import dataclass, field
+
+from . import gerber as G
+from .bomcpl import BomInfo, CplInfo, decode_bytes, parse_bom, parse_cpl
+from .drill import DrillInfo, parse_drill
+
+PASS, WARN, FAIL, INFO = "pass", "warn", "fail", "info"
+DEDUCTIONS = {FAIL: 15, WARN: 5, PASS: 0, INFO: 0}
+
+JUNK_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".pdf", ".doc", ".docx",
+             ".ds_store", ".db", ".log", ".bak", ".tmp"}
+
+
+@dataclass
+class Finding:
+    level: str
+    category: str
+    title: str
+    detail: str = ""
+
+    def to_dict(self) -> dict:
+        return {"level": self.level, "category": self.category,
+                "title": self.title, "detail": self.detail}
+
+
+@dataclass
+class Report:
+    source: str
+    findings: list[Finding] = field(default_factory=list)
+    layers: dict[str, list[str]] = field(default_factory=dict)
+    layer_count: int | None = None
+    board_size_mm: tuple[float, float] | None = None
+    drill: DrillInfo | None = None
+    bom: BomInfo | None = None
+    cpl: CplInfo | None = None
+    file_count: int = 0
+
+    def add(self, level: str, category: str, title: str, detail: str = ""):
+        self.findings.append(Finding(level, category, title, detail))
+
+    @property
+    def score(self) -> int:
+        return max(0, 100 - sum(DEDUCTIONS[f.level] for f in self.findings))
+
+    @property
+    def grade(self) -> str:
+        s = self.score
+        if s >= 90:
+            return "优秀，可直接下单"
+        if s >= 75:
+            return "基本可下单"
+        if s >= 60:
+            return "建议修改后再下单"
+        return "不建议下单，先修问题"
+
+    def summary(self) -> dict[str, list[str]]:
+        return {
+            "下单前必改": [f.title for f in self.findings if f.level == FAIL],
+            "建议改": [f.title for f in self.findings if f.level == WARN],
+            "没问题": [f.title for f in self.findings if f.level == PASS],
+        }
+
+    def to_dict(self) -> dict:
+        return {
+            "source": self.source,
+            "score": self.score,
+            "grade": self.grade,
+            "layer_count": self.layer_count,
+            "board_size_mm": list(self.board_size_mm) if self.board_size_mm else None,
+            "layers": self.layers,
+            "file_count": self.file_count,
+            "drill": None if not self.drill else {
+                "holes": self.drill.hole_count,
+                "slots": self.drill.slot_count,
+                "min_mm": self.drill.min_diameter,
+                "max_mm": self.drill.max_diameter,
+                "tools": {str(k): v for k, v in sorted(self.drill.tools.items())},
+            },
+            "summary": self.summary(),
+            "findings": [f.to_dict() for f in self.findings],
+        }
+
+
+MAX_TOTAL_BYTES = 512 * 1024 * 1024     # guard against zip bombs / wrong file
+MAX_FILE_BYTES = 128 * 1024 * 1024
+
+
+class PreflightError(Exception):
+    """User-facing input error (clear message, no traceback)."""
+
+
+def collect_files(path: str) -> list[tuple[str, bytes]]:
+    """Return [(arcname, bytes)] from a zip file, a directory, or one file."""
+    if os.path.isdir(path):
+        out, total = [], 0
+        for root, dirs, names in os.walk(path):
+            dirs[:] = [d for d in dirs
+                       if not d.startswith(".") and d != "__pycache__"]
+            for n in sorted(names):
+                if n.startswith("."):
+                    continue
+                full = os.path.join(root, n)
+                size = os.path.getsize(full)
+                total += size
+                if total > MAX_TOTAL_BYTES:
+                    raise PreflightError(
+                        "文件夹总大小超过 512MB，确认选对了 Gerber 文件夹。")
+                with open(full, "rb") as fh:
+                    out.append((os.path.relpath(full, path), fh.read()))
+        return out
+    if not os.path.exists(path):
+        raise FileNotFoundError(path)
+    lower = path.lower()
+    if lower.endswith((".rar", ".7z")):
+        raise PreflightError(
+            "暂不支持 .rar/.7z，请先解压或重新打包成 .zip 再检查。")
+    if lower.endswith(".zip") and not zipfile.is_zipfile(path):
+        raise PreflightError(
+            f"{os.path.basename(path)} 不是有效的 zip 文件（可能已损坏或"
+            "其实是改了后缀的其他格式）。")
+    if not zipfile.is_zipfile(path):
+        # A single Gerber/drill/CSV file is a valid (if incomplete) input.
+        if os.path.getsize(path) > MAX_FILE_BYTES:
+            raise PreflightError("单个文件超过 128MB，确认选对了文件。")
+        with open(path, "rb") as fh:
+            return [(os.path.basename(path), fh.read())]
+    try:
+        with zipfile.ZipFile(path) as zf:
+            infos = [i for i in zf.infolist() if not i.is_dir()]
+            total = sum(i.file_size for i in infos)
+            if total > MAX_TOTAL_BYTES:
+                raise PreflightError(
+                    f"压缩包解压后约 {total // 1048576}MB，超过 512MB 上限，"
+                    "确认选对了下单包。")
+            out = []
+            for i in infos:
+                if i.file_size > MAX_FILE_BYTES:
+                    raise PreflightError(
+                        f"包内文件 {i.filename} 超过 128MB，确认是否误打包。")
+                try:
+                    out.append((i.filename, zf.read(i)))
+                except RuntimeError as e:      # encrypted entry
+                    raise PreflightError(
+                        f"压缩包已加密（{i.filename}），请提供未加密的 zip。") from e
+            return out
+    except zipfile.BadZipFile as e:
+        raise PreflightError(f"不是有效的 zip 文件：{os.path.basename(path)}") from e
+
+
+def run_check(path: str, bom_path: str | None = None,
+              cpl_path: str | None = None) -> Report:
+    report = Report(source=os.path.basename(path.rstrip("/")) or path)
+    files = collect_files(path)
+    report.file_count = len(files)
+    _check_structure(report, files)
+
+    gerbers: list[G.GerberInfo] = []
+    drills: list[DrillInfo] = []
+    bom_data = cpl_data = None
+    for name, data in files:
+        base = os.path.basename(name)
+        lower = base.lower()
+        if not data:
+            report.add(FAIL, "文件结构", f"文件为空（0 字节）：{base}",
+                       "空文件说明导出失败或打包出错，重新导出这一层。")
+            continue
+        # Gerber/Excellon are ASCII; latin-1 decode is fast and lossless here.
+        head = data[:8000].decode("latin-1")
+        if lower.endswith((".csv", ".xlsx", ".txt", ".pos")) and bom_data is None and \
+                any(k in lower for k in ("bom", "物料")):
+            bom_data = (base, data)
+            continue
+        if lower.endswith((".csv", ".xlsx", ".txt", ".pos")) and cpl_data is None and \
+                any(k in lower for k in ("cpl", "pick", "place", "pos",
+                                         "坐标", "贴片", "placement")):
+            cpl_data = (base, data)
+            continue
+        if G.looks_like_drill(head) or G.identify_layer(base, head) == G.DRILL:
+            drills.append(parse_drill(base, data.decode("latin-1")))
+        elif G.looks_like_gerber(head) or \
+                os.path.splitext(lower)[1] in G.GERBER_EXTS:
+            gerbers.append(G.parse_gerber(base, data.decode("latin-1")))
+        elif os.path.splitext(lower)[1] in JUNK_EXTS:
+            report.add(WARN, "文件结构", f"压缩包里有无关文件：{base}",
+                       "下单包里混入图片/文档可能让工程审核误判，建议只保留 Gerber 与钻孔文件。")
+        elif lower.endswith((".json", ".txt", ".md")):
+            report.add(INFO, "文件结构", f"附带说明文件：{base}",
+                       "一般无害；确认不是误放的设计源文件。")
+        else:
+            report.add(WARN, "文件结构", f"无法识别的文件：{base}",
+                       "既不是 Gerber 也不是钻孔文件，确认是否误打包。")
+
+    for label, pth, slot in (("BOM", bom_path, "bom"), ("CPL", cpl_path, "cpl")):
+        if pth:
+            if not os.path.exists(pth):
+                raise FileNotFoundError(pth)
+            with open(pth, "rb") as fh:
+                data = fh.read()
+            if slot == "bom":
+                bom_data = (os.path.basename(pth), data)
+            else:
+                cpl_data = (os.path.basename(pth), data)
+
+    _check_layers(report, gerbers)
+    _check_units(report, gerbers)
+    _check_dimensions(report, gerbers)
+    _check_min_feature(report, gerbers)
+    jlc_eda_package = any(os.path.basename(n).lower() == "flyingprobetesting.json"
+                          for n, _ in files)
+    _check_drill(report, drills, jlc_eda_package=jlc_eda_package)
+    if bom_data:
+        try:
+            report.bom = parse_bom(*bom_data)
+            _check_bom(report)
+        except Exception as e:
+            report.add(FAIL, "BOM", f"BOM 文件解析失败：{bom_data[0]}",
+                       f"{type(e).__name__}: {e}。确认是 CSV/XLSX 且未损坏。")
+            report.bom = None
+    if cpl_data:
+        try:
+            report.cpl = parse_cpl(*cpl_data)
+            _check_cpl(report)
+        except Exception as e:
+            report.add(FAIL, "CPL", f"坐标文件解析失败：{cpl_data[0]}",
+                       f"{type(e).__name__}: {e}。确认是 CSV/XLSX 且未损坏。")
+            report.cpl = None
+    if report.bom and report.cpl:
+        _check_bom_cpl_cross(report)
+    return report
+
+
+def _check_structure(report: Report, files: list[tuple[str, bytes]]):
+    if not files:
+        report.add(FAIL, "文件结构", "包里没有任何文件")
+        return
+    nested = [n for n, _ in files if "/" in n.strip("/")]
+    top_dirs = {n.split("/")[0] for n in nested}
+    if nested and len(top_dirs) == 1 and len(nested) == len(files):
+        report.add(WARN, "文件结构",
+                   f"所有文件都套在子文件夹「{next(iter(top_dirs))}/」里",
+                   "嘉立创下单系统通常能处理，但部分入口只认根目录文件，建议把 Gerber 放在压缩包根目录。")
+    elif nested:
+        report.add(INFO, "文件结构", f"有 {len(nested)} 个文件在子文件夹中")
+    names = [os.path.basename(n).lower() for n, _ in files]
+    dupes = sorted({n for n in names if names.count(n) > 1})
+    if dupes:
+        report.add(WARN, "文件结构", f"同名文件重复：{', '.join(dupes)}",
+                   "同名重复容易让审核拿错版本，删掉旧的再打包。")
+
+
+def _check_layers(report: Report, gerbers: list[G.GerberInfo]):
+    by_kind: dict[str, list[str]] = {}
+    for g in gerbers:
+        by_kind.setdefault(g.layer, []).append(g.filename)
+    report.layers = {G.LAYER_LABELS.get(k, k): v for k, v in by_kind.items()}
+
+    inner = len(by_kind.get(G.INNER_CU, []))
+    has_top, has_bot = G.TOP_CU in by_kind, G.BOT_CU in by_kind
+    if has_top and has_bot:
+        report.layer_count = 2 + inner
+    elif has_top or has_bot:
+        report.layer_count = 1 + inner
+    if report.layer_count:
+        report.add(INFO, "图层", f"识别为 {report.layer_count} 层板",
+                   f"顶层铜箔 {len(by_kind.get(G.TOP_CU, []))}、内层 {inner}、"
+                   f"底层铜箔 {len(by_kind.get(G.BOT_CU, []))}。嘉立创支持 1–64 层。")
+
+    single = report.layer_count == 1
+    for kind, level, hint in [
+        (G.TOP_CU, FAIL, "没有顶层铜箔无法生产，检查导出设置。"),
+        (G.OUTLINE, FAIL, "缺板框层时嘉立创会按铜箔/丝印范围猜外形，尺寸容易出错，务必导出 Board Outline。"),
+        (G.TOP_MASK, FAIL, "缺顶层阻焊，焊盘会被油墨盖住或整板无阻焊。"),
+        (G.BOT_MASK, INFO if single else FAIL,
+         "单层板无底层阻焊属正常。" if single else
+         "缺底层阻焊，焊盘会被油墨盖住或整板无阻焊。"),
+        (G.TOP_SILK, WARN, "没有顶层丝印，贴片和调试时找不到位号。"),
+        (G.BOT_SILK, WARN, "没有底层丝印（底层无器件时可忽略）。"),
+        (G.TOP_PASTE, WARN, "缺顶层钢网层：只打板不贴片可忽略，要 SMT 贴片必须有。"),
+        (G.BOT_PASTE, WARN, "缺底层钢网层：底层无贴片器件可忽略。"),
+    ]:
+        if kind not in by_kind:
+            if kind == G.BOT_CU:
+                continue
+            report.add(level, "图层", f"缺少{G.LAYER_LABELS[kind]}", hint)
+    if report.layer_count and report.layer_count > 1 and report.layer_count % 2:
+        report.add(WARN, "图层", f"识别为奇数层（{report.layer_count} 层）",
+                   "常规板为偶数层，奇数层多半是漏导出一层内层或多放了文件。")
+    if not has_bot and report.layer_count == 1:
+        report.add(WARN, "图层", "只有单面铜箔（单层板）",
+                   "确认是故意做单层板；双面板应同时有顶层和底层铜箔。")
+    if by_kind.get(G.OTHER):
+        report.add(INFO, "图层",
+                   f"有 {len(by_kind[G.OTHER])} 个 Gerber 文件未识别图层",
+                   f"{', '.join(by_kind[G.OTHER][:6])} —— 机械层/钻孔图等"
+                   "未识别文件一般不影响生产，确认不是漏认的铜箔层。")
+    for kind, names in by_kind.items():
+        if kind not in (G.INNER_CU, G.OTHER) and len(names) > 1:
+            report.add(WARN, "图层",
+                       f"{G.LAYER_LABELS.get(kind, kind)}有 {len(names)} 个文件",
+                       f"{', '.join(names)} —— 同一层多个文件容易混版，只保留最新一个。")
+    present = [G.LAYER_LABELS[k] for k in
+               (G.TOP_CU, G.BOT_CU, G.TOP_MASK, G.BOT_MASK, G.OUTLINE)
+               if k in by_kind]
+    if len(present) == 5:
+        report.add(PASS, "图层", "关键图层齐全（铜箔/阻焊/板框）")
+
+
+def _check_units(report: Report, gerbers: list[G.GerberInfo]):
+    units = {g.units for g in gerbers if g.units}
+    fmts = {g.fmt for g in gerbers if g.fmt}
+    if len(units) > 1:
+        report.add(WARN, "格式", "Gerber 单位不统一（mm 与 inch 混用）",
+                   "混用单位是尺寸出错的常见原因，建议全部导出为 mm。")
+    elif units:
+        report.add(PASS, "格式", f"Gerber 单位统一为 {next(iter(units))}")
+    if len(fmts) > 1:
+        report.add(WARN, "格式", f"坐标格式不统一：{sorted(fmts)}",
+                   "不同小数位混用一般能被识别，但建议统一导出设置。")
+    if gerbers and not units:
+        report.add(WARN, "格式", "Gerber 未声明单位（无 %MO）",
+                   "无单位声明时按 mm 估算尺寸，导出时请开启单位声明。")
+    no_x2 = [g.filename for g in gerbers if not g.has_x2]
+    if gerbers and len(no_x2) == len(gerbers):
+        report.add(INFO, "格式", "Gerber 无 X2 属性（%TF.FileFunction）",
+                   "只能靠文件名识别图层；导出时开启 X2 属性可减少认错层。")
+
+
+def _check_dimensions(report: Report, gerbers: list[G.GerberInfo]):
+    outline = next((g for g in gerbers if g.layer == G.OUTLINE and g.bbox), None)
+    ref = outline or next((g for g in gerbers if g.layer == G.TOP_CU and g.bbox), None)
+    if not ref or not ref.bbox:
+        report.add(WARN, "尺寸", "无法从 Gerber 坐标推算板子尺寸",
+                   "板框层缺失或无坐标数据。")
+        return
+    w, h = ref.width_mm, ref.height_mm
+    report.board_size_mm = (round(w, 2), round(h, 2))
+    src = "板框层" if outline else "顶层铜箔（无板框时的估算）"
+    report.add(INFO, "尺寸", f"板子尺寸约 {w:.1f} × {h:.1f} mm（按{src}坐标范围）",
+               "坐标范围含线宽近似值，与下单填写尺寸差零点几毫米属正常。")
+    if min(w, h) < 3:
+        report.add(FAIL, "尺寸", f"板子最小边 {min(w, h):.2f}mm 小于嘉立创最小 3×3mm",
+                   "FR4 最小成型尺寸 3×3mm，更小需拼板或改设计。")
+    if max(w, h) > 560 or min(w, h) > 460:
+        report.add(WARN, "尺寸", "板子尺寸接近/超过嘉立创常规上限（约 560×460mm）",
+                   "超大板需确认工艺与报价。")
+    if outline and outline.bbox:
+        for g in gerbers:
+            if g.layer in (G.TOP_CU, G.BOT_CU) and g.bbox:
+                over = max(outline.bbox[0] - g.bbox[0], g.bbox[2] - outline.bbox[2],
+                           outline.bbox[1] - g.bbox[1], g.bbox[3] - outline.bbox[3])
+                if over > 1.0:
+                    report.add(WARN, "尺寸",
+                               f"{G.LAYER_LABELS[g.layer]}超出板框约 {over:.1f}mm",
+                               "铜箔超出板框会被铣掉，检查是否有器件/走线越界或板框画错。")
+                    break
+
+
+def _check_min_feature(report: Report, gerbers: list[G.GerberInfo]):
+    copper = [g for g in gerbers
+              if g.layer in (G.TOP_CU, G.BOT_CU, G.INNER_CU)
+              and g.min_draw_aperture_mm]
+    if not copper:
+        return
+    smallest = min(g.min_draw_aperture_mm for g in copper)
+    layers = report.layer_count or 2
+    limit = 0.10 if layers <= 2 else 0.09
+    if smallest < limit - 1e-9:
+        report.add(WARN, "工艺", f"最细走线约 {smallest:.3f}mm，低于嘉立创 {layers} 层板线宽下限 {limit}mm（估算）",
+                   "按铜箔层最小圆形光圈估算；BGA 局部可到 3mil(0.076mm)，"
+                   "若细线只在 BGA 区域可忽略，否则加粗或改 HDI 工艺。")
+    else:
+        report.add(PASS, "工艺", f"最细走线约 {smallest:.3f}mm ≥ 下限 {limit}mm（估算）")
+
+
+def _check_drill(report: Report, drills: list[DrillInfo],
+                 jlc_eda_package: bool = False):
+    if not drills:
+        if jlc_eda_package:
+            report.add(WARN, "钻孔", "包内无独立钻孔文件（检测到立创EDA下单包标记）",
+                       "包里有 FlyingProbeTesting.json，属立创EDA导出的下单包，"
+                       "嘉立创系统通常能识别；但若换到其他板厂或手动上传，"
+                       "请确认钻孔信息是否齐全，必要时在立创EDA导出时勾选钻孔文件。")
+        else:
+            report.add(FAIL, "钻孔", "没有找到钻孔文件（Excellon .drl）",
+                       "没有钻孔文件过孔和插件孔都做不出来。导出 Gerber 时确认勾选钻孔，"
+                       "或检查钻孔文件是否漏打包。")
+        return
+    # Merge without conflating tool numbers across files (PTH vs NPTH both
+    # define their own T1...): rekey each file's tools into a fresh range.
+    merged = DrillInfo(filename="+".join(d.filename for d in drills))
+    offset = 0
+    for d in drills:
+        merged.hole_count += d.hole_count
+        merged.slot_count += d.slot_count
+        for t, dia in d.tools.items():
+            merged.tools[offset + t] = dia
+        for t, n in d.used_tools.items():
+            merged.used_tools[offset + t] = n
+        offset += (max(d.tools) + 1) if d.tools else 100
+    report.drill = merged
+    if len(drills) > 1:
+        report.add(INFO, "钻孔", f"共 {len(drills)} 个钻孔文件（金属化/非金属化分开属正常）")
+    if merged.min_diameter is not None:
+        report.add(INFO, "钻孔",
+                   f"共 {merged.hole_count} 个孔，孔径 "
+                   f"{merged.min_diameter:g}–{merged.max_diameter:g}mm"
+                   + (f"，含 {merged.slot_count} 个槽孔"
+                      if merged.slot_count else ""))
+    if merged.min_diameter is not None and merged.min_diameter < 0.15:
+        report.add(FAIL, "钻孔", f"最小孔径 {merged.min_diameter:g}mm 小于嘉立创机械钻下限 0.15mm",
+                   "0.1mm 仅限 2–12 层且板厚 ≤1mm 的激光微孔（HDI）；"
+                   "普通工艺请把孔径改到 ≥0.15mm（过孔推荐 0.2–0.3mm）。")
+    elif merged.min_diameter is not None and merged.min_diameter < 0.2:
+        report.add(WARN, "钻孔", f"最小孔径 {merged.min_diameter:g}mm 偏小（<0.2mm）",
+                   "能做但可能加价且断针风险高，过孔建议 ≥0.2mm。")
+    if merged.max_diameter is not None and merged.max_diameter > 6.3:
+        report.add(WARN, "钻孔", f"最大孔径 {merged.max_diameter:g}mm 超过 6.3mm",
+                   "大孔通常改铣槽/铣圆，确认下单选项。")
+    if merged.hole_count == 0:
+        report.add(WARN, "钻孔", "钻孔文件里解析到 0 个孔",
+                   "确认钻孔文件格式（Excellon）与导出是否正确。")
+
+
+def _check_bom(report: Report):
+    bom = report.bom
+    assert bom
+    cols = bom.columns
+    if "designator" not in cols:
+        report.add(FAIL, "BOM", "BOM 缺少位号列（Designator/位号）",
+                   f"识别到的列：{list(cols.values()) or '无'}")
+        return
+    report.add(INFO, "BOM", f"BOM 共 {bom.rows} 行、{len(bom.designators)} 个位号、总数量 {bom.total_qty}"
+               + (f"（另有 {bom.dnp_rows} 行 DNP/不贴，已排除）" if bom.dnp_rows else ""))
+    if "lcsc" not in cols:
+        report.add(WARN, "BOM", "BOM 没有立创编号列（LCSC/JLCPCB Part #）",
+                   "SMT 贴片需要立创商城编号匹配物料；只打板可忽略。")
+    elif bom.missing_lcsc:
+        shown = "、".join(bom.missing_lcsc[:8])
+        report.add(WARN, "BOM", f"{len(bom.missing_lcsc)} 行物料缺立创编号",
+                   f"例如：{shown}。缺编号的料贴片时无法自动匹配，需手动选型或自备料。")
+    else:
+        report.add(PASS, "BOM", "BOM 每行都有立创编号")
+    if "footprint" not in cols:
+        report.add(WARN, "BOM", "BOM 缺少封装列（Footprint/封装）")
+    if bom.qty_mismatch:
+        report.add(WARN, "BOM", f"{len(bom.qty_mismatch)} 行数量与位号个数不一致",
+                   "；".join(bom.qty_mismatch[:5]))
+    if bom.duplicates:
+        report.add(FAIL, "BOM", f"BOM 位号重复：{', '.join(bom.duplicates[:10])}",
+                   "同一位号出现多次，贴片会冲突，检查导出是否合并了多份 BOM。")
+
+
+def _check_cpl(report: Report):
+    cpl = report.cpl
+    assert cpl
+    cols = cpl.columns
+    if "designator" not in cols:
+        report.add(FAIL, "CPL", "坐标文件缺少位号列（Designator）")
+        return
+    missing = [f for f, label in (("x", "X 坐标"), ("y", "Y 坐标"),
+                                  ("rotation", "旋转角度"), ("layer", "层/面"))
+               if f not in cols]
+    if missing:
+        report.add(WARN, "CPL", f"坐标文件缺少列：{'、'.join(missing)}",
+                   "嘉立创 SMT 需要位号、坐标、角度、层四要素。")
+    report.add(INFO, "CPL",
+               f"坐标文件共 {len(cpl.designators)} 个位号"
+               f"（顶层 {cpl.top_count}、底层 {cpl.bottom_count}）")
+    if cpl.missing_rotation:
+        report.add(WARN, "CPL", f"{cpl.missing_rotation} 行缺旋转角度")
+    if cpl.duplicates:
+        report.add(FAIL, "CPL", f"坐标文件位号重复：{', '.join(cpl.duplicates[:10])}",
+                   "同一位号两个坐标，贴片机会重复贴或报错。")
+
+
+def _check_bom_cpl_cross(report: Report):
+    bom_set, cpl_set = set(report.bom.designators), set(report.cpl.designators)
+    only_cpl = sorted(cpl_set - bom_set)
+    only_bom = sorted(bom_set - cpl_set)
+    if only_cpl:
+        report.add(FAIL, "BOM×CPL", f"{len(only_cpl)} 个位号在坐标文件里有、BOM 里没有",
+                   f"例如：{', '.join(only_cpl[:10])}。贴片机找不到料，检查两份文件是否同一次导出。")
+    if only_bom:
+        report.add(WARN, "BOM×CPL", f"{len(only_bom)} 个位号在 BOM 里有、坐标文件里没有",
+                   f"例如：{', '.join(only_bom[:10])}。可能是手焊/插件料，确认是否需要贴片。")
+    if not only_cpl and not only_bom and bom_set:
+        report.add(PASS, "BOM×CPL", "BOM 与坐标文件位号完全对齐")

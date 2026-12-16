@@ -1,0 +1,104 @@
+"""Text and standalone HTML report rendering (Chinese UI)."""
+from __future__ import annotations
+
+import html
+import json
+
+from .checker import FAIL, INFO, PASS, WARN, Report
+
+_ICONS = {PASS: "[通过]", WARN: "[警告]", FAIL: "[必改]", INFO: "[信息]"}
+_LABELS = {PASS: "通过", WARN: "警告", FAIL: "必改", INFO: "信息"}
+
+
+def render_text(report: Report) -> str:
+    lines = [
+        f"嘉立创打板前检查 — {report.source}",
+        f"评分 {report.score}/100 · {report.grade}",
+    ]
+    if report.layer_count:
+        size = ""
+        if report.board_size_mm:
+            size = f" · 尺寸约 {report.board_size_mm[0]}×{report.board_size_mm[1]}mm"
+        lines.append(f"层数 {report.layer_count}{size}")
+    lines.append("")
+    for level in (FAIL, WARN, PASS, INFO):
+        items = [f for f in report.findings if f.level == level]
+        if not items:
+            continue
+        lines.append(f"【{_LABELS[level]}】")
+        for f in items:
+            lines.append(f"{_ICONS[level]} [{f.category}] {f.title}")
+            if f.detail:
+                lines.append(f"    {f.detail}")
+        lines.append("")
+    s = report.summary()
+    lines.append("下单前必改：" + ("、".join(s["下单前必改"]) or "无"))
+    lines.append("建议改：" + ("、".join(s["建议改"]) or "无"))
+    lines.append("\n非嘉立创官方工具，最终以嘉立创工程审核为准。")
+    return "\n".join(lines)
+
+
+def render_json(report: Report) -> str:
+    return json.dumps(report.to_dict(), ensure_ascii=False, indent=2)
+
+
+def render_html(report: Report) -> str:
+    if report.score >= 90:
+        color = "#16a34a"
+    elif report.score >= 75:
+        color = "#ca8a04"
+    elif report.score >= 60:
+        color = "#ea580c"
+    else:
+        color = "#dc2626"
+    rows = []
+    for level in (FAIL, WARN, PASS, INFO):
+        for f in report.findings:
+            if f.level != level:
+                continue
+            detail = f"<p>{html.escape(f.detail)}</p>" if f.detail else ""
+            rows.append(
+                f'<li class="{level}"><span class="tag">{_LABELS[level]}</span>'
+                f"<div><b>[{html.escape(f.category)}] {html.escape(f.title)}</b>"
+                f"{detail}</div></li>")
+    meta = []
+    if report.layer_count:
+        meta.append(f"{report.layer_count} 层")
+    if report.board_size_mm:
+        meta.append(f"约 {report.board_size_mm[0]}×{report.board_size_mm[1]} mm")
+    if report.drill:
+        meta.append(f"{report.drill.hole_count} 个孔")
+    style = (
+        'body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;'
+        "background:#f6f7f9;margin:0;padding:24px;color:#1f2937}"
+        ".card{max-width:760px;margin:0 auto;background:#fff;border-radius:16px;"
+        "padding:28px;box-shadow:0 4px 24px rgba(0,0,0,.08)}"
+        f".score{{font-size:64px;font-weight:800;color:{color};line-height:1}}"
+        ".grade{font-size:18px;font-weight:600;margin:6px 0}"
+        ".meta{color:#6b7280;font-size:14px}"
+        "ul{list-style:none;padding:0}"
+        "li{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #eef0f3}"
+        "li p{margin:4px 0 0;color:#6b7280;font-size:14px}"
+        ".tag{flex:none;height:fit-content;padding:2px 8px;border-radius:999px;"
+        "font-size:12px;font-weight:700}"
+        ".fail .tag{background:#fee2e2;color:#b91c1c}"
+        ".warn .tag{background:#fef3c7;color:#92400e}"
+        ".pass .tag{background:#dcfce7;color:#166534}"
+        ".info .tag{background:#e0e7ff;color:#3730a3}"
+        ".foot{color:#9ca3af;font-size:12px;margin-top:18px}"
+    )
+    return (
+        '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"<title>打板前检查报告 · {report.score} 分</title>\n"
+        f"<style>{style}</style></head><body><div class=\"card\">\n"
+        f'<div class="score">{report.score}'
+        '<span style="font-size:24px;color:#9ca3af">/100</span></div>\n'
+        f'<div class="grade">{html.escape(report.grade)}</div>\n'
+        f'<div class="meta">{html.escape(report.source)} · '
+        f"{' · '.join(meta)}</div>\n"
+        f"<ul>{''.join(rows)}</ul>\n"
+        '<div class="foot">jlc-preflight 本地生成 · 文件未上传任何服务器 · '
+        "非嘉立创官方工具，最终以嘉立创工程审核为准。</div>\n"
+        "</div></body></html>"
+    )
