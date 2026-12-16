@@ -31,10 +31,14 @@ class Finding:
     category: str
     title: str
     detail: str = ""
+    fix: str = ""          # one-line 「怎么改」 hint for fail/warn findings
 
     def to_dict(self) -> dict:
-        return {"level": self.level, "category": self.category,
-                "title": self.title, "detail": self.detail}
+        d = {"level": self.level, "category": self.category,
+             "title": self.title, "detail": self.detail}
+        if self.fix:
+            d["fix"] = self.fix
+        return d
 
 
 @dataclass
@@ -48,9 +52,12 @@ class Report:
     bom: BomInfo | None = None
     cpl: CplInfo | None = None
     file_count: int = 0
+    min_trace_mm: float | None = None
+    order_checklist: list[dict] = field(default_factory=list)
 
-    def add(self, level: str, category: str, title: str, detail: str = ""):
-        self.findings.append(Finding(level, category, title, detail))
+    def add(self, level: str, category: str, title: str, detail: str = "",
+            fix: str = ""):
+        self.findings.append(Finding(level, category, title, detail, fix))
 
     @property
     def score(self) -> int:
@@ -90,7 +97,9 @@ class Report:
                 "max_mm": self.drill.max_diameter,
                 "tools": {str(k): v for k, v in sorted(self.drill.tools.items())},
             },
+            "min_trace_mm": self.min_trace_mm,
             "summary": self.summary(),
+            "order_checklist": self.order_checklist,
             "findings": [f.to_dict() for f in self.findings],
         }
 
@@ -240,6 +249,8 @@ def run_check(path: str, bom_path: str | None = None,
             report.cpl = None
     if report.bom and report.cpl:
         _check_bom_cpl_cross(report)
+    _check_edge_clearance(report, gerbers)
+    report.order_checklist = _build_order_checklist(report, gerbers)
     return report
 
 
@@ -280,6 +291,8 @@ def _check_layers(report: Report, gerbers: list[G.GerberInfo]):
                    f"底层铜箔 {len(by_kind.get(G.BOT_CU, []))}。嘉立创支持 1–64 层。")
 
     single = report.layer_count == 1
+    export_fix = ("重新导出 Gerber 并勾选该层（立创EDA：文件→导出→Gerber；"
+                  "KiCad：文件→绘制，勾选对应层）。")
     for kind, level, hint in [
         (G.TOP_CU, FAIL, "没有顶层铜箔无法生产，检查导出设置。"),
         (G.OUTLINE, FAIL, "缺板框层时嘉立创会按铜箔/丝印范围猜外形，尺寸容易出错，务必导出 Board Outline。"),
@@ -295,7 +308,8 @@ def _check_layers(report: Report, gerbers: list[G.GerberInfo]):
         if kind not in by_kind:
             if kind == G.BOT_CU:
                 continue
-            report.add(level, "图层", f"缺少{G.LAYER_LABELS[kind]}", hint)
+            report.add(level, "图层", f"缺少{G.LAYER_LABELS[kind]}", hint,
+                       fix=export_fix if level in (FAIL, WARN) else "")
     if report.layer_count and report.layer_count > 1 and report.layer_count % 2:
         report.add(WARN, "图层", f"识别为奇数层（{report.layer_count} 层）",
                    "常规板为偶数层，奇数层多半是漏导出一层内层或多放了文件。")
@@ -324,7 +338,8 @@ def _check_units(report: Report, gerbers: list[G.GerberInfo]):
     fmts = {g.fmt for g in gerbers if g.fmt}
     if len(units) > 1:
         report.add(WARN, "格式", "Gerber 单位不统一（mm 与 inch 混用）",
-                   "混用单位是尺寸出错的常见原因，建议全部导出为 mm。")
+                   "混用单位是尺寸出错的常见原因，建议全部导出为 mm。",
+                   fix="导出设置里单位统一选 mm 后重新导出全部层。")
     elif units:
         report.add(PASS, "格式", f"Gerber 单位统一为 {next(iter(units))}")
     if len(fmts) > 1:
@@ -353,7 +368,8 @@ def _check_dimensions(report: Report, gerbers: list[G.GerberInfo]):
                "坐标范围含线宽近似值，与下单填写尺寸差零点几毫米属正常。")
     if min(w, h) < 3:
         report.add(FAIL, "尺寸", f"板子最小边 {min(w, h):.2f}mm 小于嘉立创最小 3×3mm",
-                   "FR4 最小成型尺寸 3×3mm，更小需拼板或改设计。")
+                   "FR4 最小成型尺寸 3×3mm，更小需拼板或改设计。",
+                   fix="把小板拼成拼板（加工艺边/邮票孔）再下单。")
     if max(w, h) > 560 or min(w, h) > 460:
         report.add(WARN, "尺寸", "板子尺寸接近/超过嘉立创常规上限（约 560×460mm）",
                    "超大板需确认工艺与报价。")
@@ -365,7 +381,8 @@ def _check_dimensions(report: Report, gerbers: list[G.GerberInfo]):
                 if over > 1.0:
                     report.add(WARN, "尺寸",
                                f"{G.LAYER_LABELS[g.layer]}超出板框约 {over:.1f}mm",
-                               "铜箔超出板框会被铣掉，检查是否有器件/走线越界或板框画错。")
+                               "铜箔超出板框会被铣掉，检查是否有器件/走线越界或板框画错。",
+                               fix="把越界器件/走线移回板框内，或修正板框。")
                     break
 
 
@@ -376,12 +393,14 @@ def _check_min_feature(report: Report, gerbers: list[G.GerberInfo]):
     if not copper:
         return
     smallest = min(g.min_draw_aperture_mm for g in copper)
+    report.min_trace_mm = round(smallest, 3)
     layers = report.layer_count or 2
     limit = 0.10 if layers <= 2 else 0.09
     if smallest < limit - 1e-9:
         report.add(WARN, "工艺", f"最细走线约 {smallest:.3f}mm，低于嘉立创 {layers} 层板线宽下限 {limit}mm（估算）",
                    "按铜箔层最小圆形光圈估算；BGA 局部可到 3mil(0.076mm)，"
-                   "若细线只在 BGA 区域可忽略，否则加粗或改 HDI 工艺。")
+                   "若细线只在 BGA 区域可忽略，否则加粗或改 HDI 工艺。",
+                   fix="把细线加粗到下限以上（EDA 设计规则里设最小线宽后重新布线）。")
     else:
         report.add(PASS, "工艺", f"最细走线约 {smallest:.3f}mm ≥ 下限 {limit}mm（估算）")
 
@@ -397,7 +416,8 @@ def _check_drill(report: Report, drills: list[DrillInfo],
         else:
             report.add(FAIL, "钻孔", "没有找到钻孔文件（Excellon .drl）",
                        "没有钻孔文件过孔和插件孔都做不出来。导出 Gerber 时确认勾选钻孔，"
-                       "或检查钻孔文件是否漏打包。")
+                       "或检查钻孔文件是否漏打包。",
+                       fix="导出 Gerber 时勾选钻孔文件（Excellon .drl）一起打包。")
         return
     # Merge without conflating tool numbers across files (PTH vs NPTH both
     # define their own T1...): rekey each file's tools into a fresh range.
@@ -406,6 +426,7 @@ def _check_drill(report: Report, drills: list[DrillInfo],
     for d in drills:
         merged.hole_count += d.hole_count
         merged.slot_count += d.slot_count
+        merged.holes.extend(d.holes)
         for t, dia in d.tools.items():
             merged.tools[offset + t] = dia
         for t, n in d.used_tools.items():
@@ -423,10 +444,12 @@ def _check_drill(report: Report, drills: list[DrillInfo],
     if merged.min_diameter is not None and merged.min_diameter < 0.15:
         report.add(FAIL, "钻孔", f"最小孔径 {merged.min_diameter:g}mm 小于嘉立创机械钻下限 0.15mm",
                    "0.1mm 仅限 2–12 层且板厚 ≤1mm 的激光微孔（HDI）；"
-                   "普通工艺请把孔径改到 ≥0.15mm（过孔推荐 0.2–0.3mm）。")
+                   "普通工艺请把孔径改到 ≥0.15mm（过孔推荐 0.2–0.3mm）。",
+                   fix="改过孔内径到 0.2–0.3mm 后重新导出钻孔文件。")
     elif merged.min_diameter is not None and merged.min_diameter < 0.2:
         report.add(WARN, "钻孔", f"最小孔径 {merged.min_diameter:g}mm 偏小（<0.2mm）",
-                   "能做但可能加价且断针风险高，过孔建议 ≥0.2mm。")
+                   "能做但可能加价且断针风险高，过孔建议 ≥0.2mm。",
+                   fix="过孔内径改到 ≥0.2mm 可省加价。")
     if merged.max_diameter is not None and merged.max_diameter > 6.3:
         report.add(WARN, "钻孔", f"最大孔径 {merged.max_diameter:g}mm 超过 6.3mm",
                    "大孔通常改铣槽/铣圆，确认下单选项。")
@@ -447,11 +470,13 @@ def _check_bom(report: Report):
                + (f"（另有 {bom.dnp_rows} 行 DNP/不贴，已排除）" if bom.dnp_rows else ""))
     if "lcsc" not in cols:
         report.add(WARN, "BOM", "BOM 没有立创编号列（LCSC/JLCPCB Part #）",
-                   "SMT 贴片需要立创商城编号匹配物料；只打板可忽略。")
+                   "SMT 贴片需要立创商城编号匹配物料；只打板可忽略。",
+                   fix="在立创商城按型号查编号填回 BOM，或在立创EDA里给器件绑定编号后重新导出。")
     elif bom.missing_lcsc:
         shown = "、".join(bom.missing_lcsc[:8])
         report.add(WARN, "BOM", f"{len(bom.missing_lcsc)} 行物料缺立创编号",
-                   f"例如：{shown}。缺编号的料贴片时无法自动匹配，需手动选型或自备料。")
+                   f"例如：{shown}。缺编号的料贴片时无法自动匹配，需手动选型或自备料。",
+                   fix="逐行补立创编号；没有的料改为自备料并在下单时说明。")
     else:
         report.add(PASS, "BOM", "BOM 每行都有立创编号")
     if "footprint" not in cols:
@@ -461,7 +486,8 @@ def _check_bom(report: Report):
                    "；".join(bom.qty_mismatch[:5]))
     if bom.duplicates:
         report.add(FAIL, "BOM", f"BOM 位号重复：{', '.join(bom.duplicates[:10])}",
-                   "同一位号出现多次，贴片会冲突，检查导出是否合并了多份 BOM。")
+                   "同一位号出现多次，贴片会冲突，检查导出是否合并了多份 BOM。",
+                   fix="删掉重复行，确认 BOM 只导出一次、位号不重名。")
 
 
 def _check_cpl(report: Report):
@@ -476,7 +502,8 @@ def _check_cpl(report: Report):
                if f not in cols]
     if missing:
         report.add(WARN, "CPL", f"坐标文件缺少列：{'、'.join(missing)}",
-                   "嘉立创 SMT 需要位号、坐标、角度、层四要素。")
+                   "嘉立创 SMT 需要位号、坐标、角度、层四要素。",
+                   fix="重新导出坐标文件并勾选全部列（立创EDA：导出→坐标文件）。")
     report.add(INFO, "CPL",
                f"坐标文件共 {len(cpl.designators)} 个位号"
                f"（顶层 {cpl.top_count}、底层 {cpl.bottom_count}）")
@@ -484,7 +511,8 @@ def _check_cpl(report: Report):
         report.add(WARN, "CPL", f"{cpl.missing_rotation} 行缺旋转角度")
     if cpl.duplicates:
         report.add(FAIL, "CPL", f"坐标文件位号重复：{', '.join(cpl.duplicates[:10])}",
-                   "同一位号两个坐标，贴片机会重复贴或报错。")
+                   "同一位号两个坐标，贴片机会重复贴或报错。",
+                   fix="检查 PCB 里是否有重名位号，改名后重新导出坐标。")
 
 
 def _check_bom_cpl_cross(report: Report):
@@ -493,9 +521,166 @@ def _check_bom_cpl_cross(report: Report):
     only_bom = sorted(bom_set - cpl_set)
     if only_cpl:
         report.add(FAIL, "BOM×CPL", f"{len(only_cpl)} 个位号在坐标文件里有、BOM 里没有",
-                   f"例如：{', '.join(only_cpl[:10])}。贴片机找不到料，检查两份文件是否同一次导出。")
+                   f"例如：{', '.join(only_cpl[:10])}。贴片机找不到料，检查两份文件是否同一次导出。",
+                   fix="BOM 和坐标文件同一次重新导出，别混用旧版本。")
     if only_bom:
         report.add(WARN, "BOM×CPL", f"{len(only_bom)} 个位号在 BOM 里有、坐标文件里没有",
-                   f"例如：{', '.join(only_bom[:10])}。可能是手焊/插件料，确认是否需要贴片。")
+                   f"例如：{', '.join(only_bom[:10])}。可能是手焊/插件料，确认是否需要贴片。",
+                   fix="手焊料在 BOM 备注里标明；要贴的补进坐标文件。")
     if not only_cpl and not only_bom and bom_set:
         report.add(PASS, "BOM×CPL", "BOM 与坐标文件位号完全对齐")
+
+
+def _edge_distance(x: float, y: float, bbox) -> float:
+    """Distance from a point to the nearest bbox edge (negative if outside)."""
+    return min(x - bbox[0], bbox[2] - x, y - bbox[1], bbox[3] - y)
+
+
+def _copper_edge_clearance(gerbers, bbox) -> float | None:
+    """Approx min copper-to-board-edge distance via geometry sampling."""
+    best = None
+    for g in gerbers:
+        if g.layer not in (G.TOP_CU, G.BOT_CU, G.INNER_CU):
+            continue
+        for item in g.geometry:
+            if item[0] == "seg":
+                _, x1, y1, x2, y2, w = item
+                length = ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5
+                steps = max(1, min(40, int(length / 1.0)))
+                for i in range(steps + 1):
+                    t = i / steps
+                    d = _edge_distance(x1 + (x2 - x1) * t,
+                                       y1 + (y2 - y1) * t, bbox) - w / 2
+                    best = d if best is None else min(best, d)
+            elif item[0] == "flash":
+                _, x, y, w, h, _shape = item
+                d = _edge_distance(x, y, bbox) - max(w, h) / 2
+                best = d if best is None else min(best, d)
+            elif item[0] == "region":
+                for x, y in item[1]:
+                    d = _edge_distance(x, y, bbox)
+                    best = d if best is None else min(best, d)
+    return best
+
+
+def _check_edge_clearance(report: Report, gerbers: list[G.GerberInfo]):
+    """Copper/drill distance to board edge + outline closure (approx).
+
+    Uses the outline bbox, so non-rectangular boards get an estimate, not
+    an exact measurement. Warnings only — never 必改 — because edge
+    connectors / flex boards legitimately run copper to the edge.
+    """
+    outline = next((g for g in gerbers if g.layer == G.OUTLINE and g.bbox),
+                   None)
+    if not outline:
+        return
+    bbox = outline.bbox
+    copper_d = _copper_edge_clearance(gerbers, bbox)
+    if copper_d is not None:
+        if copper_d < 0.2:
+            report.add(WARN, "工艺",
+                       f"铜箔到板边距离约 {max(copper_d, 0):.2f}mm，"
+                       "小于建议值 0.2mm（估算）",
+                       "铜太靠近板边铣切时容易露铜/毛刺；金手指、"
+                       "邮票孔、软板等故意贴边的设计可忽略。",
+                       fix="把贴边走线/铺铜内缩 ≥0.2mm（立创EDA/KiCad 里改铺铜边距或走线）。")
+        else:
+            report.add(PASS, "工艺",
+                       f"铜箔到板边距离约 {copper_d:.2f}mm ≥ 建议值 0.2mm（估算）")
+    if report.drill and report.drill.holes:
+        drill_d = min(_edge_distance(x, y, bbox) - dia / 2
+                      for x, y, dia in report.drill.holes)
+        if drill_d < 0.3:
+            report.add(WARN, "钻孔",
+                       f"有钻孔距板边约 {max(drill_d, 0):.2f}mm，"
+                       "小于建议值 0.3mm（估算）",
+                       "孔太靠边容易破边/崩孔；邮票孔、半孔等故意"
+                       "贴边的设计可忽略。",
+                       fix="把贴边孔向内移 ≥0.3mm，或确认是邮票孔/半孔工艺。")
+        else:
+            report.add(PASS, "钻孔",
+                       f"钻孔距板边最小约 {drill_d:.2f}mm ≥ 建议值 0.3mm（估算）")
+    # Outline closure: count segment endpoints that have no partner.
+    degree: dict[tuple[int, int], int] = {}
+    seg_count = 0
+    for item in outline.geometry:
+        if item[0] == "seg":
+            seg_count += 1
+            for x, y in ((item[1], item[2]), (item[3], item[4])):
+                key = (round(x * 50), round(y * 50))   # 0.02mm grid
+                degree[key] = degree.get(key, 0) + 1
+        elif item[0] == "region":
+            seg_count += len(item[1])
+    open_ends = sum(1 for v in degree.values() if v % 2 == 1)
+    if seg_count >= 3 and open_ends >= 2:
+        report.add(WARN, "板框",
+                   f"板框可能未闭合：{open_ends} 个端点未连接（粗检）",
+                   "板框不闭合时嘉立创可能按坐标范围猜外形或打回；"
+                   "含内开槽/多块拼板的板框若每块都闭合可忽略。",
+                   fix="在 EDA 里检查板框线条首尾相连（立创EDA：板框层逐段看端点；KiCad：Edge.Cuts 闭合轮廓）。")
+    elif seg_count >= 3:
+        report.add(PASS, "板框", "板框轮廓闭合（粗检）")
+
+
+def _build_order_checklist(report: Report,
+                           gerbers: list[G.GerberInfo]) -> list[dict]:
+    """「嘉立创下单参数清单」: what to select on the JLC order page.
+
+    Suggestions only — no price estimation, no fake numbers.
+    """
+    kinds = {g.layer for g in gerbers}
+    items: list[dict] = []
+
+    def put(item, value, note=""):
+        items.append({"item": item, "value": value, "note": note})
+
+    layers = report.layer_count
+    put("层数", f"{layers} 层" if layers else "未能识别（先补齐铜箔层）")
+    if report.board_size_mm:
+        w, h = report.board_size_mm
+        put("板子尺寸", f"{w:g} × {h:g} mm",
+            "按下单页要求填单板尺寸；与实际差零点几毫米时以板框为准")
+        small = max(w, h) < 50
+    else:
+        put("板子尺寸", "未能推算（缺板框）")
+        small = False
+    if report.drill and report.drill.min_diameter is not None:
+        put("最小孔径", f"{report.drill.min_diameter:g} mm",
+            "过孔推荐 0.2–0.3mm；<0.15mm 需 HDI 激光微孔")
+    else:
+        put("最小孔径", "无钻孔文件")
+    if report.min_trace_mm:
+        put("最小线宽（估算）", f"{report.min_trace_mm:g} mm",
+            "1oz 铜厚下限：双面板 0.10mm / 多层板 0.09mm")
+    if layers and layers <= 2 and small:
+        put("建议板厚", "1.6mm（常规）；小板也可 1.0/1.2mm",
+            "薄板更轻更便宜，但刚性下降；有插件/外壳配合时先确认")
+    elif layers and layers >= 4:
+        put("建议板厚", "1.6mm", "多层板 1.6mm 最常规，阻抗控制另选叠层")
+    else:
+        put("建议板厚", "1.6mm", "最常规、性价比最高")
+    put("铜厚", "1oz（常规）",
+        "大电流/散热需求再选 2oz；注意 2oz 线宽线距下限会变大")
+    put("表面处理", "无铅喷锡（常规）/ 沉金（细间距焊盘）",
+        "QFN/BGA 等细间距或金手指建议沉金，平整度更好")
+    put("阻焊/丝印颜色", "绿油白字（默认最快最便宜）",
+        "黑/白/蓝等颜色通常加价或延长交期")
+    if small:
+        put("拼板", "小板建议拼板或加工艺边",
+            "单边 <50mm 时 SMT 贴片通常需要工艺边/拼板")
+    else:
+        put("拼板", "单板下单即可", "批量贴片时再考虑拼板提效")
+    if report.bom and report.cpl:
+        missing = len(report.bom.missing_lcsc)
+        put("SMT 贴片资料", "BOM + 坐标文件齐全",
+            f"缺立创编号 {missing} 行，贴片前需补齐或手动选型"
+            if missing else "立创编号齐全，可直接走 SMT 流程")
+    elif report.bom or report.cpl:
+        put("SMT 贴片资料", "只有 " + ("BOM" if report.bom else "坐标文件"),
+            "SMT 需要 BOM + 坐标文件两份，缺一份补齐再下单")
+    else:
+        put("SMT 贴片资料", "未提供 BOM/坐标文件",
+            "只打板可忽略；要贴片需另备 BOM + CPL")
+    if G.TOP_PASTE not in kinds and G.BOT_PASTE not in kinds:
+        put("钢网层", "未检测到", "SMT 贴片需要钢网层，确认导出已勾选")
+    return items

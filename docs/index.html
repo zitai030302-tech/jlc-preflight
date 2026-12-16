@@ -4,83 +4,147 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>嘉立创打板前检查 · jlc-preflight</title>
-<meta name="description" content="把 Gerber 压缩包拖进来，下单前 10 秒查图层、板框、钻孔、线宽、BOM 与坐标文件。全部本地运行，文件不上传。">
+<meta name="description" content="把 Gerber 压缩包拖进来，下单前 10 秒查图层、板框、钻孔、线宽、BOM 与坐标文件，还能预览板子长什么样。全部本地运行，文件不上传。">
 <style>
-  :root{--bg:#eef1f6;--card:#fff;--ink:#17202e;--muted:#667085;--line:#e6eaf0;
-        --green:#16a34a;--amber:#d97706;--red:#dc2626;--blue:#2563eb;--navy:#0f1e3d}
+  :root{--ink:#17202e;--muted:#667085;--line:#e6eaf0;--green:#16a34a;
+        --amber:#d97706;--red:#dc2626;--blue:#2563eb;--navy:#0f1e3d;--mint:#34f5a5}
   *{box-sizing:border-box}
   body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-       background:var(--bg);color:var(--ink);margin:0;-webkit-font-smoothing:antialiased}
-  .hero{background:linear-gradient(135deg,#0f1e3d 0%,#173a75 60%,#1d5bbf 100%);
-        color:#fff;padding:44px 20px 84px}
-  .hero .wrap{max-width:820px;margin:0 auto}
-  .hero h1{font-size:32px;margin:0 0 10px;letter-spacing:.5px}
-  .hero p{margin:0;color:#c7d7f5;line-height:1.75;font-size:16px;max-width:640px}
-  .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
-  .badge{border:1px solid rgba(255,255,255,.35);color:#eaf1ff;border-radius:999px;
-         padding:4px 12px;font-size:13px;background:rgba(255,255,255,.08)}
-  .badge b{color:#7ee2a8}
-  .main{max-width:820px;margin:-58px auto 0;padding:0 16px 40px}
-  .panel{background:var(--card);border-radius:18px;box-shadow:0 10px 34px rgba(15,30,61,.13);
-         padding:24px}
-  #drop{border:2px dashed #b9c6da;border-radius:14px;padding:40px 18px;text-align:center;
-        cursor:pointer;transition:.15s;background:#fbfcfe}
+       margin:0;color:var(--ink);-webkit-font-smoothing:antialiased;
+       background:
+         radial-gradient(900px 500px at 85% -5%,rgba(29,91,191,.55),transparent 60%),
+         radial-gradient(700px 420px at 0% 0%,rgba(11,107,69,.45),transparent 55%),
+         linear-gradient(rgba(120,170,255,.07) 1px,transparent 1px),
+         linear-gradient(90deg,rgba(120,170,255,.07) 1px,transparent 1px),
+         #081226;
+       background-size:auto,auto,34px 34px,34px 34px,auto}
+  .hero{color:#fff;padding:46px 20px 92px}
+  .hero .wrap{max-width:860px;margin:0 auto}
+  .hero h1{font-size:36px;margin:0 0 12px;letter-spacing:.5px;line-height:1.2}
+  .hero h1 .accent{background:linear-gradient(90deg,#34f5a5,#5ec8ff);
+        -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{margin:0;color:#c7d7f5;line-height:1.75;font-size:16px;max-width:660px}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+  .badge{border:1px solid rgba(255,255,255,.28);color:#eaf1ff;border-radius:999px;
+         padding:5px 13px;font-size:13px;background:rgba(255,255,255,.07);
+         backdrop-filter:blur(4px)}
+  .badge b{color:var(--mint)}
+  .main{max-width:860px;margin:-64px auto 0;padding:0 16px 44px}
+  .panel{background:#fff;border-radius:22px;box-shadow:0 24px 60px rgba(2,8,30,.5);
+         padding:26px}
+  #drop{border:2px dashed #a9bede;border-radius:16px;padding:40px 18px;text-align:center;
+        cursor:pointer;transition:.18s;background:linear-gradient(180deg,#fbfcfe,#f2f7ff)}
   #drop:hover{border-color:var(--blue)}
-  #drop.over{border-color:var(--blue);background:#eff6ff;transform:scale(1.005)}
-  #drop .big{font-size:19px;font-weight:700}
+  #drop.over{border-color:var(--mint);background:#ecfdf5;transform:scale(1.008);
+        box-shadow:0 0 0 4px rgba(52,245,165,.25),0 12px 34px rgba(11,107,69,.25)}
+  #drop .big{font-size:20px;font-weight:800}
   #drop .small{color:var(--muted);font-size:13.5px;margin-top:9px;line-height:1.75}
   .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;justify-content:center}
-  button{border:0;border-radius:10px;padding:11px 18px;font-size:15px;font-weight:600;
-         cursor:pointer;transition:.15s}
+  button{border:0;border-radius:11px;padding:11px 18px;font-size:15px;font-weight:600;
+         cursor:pointer;transition:.15s;font-family:inherit}
   button:hover{opacity:.92}
   button:active{transform:translateY(1px)}
-  .btn-primary{background:var(--blue);color:#fff}
+  .btn-primary{background:linear-gradient(135deg,#2563eb,#1d5bbf);color:#fff;
+        box-shadow:0 6px 18px rgba(37,99,235,.35)}
   .btn-ghost{background:#eef2f8;color:var(--navy)}
   .checks{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:18px}
   .checks span{background:#f1f5fb;color:#3c4c66;border-radius:8px;padding:5px 11px;font-size:13px}
   #error{display:none;margin-top:16px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;
          border-radius:12px;padding:13px 16px;font-size:14.5px;line-height:1.6}
-  #result{display:none;margin-top:20px}
-  .score-row{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
-  .ring{--p:0;--c:var(--green);width:128px;height:128px;border-radius:50%;flex:none;
-        background:conic-gradient(var(--c) calc(var(--p)*1%),#e8edf4 0);
+  #result{display:none;margin-top:22px}
+  /* ---- board stage (the hero of the report) ---- */
+  .stage{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:4/3;
+         background:
+           radial-gradient(700px 420px at 50% 38%,rgba(23,90,160,.5),transparent 65%),
+           linear-gradient(rgba(120,170,255,.09) 1px,transparent 1px),
+           linear-gradient(90deg,rgba(120,170,255,.09) 1px,transparent 1px),
+           #050f24;
+         background-size:auto,26px 26px,26px 26px,auto;
+         box-shadow:inset 0 0 0 1px rgba(120,170,255,.22),0 18px 44px rgba(2,8,30,.35)}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;
+         cursor:grab;touch-action:none}
+  .stage canvas:active{cursor:grabbing}
+  .layer-chips{position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;
+         max-width:78%}
+  .layer-chips button{padding:5px 12px;font-size:12.5px;border-radius:999px;font-weight:700;
+         background:rgba(8,20,44,.62);color:#9fb6d9;border:1px solid rgba(140,180,255,.35);
+         backdrop-filter:blur(6px)}
+  .layer-chips button.on{background:rgba(52,245,165,.18);color:#a7f3d0;
+         border-color:rgba(52,245,165,.65)}
+  .zoom-btns{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+  .zoom-btns button{width:36px;height:36px;padding:0;border-radius:10px;font-size:16px;
+         background:rgba(8,20,44,.62);color:#dbeafe;border:1px solid rgba(140,180,255,.35);
+         backdrop-filter:blur(6px)}
+  .score-glass{position:absolute;left:14px;bottom:14px;display:flex;gap:14px;align-items:center;
+         background:rgba(6,16,38,.68);border:1px solid rgba(140,180,255,.32);
+         border-radius:16px;padding:12px 16px 12px 12px;backdrop-filter:blur(10px);
+         color:#fff;max-width:calc(100% - 130px)}
+  .ring{--p:0;--c:var(--green);width:84px;height:84px;border-radius:50%;flex:none;
+        background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(255,255,255,.14) 0);
         display:flex;align-items:center;justify-content:center}
-  .ring .inner{width:102px;height:102px;border-radius:50%;background:#fff;
+  .ring .inner{width:66px;height:66px;border-radius:50%;background:rgba(6,16,38,.92);
         display:flex;flex-direction:column;align-items:center;justify-content:center}
-  .ring .num{font-size:42px;font-weight:800;line-height:1}
-  .ring .of{font-size:12px;color:#98a2b3;margin-top:2px}
-  .grade{font-size:21px;font-weight:800;margin:0 0 6px}
-  .meta{color:var(--muted);font-size:14px;line-height:1.7;word-break:break-all}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-  .chip{border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
-  .chip.fail{background:#fee2e2;color:#b91c1c}.chip.warn{background:#fef3c7;color:#92400e}
-  .chip.pass{background:#dcfce7;color:#166534}.chip.info{background:#e0e7ff;color:#3730a3}
-  ul{list-style:none;padding:0;margin:16px 0 4px}
-  li{display:flex;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
+  .ring .num{font-size:30px;font-weight:800;line-height:1}
+  .ring .of{font-size:10.5px;color:#9fb6d9;margin-top:2px}
+  .grade{font-size:19px;font-weight:800;margin:0 0 4px;line-height:1.3}
+  .meta{color:#b9cbe8;font-size:12.5px;line-height:1.6;word-break:break-all}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chip{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+  .chip.fail{background:rgba(220,38,38,.25);color:#fecaca}
+  .chip.warn{background:rgba(217,119,6,.28);color:#fde68a}
+  .chip.pass{background:rgba(22,163,74,.3);color:#bbf7d0}
+  .chip.info{background:rgba(99,102,241,.3);color:#c7d2fe}
+  .scan-chip{position:absolute;top:12px;right:12px;background:rgba(52,245,165,.16);
+         color:#a7f3d0;border:1px solid rgba(52,245,165,.55);border-radius:999px;
+         padding:5px 13px;font-size:12.5px;font-weight:700;backdrop-filter:blur(6px);
+         opacity:0;transition:opacity .3s;pointer-events:none}
+  .scan-chip.show{opacity:1}
+  .stage-caption{color:var(--muted);font-size:12.5px;margin:9px 2px 0;line-height:1.6}
+  ul{list-style:none;padding:0;margin:14px 0 4px}
+  li{display:flex;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);
+     animation:rise .45s ease both}
   li:last-child{border-bottom:0}
   li b{font-size:15px}
   li p{margin:4px 0 0;color:var(--muted);font-size:13.5px;line-height:1.65}
+  li p.fix{color:#2563eb}
+  @keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
   .tag{flex:none;height:fit-content;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
   .fail .tag{background:#fee2e2;color:#b91c1c}.warn .tag{background:#fef3c7;color:#92400e}
   .pass .tag{background:#dcfce7;color:#166534}.info .tag{background:#e0e7ff;color:#3730a3}
+  .checklist-card{margin-top:20px;border-radius:16px;padding:20px 22px;
+         background:linear-gradient(160deg,#eff6ff,#ecfdf5);border:1px solid #bfdbfe}
+  .checklist-card h3{margin:0 0 4px;font-size:17px}
+  .checklist-card .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .checklist-card table{border-collapse:collapse;width:100%;font-size:14px}
+  .checklist-card td{padding:7px 8px;border-bottom:1px solid rgba(37,99,235,.14);
+         vertical-align:top;line-height:1.55}
+  .checklist-card td:first-child{font-weight:800;white-space:nowrap;color:var(--navy)}
+  .checklist-card .note{color:var(--muted);font-size:12.5px}
   .result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-  .foot{color:#98a2b3;font-size:12.5px;margin-top:26px;line-height:1.8;text-align:center}
-  .foot a{color:#667085}
+  .foot{color:#8ea6c9;font-size:12.5px;margin-top:26px;line-height:1.8;text-align:center}
+  .foot a{color:#b9cbe8}
   @media (max-width:560px){
-    .hero{padding:32px 18px 76px}.hero h1{font-size:26px}
+    .hero{padding:34px 18px 84px}.hero h1{font-size:27px}
     .panel{padding:18px}#drop{padding:30px 12px}
-    .ring{width:108px;height:108px}.ring .inner{width:86px;height:86px}
-    .ring .num{font-size:36px}.actions button{flex:1 1 auto;white-space:nowrap;padding:11px 10px;font-size:14px}
+    .stage{aspect-ratio:4/4.35}
+    .score-glass{max-width:calc(100% - 24px);padding:10px 12px 10px 10px;gap:10px}
+    .ring{width:62px;height:62px}.ring .inner{width:49px;height:49px}
+    .meta{font-size:11.5px}.layer-chips button{padding:4px 9px;font-size:11.5px}
+    .ring .num{font-size:24px}.grade{font-size:16px}
+    .zoom-btns{bottom:auto;top:52px}
+    .actions button{flex:1 1 auto;white-space:nowrap;padding:11px 10px;font-size:14px}
+    .checklist-card{padding:16px}.checklist-card td{font-size:13px}
   }
 </style>
 </head>
 <body>
 <header class="hero"><div class="wrap">
-  <h1>嘉立创打板前检查</h1>
-  <p>把 Gerber 压缩包拖进来，下单前 10 秒查一遍：图层齐不齐、板框有没有、钻孔合不合规、
-     线宽够不够、BOM 和坐标文件对不对得上，生成一张能截图分享的报告卡。</p>
+  <h1>嘉立创打板前检查<br><span class="accent">先看一眼你的板子，再下单</span></h1>
+  <p>把 Gerber 压缩包拖进来，10 秒渲染出板子预览并查一遍：图层齐不齐、板框有没有、
+     钻孔合不合规、线宽够不够、BOM 和坐标文件对不对得上，还附一份照着选的下单参数清单。</p>
   <div class="badges">
     <span class="badge"><b>●</b> 全部本地运行，文件不上传</span>
+    <span class="badge">板子预览 · 问题标红</span>
     <span class="badge">零安装 · 断网可用</span>
     <span class="badge">开源 MIT</span>
   </div>
@@ -101,13 +165,13 @@
       <button class="btn-ghost" id="demoBad">试试示例：坏板</button>
     </div>
     <div class="checks">
-      <span>图层完整性</span><span>板框与尺寸</span><span>钻孔孔径</span>
-      <span>最细走线估算</span><span>BOM 立创编号</span><span>BOM×坐标位号对齐</span>
+      <span>板子预览</span><span>图层完整性</span><span>板框与尺寸</span><span>钻孔孔径</span>
+      <span>铜到板边</span><span>最细走线估算</span><span>BOM×坐标对齐</span><span>下单参数清单</span>
     </div>
     <div id="error" role="alert"></div>
     <div id="result"></div>
   </div>
-  <p class="foot">jlc-preflight · 开源本地工具 ·
+  <p class="foot">jlc-preflight v0.3.0 · 开源本地工具 ·
     <a href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a><br>
     非嘉立创官方工具，最终以嘉立创工程审核为准 ·
     工艺阈值来源：<a href="https://www.jlc.com/portal/vtechnology.html">嘉立创工艺能力页</a></p>
@@ -222,79 +286,6 @@ function identifyLayer(name, head){
   return "other";
 }
 
-/* ================= Gerber / Excellon parsing ================= */
-function parseGerber(name, text){
-  const info = {name, layer:identifyLayer(name, text.slice(0,8000)),
-                units:null, bbox:null, minDraw:null,
-                hasX2:text.slice(0,8000).includes("%TF.")};
-  const mo = text.match(/%MO(MM|IN)\*%/);
-  if (mo) info.units = mo[1] === "MM" ? "mm" : "inch";
-  const fs = text.match(/%FS([LT])[AI]X(\d)(\d)Y(\d)(\d)\*%/);
-  const dec = fs ? +fs[3] : 6, intD = fs ? +fs[2] : 4;
-  const omit = fs ? fs[1] : "L", scale = info.units === "inch" ? 25.4 : 1;
-  const coord = raw => {
-    if (raw.includes(".")) return parseFloat(raw) * scale;
-    const sign = raw.startsWith("-") ? -1 : 1;
-    let digits = raw.replace("-","");
-    if (omit === "T") digits = digits.padEnd(intD + dec, "0");
-    if (dec === 0) return sign * parseInt(digits || "0", 10) * scale;
-    digits = digits.padStart(dec + 1, "0");
-    return sign * (parseInt(digits.slice(0,-dec) || "0", 10)
-                 + parseInt(digits.slice(-dec), 10) / 10 ** dec) * scale;
-  };
-  const apertures = {};
-  for (const m of text.matchAll(/%ADD(\d+)([A-Za-z][\w.]*)(?:,([^*%]*))?\*%/g))
-    if (m[2].toUpperCase() === "C" && m[3])
-      apertures[m[1]] = parseFloat(m[3].split("X")[0]) * scale;
-  let cur = null, modalOp = null;
-  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity, any=false;
-  for (const rawBlock of text.split("*")){
-    const block = rawBlock.trim().replace(/^%+|%+$/g,"").trim().split("\n").pop().trim();
-    if (!block) continue;
-    const sel = block.match(/^(?:G54|G55|G56)?D(\d+)$/);
-    if (sel && +sel[1] >= 10){ cur = sel[1]; continue; }
-    let cm = block.match(/(?:X(-?\d+(?:\.\d+)?))?(?:Y(-?\d+(?:\.\d+)?))?(?:I-?[\d.]+)?(?:J-?[\d.]+)?D0([123])$/);
-    if (!cm && modalOp){
-      const mm = block.match(/^(?:G0?[123])?(?:X(-?\d+(?:\.\d+)?))?(?:Y(-?\d+(?:\.\d+)?))?$/);
-      if (mm && (mm[1] || mm[2])) cm = [null, mm[1], mm[2], modalOp];
-    }
-    if (cm && (cm[1] || cm[2])){
-      modalOp = cm[3]; any = true;
-      if (cm[1]){ const v = coord(cm[1]); if (v<minX)minX=v; if (v>maxX)maxX=v; }
-      if (cm[2]){ const v = coord(cm[2]); if (v<minY)minY=v; if (v>maxY)maxY=v; }
-      if (cm[3] === "1" && apertures[cur])
-        info.minDraw = info.minDraw === null ? apertures[cur]
-                                             : Math.min(info.minDraw, apertures[cur]);
-    }
-  }
-  if (any && isFinite(minX) && isFinite(minY)) info.bbox = [minX,minY,maxX,maxY];
-  return info;
-}
-function parseDrill(name, text){
-  const info = {name, tools:{}, used:{}, holes:0, slots:0};
-  const scale = /INCH/i.test(text.slice(0,4000)) ? 25.4 : 1;
-  for (const m of text.matchAll(/^T(\d+)(?:F\d+S\d+)?C([\d.]+)/gm))
-    info.tools[m[1]] = parseFloat(m[2]) * scale;
-  let cur = null, body = false;
-  for (const raw of text.split("\n")){
-    const line = raw.trim().toUpperCase();
-    if (line === "%" || line.startsWith("G90") || line === "G05"){ body = true; continue; }
-    if (line.startsWith("M30") || line === "M02") break;
-    const sel = line.match(/^T(\d+)$/);
-    if (sel){ cur = sel[1]; body = true; continue; }
-    if (!body || !cur) continue;
-    if (line.includes("G85")){ info.slots++; info.holes++; info.used[cur]=(info.used[cur]||0)+1; }
-    else if (/X-?[\d.]+Y-?[\d.]+/.test(line) || /^[XY]-?[\d.]+$/.test(line)){
-      info.holes++; info.used[cur] = (info.used[cur]||0)+1;
-    }
-  }
-  const diams = Object.keys(info.used).map(t => info.tools[t])
-                .filter(v => v !== undefined).sort((a,b)=>a-b);
-  info.minD = diams.length ? diams[0] : null;
-  info.maxD = diams.length ? diams[diams.length-1] : null;
-  return info;
-}
-
 /* ================= BOM / CPL tables ================= */
 function parseDelimited(text, delim){
   const rows = []; let row = [], cell = "", quoted = false;
@@ -377,10 +368,144 @@ function mapCols(headers){
 const splitDes = cell => (cell||"").split(/[,;、\s]+/).filter(Boolean);
 const fmt = v => (Math.round(v * 1000) / 1000).toString();
 
-/* ================= checks (mirrors the Python CLI) ================= */
+/* ============ Gerber / Excellon parsing (geometry retained) ============ */
+const MAX_GEOMETRY = 60000;
+function parseGerber(name, text){
+  const info = {name, layer:identifyLayer(name, text.slice(0,8000)),
+                units:null, bbox:null, minDraw:null, geometry:[],
+                truncated:false,
+                hasX2:text.slice(0,8000).includes("%TF.")};
+  const mo = text.match(/%MO(MM|IN)\*%/);
+  if (mo) info.units = mo[1] === "MM" ? "mm" : "inch";
+  const fs = text.match(/%FS([LT])[AI]X(\d)(\d)Y(\d)(\d)\*%/);
+  const dec = fs ? +fs[3] : 6, intD = fs ? +fs[2] : 4;
+  const omit = fs ? fs[1] : "L", scale = info.units === "inch" ? 25.4 : 1;
+  const coord = raw => {
+    if (raw.includes(".")) return parseFloat(raw) * scale;
+    const sign = raw.startsWith("-") ? -1 : 1;
+    let digits = raw.replace("-","");
+    if (omit === "T") digits = digits.padEnd(intD + dec, "0");
+    if (dec === 0) return sign * parseInt(digits || "0", 10) * scale;
+    digits = digits.padStart(dec + 1, "0");
+    return sign * (parseInt(digits.slice(0,-dec) || "0", 10)
+                 + parseInt(digits.slice(-dec), 10) / 10 ** dec) * scale;
+  };
+  const apertures = {};
+  for (const m of text.matchAll(/%ADD(\d+)([A-Za-z][\w.]*)(?:,([^*%]*))?\*%/g)){
+    const shape = m[2].toUpperCase()[0];
+    const params = (m[3] || "").split("X").map(p => parseFloat(p) * scale || 0);
+    apertures[m[1]] = (shape === "R" || shape === "O") && params.length >= 2
+      ? {shape, w:params[0], h:params[1]}
+      : {shape, w:params[0] || 0, h:params[0] || 0};
+  }
+  const addGeom = item => {
+    if (info.geometry.length < MAX_GEOMETRY) info.geometry.push(item);
+    else info.truncated = true;
+  };
+  let cur = null, modalOp = null, curX = null, curY = null;
+  let inRegion = false, regionPts = [];
+  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity, any=false;
+  for (const rawBlock of text.split("*")){
+    const block = rawBlock.trim().replace(/^%+|%+$/g,"").trim().split("\n").pop().trim();
+    if (!block) continue;
+    if (block === "G36" || block === "G036"){ inRegion = true; regionPts = []; continue; }
+    if (block === "G37" || block === "G037"){
+      if (inRegion && regionPts.length >= 3) addGeom({t:"region", pts:regionPts});
+      inRegion = false; regionPts = []; continue;
+    }
+    const sel = block.match(/^(?:G54|G55|G56)?D(\d+)$/);
+    if (sel && +sel[1] >= 10){ cur = sel[1]; continue; }
+    let cm = block.match(/(?:X(-?\d+(?:\.\d+)?))?(?:Y(-?\d+(?:\.\d+)?))?(?:I-?[\d.]+)?(?:J-?[\d.]+)?D0([123])$/);
+    if (!cm && modalOp){
+      const mm = block.match(/^(?:G0?[123])?(?:X(-?\d+(?:\.\d+)?))?(?:Y(-?\d+(?:\.\d+)?))?$/);
+      if (mm && (mm[1] || mm[2])) cm = [null, mm[1], mm[2], modalOp];
+    }
+    if (cm && (cm[1] || cm[2])){
+      modalOp = cm[3]; any = true;
+      const nx = cm[1] ? coord(cm[1]) : curX;
+      const ny = cm[2] ? coord(cm[2]) : curY;
+      if (cm[1]){ if (nx<minX)minX=nx; if (nx>maxX)maxX=nx; }
+      if (cm[2]){ if (ny<minY)minY=ny; if (ny>maxY)maxY=ny; }
+      const ap = apertures[cur] || {shape:"C", w:0, h:0};
+      if (cm[3] === "1"){
+        if (ap.shape === "C" && ap.w)
+          info.minDraw = info.minDraw === null ? ap.w : Math.min(info.minDraw, ap.w);
+        if (inRegion){ if (nx !== null && ny !== null) regionPts.push([nx, ny]); }
+        else if (curX !== null && curY !== null && nx !== null && ny !== null)
+          addGeom({t:"seg", x1:curX, y1:curY, x2:nx, y2:ny, w:ap.w || 0.1});
+      } else if (cm[3] === "2"){
+        if (inRegion && nx !== null && ny !== null){
+          if (regionPts.length >= 3) addGeom({t:"region", pts:regionPts});
+          regionPts = [[nx, ny]];
+        }
+      } else if (cm[3] === "3" && nx !== null && ny !== null){
+        addGeom({t:"flash", x:nx, y:ny, w:ap.w || 0.5, h:ap.h || ap.w || 0.5,
+                 shape:ap.shape});
+      }
+      if (nx !== null) curX = nx;
+      if (ny !== null) curY = ny;
+    }
+  }
+  if (inRegion && regionPts.length >= 3) addGeom({t:"region", pts:regionPts});
+  if (any && isFinite(minX) && isFinite(minY)) info.bbox = [minX,minY,maxX,maxY];
+  return info;
+}
+function parseDrill(name, text){
+  const info = {name, tools:{}, used:{}, holes:0, slots:0, holeList:[]};
+  const head = text.slice(0, 4000);
+  const scale = /INCH/i.test(head) ? 25.4 : 1;
+  let intD = scale === 1 ? 3 : 2, decD = scale === 1 ? 3 : 4, tz = false;
+  const ff = head.match(/FILE_FORMAT\s*=\s*(\d+)\s*[:.](\d+)/i);
+  const mf = head.match(/(METRIC|INCH)[^\n]*?(\d+)\.(\d+)/i);
+  if (ff){ intD = +ff[1]; decD = +ff[2]; }
+  else if (mf){ intD = mf[2].length; decD = mf[3].length;
+                tz = /,TZ| TZ/.test(mf[0].toUpperCase()); }
+  const coord = raw => {
+    if (raw.includes(".")) return parseFloat(raw) * scale;
+    const sign = raw.startsWith("-") ? -1 : 1;
+    let digits = raw.replace("-","");
+    if (tz) digits = digits.padEnd(intD + decD, "0");
+    digits = digits.padStart(intD + decD, "0");
+    return sign * (parseInt(digits.slice(0,intD) || "0", 10)
+                 + parseInt(digits.slice(intD) || "0", 10) / 10 ** decD) * scale;
+  };
+  for (const m of text.matchAll(/^T(\d+)(?:F\d+S\d+)?C([\d.]+)/gm))
+    info.tools[m[1]] = parseFloat(m[2]) * scale;
+  let cur = null, body = false, lastX = null, lastY = null;
+  const addHole = () => {
+    if (lastX !== null && lastY !== null && info.holeList.length < 100000)
+      info.holeList.push({x:lastX, y:lastY, d:info.tools[cur] || 0});
+  };
+  for (const raw of text.split("\n")){
+    const line = raw.trim().toUpperCase();
+    if (line === "%" || line.startsWith("G90") || line === "G05"){ body = true; continue; }
+    if (line.startsWith("M30") || line === "M02") break;
+    const sel = line.match(/^T(\d+)$/);
+    if (sel){ cur = sel[1]; body = true; continue; }
+    if (!body || !cur) continue;
+    if (line.includes("G85")){
+      info.slots++; info.holes++; info.used[cur] = (info.used[cur]||0)+1;
+      for (const m of line.matchAll(/X(-?[\d.]+)Y(-?[\d.]+)/g)){
+        lastX = coord(m[1]); lastY = coord(m[2]); addHole();
+      }
+    } else if (/X-?[\d.]+Y-?[\d.]+/.test(line) || /^(?:G0?8[125])?[XY]-?[\d.]+$/.test(line)){
+      info.holes++; info.used[cur] = (info.used[cur]||0)+1;
+      const xm = line.match(/X(-?[\d.]+)/), ym = line.match(/Y(-?[\d.]+)/);
+      if (xm) lastX = coord(xm[1]);
+      if (ym) lastY = coord(ym[1]);
+      addHole();
+    }
+  }
+  const diams = Object.keys(info.used).map(t => info.tools[t])
+                .filter(v => v !== undefined).sort((a,b)=>a-b);
+  info.minD = diams.length ? diams[0] : null;
+  info.maxD = diams.length ? diams[diams.length-1] : null;
+  return info;
+}
+/* ============ checks (mirrors the Python CLI) ============ */
 function runChecks(files){ /* files: [{name, text}] */
   const F = [];
-  const add = (level, cat, title, detail="") => F.push({level, cat, title, detail});
+  const add = (level, cat, title, detail="", fix="") => F.push({level, cat, title, detail, fix});
   const gerbers = [], drills = [];
   let bom = null, cpl = null, jlcEda = false;
   if (!files.length) add("fail","文件结构","包里没有任何文件");
@@ -441,8 +566,10 @@ function runChecks(files){ /* files: [{name, text}] */
     ["bottom_silk","warn","没有底层丝印（底层无器件时可忽略）。"],
     ["top_paste","warn","缺顶层钢网层：只打板不贴片可忽略，要 SMT 贴片必须有。"],
     ["bottom_paste","warn","缺底层钢网层：底层无贴片器件可忽略。"]];
+  const exportFix = "重新导出 Gerber 并勾选该层（立创EDA：文件→导出→Gerber；KiCad：文件→绘制，勾选对应层）。";
   for (const [kind, level, hint] of required)
-    if (!byKind[kind]) add(level,"图层",`缺少${LABELS[kind]}`,hint);
+    if (!byKind[kind]) add(level,"图层",`缺少${LABELS[kind]}`,hint,
+                           level === "info" ? "" : exportFix);
   if (layerCount > 1 && layerCount % 2)
     add("warn","图层",`识别为奇数层（${layerCount} 层）`,"常规板为偶数层，多半漏导出一层内层或多放了文件。");
   if (!hasBot && single)
@@ -458,7 +585,7 @@ function runChecks(files){ /* files: [{name, text}] */
     add("pass","图层","关键图层齐全（铜箔/阻焊/板框）");
 
   const units = new Set(gerbers.map(g => g.units).filter(Boolean));
-  if (units.size > 1) add("warn","格式","Gerber 单位不统一（mm 与 inch 混用）","混用单位是尺寸出错的常见原因，建议全部导出为 mm。");
+  if (units.size > 1) add("warn","格式","Gerber 单位不统一（mm 与 inch 混用）","混用单位是尺寸出错的常见原因，建议全部导出为 mm。","导出设置里单位统一选 mm 后重新导出全部层。");
   else if (units.size === 1) add("pass","格式",`Gerber 单位统一为 ${[...units][0]}`);
   else if (gerbers.length) add("warn","格式","Gerber 未声明单位（无 %MO）","无单位声明时按 mm 估算尺寸。");
   if (gerbers.length && gerbers.every(g => !g.hasX2))
@@ -473,7 +600,7 @@ function runChecks(files){ /* files: [{name, text}] */
     add("info","尺寸",`板子尺寸约 ${w.toFixed(1)} × ${h.toFixed(1)} mm（按${outline?"板框层":"顶层铜箔（无板框时的估算）"}坐标范围）`,
         "坐标范围含线宽近似值，与下单填写尺寸差零点几毫米属正常。");
     if (Math.min(w,h) < 3)
-      add("fail","尺寸",`板子最小边 ${Math.min(w,h).toFixed(2)}mm 小于嘉立创最小 3×3mm`,"FR4 最小成型尺寸 3×3mm，更小需拼板或改设计。");
+      add("fail","尺寸",`板子最小边 ${Math.min(w,h).toFixed(2)}mm 小于嘉立创最小 3×3mm`,"FR4 最小成型尺寸 3×3mm，更小需拼板或改设计。","把小板拼成拼板（加工艺边/邮票孔）再下单。");
     if (Math.max(w,h) > 560 || Math.min(w,h) > 460)
       add("warn","尺寸","板子尺寸接近/超过嘉立创常规上限（约 560×460mm）","超大板需确认工艺与报价。");
     if (outline) for (const g of gerbers){
@@ -482,7 +609,7 @@ function runChecks(files){ /* files: [{name, text}] */
                               outline.bbox[1]-g.bbox[1], g.bbox[3]-outline.bbox[3]);
         if (over > 1.0){
           add("warn","尺寸",`${LABELS[g.layer]}超出板框约 ${over.toFixed(1)}mm`,
-              "铜箔超出板框会被铣掉，检查是否有器件/走线越界或板框画错。");
+              "铜箔超出板框会被铣掉，检查是否有器件/走线越界或板框画错。","把越界器件/走线移回板框内，或修正板框。");
           break;
         }
       }
@@ -491,12 +618,14 @@ function runChecks(files){ /* files: [{name, text}] */
 
   const copper = gerbers.filter(g =>
     ["top_copper","bottom_copper","inner_copper"].includes(g.layer) && g.minDraw);
+  let minTrace = null;
   if (copper.length){
     const smallest = Math.min(...copper.map(g => g.minDraw));
+    minTrace = Math.round(smallest * 1000) / 1000;
     const limit = (layerCount || 2) <= 2 ? 0.10 : 0.09;
     if (smallest < limit - 1e-9)
       add("warn","工艺",`最细走线约 ${smallest.toFixed(3)}mm，低于嘉立创 ${layerCount||2} 层板线宽下限 ${limit}mm（估算）`,
-          "按铜箔层最小圆形光圈估算；BGA 局部可到 3mil(0.076mm)，若细线只在 BGA 区域可忽略，否则加粗或改 HDI 工艺。");
+          "按铜箔层最小圆形光圈估算；BGA 局部可到 3mil(0.076mm)，若细线只在 BGA 区域可忽略，否则加粗或改 HDI 工艺。","把细线加粗到下限以上（EDA 设计规则里设最小线宽后重新布线）。");
     else add("pass","工艺",`最细走线约 ${smallest.toFixed(3)}mm ≥ 下限 ${limit}mm（估算）`);
   }
 
@@ -505,7 +634,7 @@ function runChecks(files){ /* files: [{name, text}] */
     if (jlcEda) add("warn","钻孔","包内无独立钻孔文件（检测到立创EDA下单包标记）",
       "包里有 FlyingProbeTesting.json，属立创EDA导出的下单包，嘉立创系统通常能识别；但若换到其他板厂或手动上传，请确认钻孔信息是否齐全。");
     else add("fail","钻孔","没有找到钻孔文件（Excellon .drl）",
-      "没有钻孔文件过孔和插件孔都做不出来。导出 Gerber 时确认勾选钻孔，或检查钻孔文件是否漏打包。");
+      "没有钻孔文件过孔和插件孔都做不出来。导出 Gerber 时确认勾选钻孔，或检查钻孔文件是否漏打包。","导出 Gerber 时勾选钻孔文件（Excellon .drl）一起打包。");
   } else {
     const holes = drills.reduce((s,d)=>s+d.holes,0);
     const slots = drills.reduce((s,d)=>s+d.slots,0);
@@ -519,16 +648,17 @@ function runChecks(files){ /* files: [{name, text}] */
       add("info","钻孔",`共 ${holes} 个孔，孔径 ${fmt(minD)}–${fmt(maxD)}mm`
           + (slots ? `，含 ${slots} 个槽孔` : ""));
       if (minD < 0.15) add("fail","钻孔",`最小孔径 ${fmt(minD)}mm 小于嘉立创机械钻下限 0.15mm`,
-        "0.1mm 仅限 2–12 层且板厚 ≤1mm 的激光微孔（HDI）；普通工艺请把孔径改到 ≥0.15mm（过孔推荐 0.2–0.3mm）。");
+        "0.1mm 仅限 2–12 层且板厚 ≤1mm 的激光微孔（HDI）；普通工艺请把孔径改到 ≥0.15mm（过孔推荐 0.2–0.3mm）。","改过孔内径到 0.2–0.3mm 后重新导出钻孔文件。");
       else if (minD < 0.2) add("warn","钻孔",`最小孔径 ${fmt(minD)}mm 偏小（<0.2mm）`,
-        "能做但可能加价且断针风险高，过孔建议 ≥0.2mm。");
+        "能做但可能加价且断针风险高，过孔建议 ≥0.2mm。","过孔内径改到 ≥0.2mm 可省加价。");
       if (maxD > 6.3) add("warn","钻孔",`最大孔径 ${fmt(maxD)}mm 超过 6.3mm`,"大孔通常改铣槽/铣圆，确认下单选项。");
     }
     if (holes === 0) add("warn","钻孔","钻孔文件里解析到 0 个孔","确认钻孔文件格式（Excellon）与导出是否正确。");
   }
 
-  let bomDes = null, cplDes = null;
+  let bomDes = null, cplDes = null, bomMissingLcsc = 0, hasBom = false, hasCpl = false;
   if (bom){
+    hasBom = true;
     const {headers, rows} = tableObjects(bom.text), cols = mapCols(headers);
     if (!cols.designator) add("fail","BOM","BOM 缺少位号列（Designator/位号）",
       "识别到的列：" + (headers.join("、") || "无"));
@@ -549,19 +679,21 @@ function runChecks(files){ /* files: [{name, text}] */
       }
       add("info","BOM",`BOM 共 ${rows.length} 行、${bomDes.length} 个位号、总数量 ${total}`
           + (dnp ? `（另有 ${dnp} 行 DNP/不贴，已排除）` : ""));
+      bomMissingLcsc = cols.lcsc ? missingLcsc : rows.length;
       if (!cols.lcsc) add("warn","BOM","BOM 没有立创编号列（LCSC/JLCPCB Part #）",
-        "SMT 贴片需要立创商城编号匹配物料；只打板可忽略。");
+        "SMT 贴片需要立创商城编号匹配物料；只打板可忽略。","在立创商城按型号查编号填回 BOM，或在立创EDA里给器件绑定编号后重新导出。");
       else if (missingLcsc) add("warn","BOM",`${missingLcsc} 行物料缺立创编号`,
-        "缺编号的料贴片时无法自动匹配，需手动选型或自备料。");
+        "缺编号的料贴片时无法自动匹配，需手动选型或自备料。","逐行补立创编号；没有的料改为自备料并在下单时说明。");
       else add("pass","BOM","BOM 每行都有立创编号");
       if (!cols.footprint) add("warn","BOM","BOM 缺少封装列（Footprint/封装）");
       if (qtyBad) add("warn","BOM",`${qtyBad} 行数量与位号个数不一致`);
       const dup = Object.keys(seen).filter(d => seen[d] > 1);
       if (dup.length) add("fail","BOM",`BOM 位号重复：${dup.slice(0,10).join(", ")}`,
-        "同一位号出现多次，贴片会冲突，检查导出是否合并了多份 BOM。");
+        "同一位号出现多次，贴片会冲突，检查导出是否合并了多份 BOM。","删掉重复行，确认 BOM 只导出一次、位号不重名。");
     }
   }
   if (cpl){
+    hasCpl = true;
     const {headers, rows} = tableObjects(cpl.text), cols = mapCols(headers);
     if (!cols.designator) add("fail","CPL","坐标文件缺少位号列（Designator）");
     else {
@@ -578,12 +710,12 @@ function runChecks(files){ /* files: [{name, text}] */
       const missing = [["x","X 坐标"],["y","Y 坐标"],["rotation","旋转角度"],["layer","层/面"]]
         .filter(([f]) => !cols[f]).map(([,l]) => l);
       if (missing.length) add("warn","CPL",`坐标文件缺少列：${missing.join("、")}`,
-        "嘉立创 SMT 需要位号、坐标、角度、层四要素。");
+        "嘉立创 SMT 需要位号、坐标、角度、层四要素。","重新导出坐标文件并勾选全部列（立创EDA：导出→坐标文件）。");
       add("info","CPL",`坐标文件共 ${cplDes.length} 个位号（顶层 ${top}、底层 ${bot}）`);
       if (noRot) add("warn","CPL",`${noRot} 行缺旋转角度`);
       const dup = Object.keys(seen).filter(d => seen[d] > 1);
       if (dup.length) add("fail","CPL",`坐标文件位号重复：${dup.slice(0,10).join(", ")}`,
-        "同一位号两个坐标，贴片机会重复贴或报错。");
+        "同一位号两个坐标，贴片机会重复贴或报错。","检查 PCB 里是否有重名位号，改名后重新导出坐标。");
     }
   }
   if (bomDes && cplDes){
@@ -592,168 +724,820 @@ function runChecks(files){ /* files: [{name, text}] */
     const onlyBom = [...bomSet].filter(d => !cplSet.has(d));
     if (onlyCpl.length) add("fail","BOM×CPL",
       `${onlyCpl.length} 个位号在坐标文件里有、BOM 里没有`,
-      `例如：${onlyCpl.slice(0,10).join(", ")}。贴片机找不到料，检查两份文件是否同一次导出。`);
+      `例如：${onlyCpl.slice(0,10).join(", ")}。贴片机找不到料，检查两份文件是否同一次导出。`,"BOM 和坐标文件同一次重新导出，别混用旧版本。");
     if (onlyBom.length) add("warn","BOM×CPL",
       `${onlyBom.length} 个位号在 BOM 里有、坐标文件里没有`,
-      `例如：${onlyBom.slice(0,10).join(", ")}。可能是手焊/插件料，确认是否需要贴片。`);
+      `例如：${onlyBom.slice(0,10).join(", ")}。可能是手焊/插件料，确认是否需要贴片。`,"手焊料在 BOM 备注里标明；要贴的补进坐标文件。");
     if (!onlyCpl.length && !onlyBom.length && bomSet.size)
       add("pass","BOM×CPL","BOM 与坐标文件位号完全对齐");
   }
+
+  /* ---- edge clearance + outline closure (approx, warnings only) ---- */
+  const holeList = drills.flatMap(d => d.holeList);
+  if (outline){
+    const bb = outline.bbox;
+    const edgeDist = (x, y) => Math.min(x-bb[0], bb[2]-x, y-bb[1], bb[3]-y);
+    let copperD = null;
+    for (const g of gerbers){
+      if (!["top_copper","bottom_copper","inner_copper"].includes(g.layer)) continue;
+      for (const it of g.geometry){
+        if (it.t === "seg"){
+          const len = Math.hypot(it.x2-it.x1, it.y2-it.y1);
+          const steps = Math.max(1, Math.min(40, Math.floor(len)));
+          for (let i = 0; i <= steps; i++){
+            const d = edgeDist(it.x1+(it.x2-it.x1)*i/steps,
+                               it.y1+(it.y2-it.y1)*i/steps) - it.w/2;
+            copperD = copperD === null ? d : Math.min(copperD, d);
+          }
+        } else if (it.t === "flash"){
+          const d = edgeDist(it.x, it.y) - Math.max(it.w, it.h)/2;
+          copperD = copperD === null ? d : Math.min(copperD, d);
+        } else if (it.t === "region"){
+          for (const [x, y] of it.pts){
+            const d = edgeDist(x, y);
+            copperD = copperD === null ? d : Math.min(copperD, d);
+          }
+        }
+      }
+    }
+    if (copperD !== null){
+      if (copperD < 0.2) add("warn","工艺",
+        `铜箔到板边距离约 ${Math.max(copperD,0).toFixed(2)}mm，小于建议值 0.2mm（估算）`,
+        "铜太靠近板边铣切时容易露铜/毛刺；金手指、邮票孔、软板等故意贴边的设计可忽略。",
+        "把贴边走线/铺铜内缩 ≥0.2mm（立创EDA/KiCad 里改铺铜边距或走线）。");
+      else add("pass","工艺",
+        `铜箔到板边距离约 ${copperD.toFixed(2)}mm ≥ 建议值 0.2mm（估算）`);
+    }
+    if (holeList.length){
+      const drillD = Math.min(...holeList.map(h => edgeDist(h.x, h.y) - h.d/2));
+      if (drillD < 0.3) add("warn","钻孔",
+        `有钻孔距板边约 ${Math.max(drillD,0).toFixed(2)}mm，小于建议值 0.3mm（估算）`,
+        "孔太靠边容易破边/崩孔；邮票孔、半孔等故意贴边的设计可忽略。",
+        "把贴边孔向内移 ≥0.3mm，或确认是邮票孔/半孔工艺。");
+      else add("pass","钻孔",
+        `钻孔距板边最小约 ${drillD.toFixed(2)}mm ≥ 建议值 0.3mm（估算）`);
+    }
+    const degree = new Map(); let segCount = 0;
+    for (const it of outline.geometry){
+      if (it.t === "seg"){
+        segCount++;
+        for (const [x, y] of [[it.x1,it.y1],[it.x2,it.y2]]){
+          const k = Math.round(x*50) + "," + Math.round(y*50);
+          degree.set(k, (degree.get(k) || 0) + 1);
+        }
+      } else if (it.t === "region") segCount += it.pts.length;
+    }
+    const openEnds = [...degree.values()].filter(v => v % 2 === 1).length;
+    if (segCount >= 3 && openEnds >= 2) add("warn","板框",
+      `板框可能未闭合：${openEnds} 个端点未连接（粗检）`,
+      "板框不闭合时嘉立创可能按坐标范围猜外形或打回；含内开槽/多块拼板的板框若每块都闭合可忽略。",
+      "在 EDA 里检查板框线条首尾相连（立创EDA：板框层逐段看端点；KiCad：Edge.Cuts 闭合轮廓）。");
+    else if (segCount >= 3) add("pass","板框","板框轮廓闭合（粗检）");
+  }
+
+  /* ---- 嘉立创下单参数清单 ---- */
+  const checklist = [];
+  const put = (item, value, note="") => checklist.push({item, value, note});
+  put("层数", layerCount ? layerCount + " 层" : "未能识别（先补齐铜箔层）");
+  let smallBoard = false;
+  if (boardSize){
+    put("板子尺寸", `${boardSize[0]} × ${boardSize[1]} mm`,
+        "按下单页要求填单板尺寸；与实际差零点几毫米时以板框为准");
+    smallBoard = Math.max(boardSize[0], boardSize[1]) < 50;
+  } else put("板子尺寸", "未能推算（缺板框）");
+  put("最小孔径", drillSummary ? fmt(drillSummary.minD) + " mm" : "无钻孔文件",
+      drillSummary ? "过孔推荐 0.2–0.3mm；<0.15mm 需 HDI 激光微孔" : "");
+  if (minTrace) put("最小线宽（估算）", fmt(minTrace) + " mm",
+                    "1oz 铜厚下限：双面板 0.10mm / 多层板 0.09mm");
+  if (layerCount && layerCount <= 2 && smallBoard)
+    put("建议板厚", "1.6mm（常规）；小板也可 1.0/1.2mm",
+        "薄板更轻更便宜，但刚性下降；有插件/外壳配合时先确认");
+  else if (layerCount >= 4)
+    put("建议板厚", "1.6mm", "多层板 1.6mm 最常规，阻抗控制另选叠层");
+  else put("建议板厚", "1.6mm", "最常规、性价比最高");
+  put("铜厚", "1oz（常规）", "大电流/散热需求再选 2oz；注意 2oz 线宽线距下限会变大");
+  put("表面处理", "无铅喷锡（常规）/ 沉金（细间距焊盘）",
+      "QFN/BGA 等细间距或金手指建议沉金，平整度更好");
+  put("阻焊/丝印颜色", "绿油白字（默认最快最便宜）", "黑/白/蓝等颜色通常加价或延长交期");
+  if (smallBoard) put("拼板", "小板建议拼板或加工艺边",
+                      "单边 <50mm 时 SMT 贴片通常需要工艺边/拼板");
+  else put("拼板", "单板下单即可", "批量贴片时再考虑拼板提效");
+  if (hasBom && hasCpl)
+    put("SMT 贴片资料", "BOM + 坐标文件齐全",
+        bomMissingLcsc ? `缺立创编号 ${bomMissingLcsc} 行，贴片前需补齐或手动选型`
+                       : "立创编号齐全，可直接走 SMT 流程");
+  else if (hasBom || hasCpl)
+    put("SMT 贴片资料", "只有 " + (hasBom ? "BOM" : "坐标文件"),
+        "SMT 需要 BOM + 坐标文件两份，缺一份补齐再下单");
+  else put("SMT 贴片资料", "未提供 BOM/坐标文件", "只打板可忽略；要贴片需另备 BOM + CPL");
+  if (!byKind.top_paste && !byKind.bottom_paste)
+    put("钢网层", "未检测到", "SMT 贴片需要钢网层，确认导出已勾选");
+
+  const board = {gerbers, holes: holeList, outline: outline || null,
+                 refBbox: ref ? ref.bbox : null,
+                 truncated: gerbers.some(g => g.truncated)};
 
   const score = Math.max(0, 100 - F.reduce((s,f) =>
     s + (f.level === "fail" ? 15 : f.level === "warn" ? 5 : 0), 0));
   const grade = score >= 90 ? "优秀，可直接下单" : score >= 75 ? "基本可下单"
               : score >= 60 ? "建议修改后再下单" : "不建议下单，先修问题";
   return {findings:F, score, grade, layerCount, boardSize, drillSummary,
-          fileCount: files.length};
+          fileCount: files.length, checklist, board, minTrace};
 }
 
-/* ================= built-in synthetic samples ================= */
+
+/* ============ built-in synthetic samples (mirrors examples/make_sample.py) ============ */
 function sampleFiles(broken){
   const c = mm => String(Math.round(mm * 1e6)).padStart(10, "0");
   const gerber = (ff, body, ap) =>
     ["%FSLAX46Y46*%","%MOMM*%",`%TF.FileFunction,${ff}*%`,ap,"G01*",...body,"M02*"].join("\n") + "\n";
-  const rect = (x0,y0,x1,y1) => ["D10*",
-    `X${c(x0)}Y${c(y0)}D02*`,`X${c(x1)}Y${c(y0)}D01*`,`X${c(x1)}Y${c(y1)}D01*`,
-    `X${c(x0)}Y${c(y1)}D01*`,`X${c(x0)}Y${c(y0)}D01*`];
-  const pads = [[10,10],[20,10],[30,10],[10,30],[20,30],[30,30]];
-  const flashes = ["D11*", ...pads.map(([x,y]) => `X${c(x)}Y${c(y)}D03*`)];
-  const ap = "%ADD10C,0.200*%\n%ADD11C,1.000*%";
+  const path = (pts, ap=10) => [`D${ap}*`,
+    `X${c(pts[0][0])}Y${c(pts[0][1])}D02*`,
+    ...pts.slice(1).map(([x,y]) => `X${c(x)}Y${c(y)}D01*`)];
+  const rect = (x0,y0,x1,y1) => path([[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]]);
+  const flashes = (pts, ap=11) => [`D${ap}*`,
+    ...pts.map(([x,y]) => `X${c(x)}Y${c(y)}D03*`)];
+  const region = pts => ["G36*", `X${c(pts[0][0])}Y${c(pts[0][1])}D02*`,
+    ...pts.slice(1).map(([x,y]) => `X${c(x)}Y${c(y)}D01*`),
+    `X${c(pts[0][0])}Y${c(pts[0][1])}D01*`, "G37*"];
+  const HEADER = Array.from({length:8}, (_,i) => [8 + 4*i, 36]);
+  const MOUNT = [[4,4],[46,4],[46,36]];
+  const q = Array.from({length:8}, (_,i) => 12.2 + 1.1*i);
+  const QFN_T = q.map(x => [x, 25.4]), QFN_B = q.map(x => [x, 14.6]);
+  const QFN_L = q.map((_,i) => [10.6, 16.2 + 1.1*i]);
+  const QFN_R = q.map((_,i) => [21.4, 16.2 + 1.1*i]);
+  const PASSIVES = [[34,30],[34,26],[34,22],[34,16],[34,12]];
+  const RC_PADS = [...PASSIVES.map(([x,y]) => [x-0.85, y]),
+                   ...PASSIVES.map(([x,y]) => [x+0.85, y])];
+  let VIAS = [];
+  for (let i = 0; i < 36; i++){
+    const x = Math.round((6 + 4.4*(i%10)) * 10) / 10;
+    const y = Math.round((8 + 3.1*Math.floor(i/10) + (i%3)) * 10) / 10;
+    if (!(x > 9 && x < 23 && y > 13 && y < 27) && x < 47 && y < 34)
+      VIAS.push([x, y]);
+  }
+  const AP = ["%ADD10C,0.200*%","%ADD11C,1.000*%","%ADD12C,0.600*%",
+    "%ADD13R,0.900X0.450*%","%ADD14R,0.450X0.900*%","%ADD15R,1.000X0.900*%",
+    "%ADD16C,1.700*%","%ADD17C,4.600*%","%ADD18R,4.200X4.200*%",
+    "%ADD20C,0.350*%","%ADD21C,0.600*%"].join("\n");
+  const topCopper = () => {
+    const b = [...region([[1.2,1.2],[48.8,1.2],[48.8,7.5],[26,7.5],[23,10.5],[1.2,10.5]])];
+    HEADER.forEach(([hx,hy], i) => {
+      const [tx,ty] = QFN_T[i];
+      b.push(...path([[hx,hy],[hx,30-i*0.7],[tx,30-i*0.7],[tx,ty]]));
+    });
+    b.push(...path([[8,36],[6,36],[6,20],[10.6,20]], 21));
+    PASSIVES.forEach(([px,py], i) => {
+      const [sx,sy] = QFN_R[i+1];
+      const bend = 24.5 + i*1.3;
+      b.push(...path([[sx,sy],[bend,sy],[bend+2.5,py],[px-0.85,py]], i === 0 ? 20 : 10));
+    });
+    QFN_B.filter((_,i) => i % 2 === 0).forEach(([x,y]) =>
+      b.push(...path([[x,y],[x,11.5],[x+2,9.5]])));
+    b.push(...path([[21.4,23.9],[28,23.9],[31,20.9],[44,20.9],[46.5,18.4]]));
+    b.push(...path([[34.85,30],[40,30],[43,33],[46,33]]));
+    b.push(...path([[34.85,12],[41,12],[44,9],[46.5,9]]));
+    b.push(...flashes(HEADER,16), ...flashes(MOUNT,17),
+           ...flashes([...QFN_T,...QFN_B],13), ...flashes([...QFN_L,...QFN_R],14),
+           ...flashes([[16,20]],18), ...flashes(RC_PADS,15), ...flashes(VIAS,12));
+    return b;
+  };
+  const bottomCopper = () => {
+    const b = [...region([[1.2,32.5],[24,32.5],[27,29.5],[48.8,29.5],[48.8,38.8],[1.2,38.8]])];
+    for (let i = 0; i < 6; i++){
+      const y = 10 + i*3.4;
+      b.push(...path([[5,y],[18+i*2,y],[24+i*2,y+3],[45,y+3]], i === 2 ? 20 : 10));
+    }
+    b.push(...path([[12,33],[12,14],[15,11],[30,11]]));
+    b.push(...path([[40,34],[40,18],[37,15],[37,8]]));
+    b.push(...flashes(HEADER,16), ...flashes(MOUNT,17), ...flashes(VIAS,12),
+           ...flashes([[33.15,12],[34.85,12]],15));
+    return b;
+  };
+  const FONT = {
+    J:[[[.7,1],[.7,.2],[.45,0],[.15,0],[0,.2]]],
+    L:[[[.1,1],[.1,0],[.75,0]]],
+    C:[[[.75,.85],[.45,1],[.15,.85],[.05,.5],[.15,.15],[.45,0],[.75,.15]]],
+    "-":[[[.1,.5],[.7,.5]]],
+    "0":[[[.2,0],[.6,0],[.75,.25],[.75,.75],[.6,1],[.2,1],[.05,.75],[.05,.25],[.2,0]]],
+    "1":[[[.25,.8],[.5,1],[.5,0]]],
+    U:[[[.1,1],[.1,.2],[.4,0],[.7,.2],[.7,1]]],
+    R:[[[.1,0],[.1,1],[.55,1],[.7,.8],[.55,.55],[.1,.55]],[[.45,.55],[.75,0]]]};
+  const silkText = (text, x, y, size=1.6) => {
+    const b = [];
+    for (const ch of text){
+      for (const stroke of FONT[ch] || [])
+        b.push(...path(stroke.map(([px,py]) => [x + px*size, y + py*size])));
+      x += size * 0.95;
+    }
+    return b;
+  };
+  const topSilk = () => {
+    const b = [...rect(9.6,13.6,22.4,26.4), ...flashes([[10.4,25.6]],11)];
+    PASSIVES.forEach(([px,py]) => b.push(...rect(px-1.7,py-0.95,px+1.7,py+0.95)));
+    b.push(...rect(5.4,34.2,38.6,37.8), ...silkText("JLC-01",37.6,3.1,1.15),
+           ...silkText("U1",14.6,27.2,1.5), ...silkText("R1",37.2,29.4,1.2));
+    return b;
+  };
+  const silkAp = "%ADD10C,0.150*%\n%ADD11C,0.600*%";
   const files = [
-    ["sample-TopLayer.GTL", gerber("Copper,L1,Top", [...rect(2,2,48,38), ...flashes], ap)],
-    ["sample-BottomLayer.GBL", gerber("Copper,L2,Bot", [...rect(2,2,48,38), ...flashes], ap)],
-    ["sample-TopSolderMask.GTS", gerber("Soldermask,Top", flashes, ap)],
-    ["sample-BottomSolderMask.GBS", gerber("Soldermask,Bot", flashes, ap)],
-    ["sample-TopSilkscreen.GTO", gerber("Legend,Top", rect(5,5,15,15), "%ADD10C,0.150*%")],
-    ["sample-BottomSilkscreen.GBO", gerber("Legend,Bot", rect(5,25,15,35), "%ADD10C,0.150*%")],
-    ["sample-TopPaste.GTP", gerber("Paste,Top", flashes, ap)],
-    ["sample-BottomPaste.GBP", gerber("Paste,Bot", flashes, ap)],
+    ["sample-TopLayer.GTL", gerber("Copper,L1,Top", topCopper(), AP)],
+    ["sample-BottomLayer.GBL", gerber("Copper,L2,Bot", bottomCopper(), AP)],
+    ["sample-TopSolderMask.GTS", gerber("Soldermask,Top",
+      [...flashes(HEADER,16), ...flashes([...QFN_T,...QFN_B],13),
+       ...flashes([...QFN_L,...QFN_R],14), ...flashes(RC_PADS,15),
+       ...flashes(MOUNT,17)], AP)],
+    ["sample-BottomSolderMask.GBS", gerber("Soldermask,Bot",
+      [...flashes(HEADER,16), ...flashes(MOUNT,17),
+       ...flashes([[33.15,12],[34.85,12]],15)], AP)],
+    ["sample-TopSilkscreen.GTO", gerber("Legend,Top", topSilk(), silkAp)],
+    ["sample-BottomSilkscreen.GBO", gerber("Legend,Bot",
+      rect(30,6.5,43,9.5), silkAp)],
+    ["sample-TopPaste.GTP", gerber("Paste,Top",
+      [...flashes([...QFN_T,...QFN_B],13), ...flashes([...QFN_L,...QFN_R],14),
+       ...flashes(RC_PADS,15)], AP)],
+    ["sample-BottomPaste.GBP", gerber("Paste,Bot",
+      flashes([[33.15,12],[34.85,12]],15), AP)],
   ];
   if (!broken)
-    files.push(["sample-BoardOutline.GKO", gerber("Profile,NP", rect(0,0,50,40), "%ADD10C,0.100*%")]);
-  const holes = pads.map(([x,y]) => `X${x}Y${y}`).join("\n");
+    files.push(["sample-BoardOutline.GKO", gerber("Profile,NP",
+      path([[2,0],[48,0],[50,2],[50,38],[48,40],[2,40],[0,38],[0,2],[2,0]]),
+      "%ADD10C,0.100*%")]);
+  const holes = pts => pts.map(([x,y]) => `X${x.toFixed(1)}Y${y.toFixed(1)}`).join("\n");
   files.push(["sample-Drill.DRL",
-    `M48\n;DRILL file (synthetic sample)\nMETRIC,TZ,000.000\nT1C${broken ? "0.100" : "0.300"}\nT2C0.800\n%\nG90\nG05\nT1\n${holes}\nT2\nX5Y5\nX45Y35\nM30\n`]);
+    `M48\n;DRILL file (synthetic sample)\nMETRIC,TZ,000.000\nT1C${broken ? "0.100" : "0.300"}\nT2C0.800\nT3C3.200\n%\nG90\nG05\nT1\n${holes(VIAS)}\nT2\n${holes(HEADER)}\nT3\n${holes(MOUNT)}\nM30\n`]);
   files.push(["sample_bom.csv", broken
     ? 'Designator,Quantity,Value,Footprint,LCSC Part #\n"R1,R2,R3",2,10k,0603,\n"C1,C2",2,100nF,0603,C14663\n"U1,U1",2,AMS1117-3.3,SOT-223,C6186\n'
     : 'Designator,Quantity,Value,Footprint,LCSC Part #\n"R1,R2,R3",3,10k,0603,C25804\n"C1,C2",2,100nF,0603,C14663\nU1,1,AMS1117-3.3,SOT-223,C6186\n']);
   files.push(["sample_cpl.csv", broken
-    ? "Designator,Mid X,Mid Y,Layer,Rotation\nR1,10,10,Top,0\nR2,20,10,Top,\nR3,30,10,Top,0\nC1,10,30,Top,0\nC2,20,30,Bottom,180\nU1,30,30,Top,0\nD9,40,20,Top,0\n"
-    : "Designator,Mid X,Mid Y,Layer,Rotation\nR1,10,10,Top,0\nR2,20,10,Top,90\nR3,30,10,Top,0\nC1,10,30,Top,0\nC2,20,30,Bottom,180\nU1,30,30,Top,0\n"]);
+    ? "Designator,Mid X,Mid Y,Layer,Rotation\nR1,34,30,Top,0\nR2,34,26,Top,\nR3,34,22,Top,0\nC1,34,16,Top,0\nC2,34,12,Bottom,180\nU1,16,20,Top,0\nD9,40,20,Top,0\n"
+    : "Designator,Mid X,Mid Y,Layer,Rotation\nR1,34,30,Top,0\nR2,34,26,Top,90\nR3,34,22,Top,0\nC1,34,16,Top,0\nC2,34,12,Bottom,180\nU1,16,20,Top,0\n"]);
   return files.map(([name, text]) => ({name, text}));
+}
+
+/* ================= PCB board preview renderer ================= */
+function outlineLoop(board){
+  if (!board.outline) return null;
+  const segs = board.outline.geometry.filter(g => g.t === "seg");
+  const region = board.outline.geometry.find(g => g.t === "region");
+  if (!segs.length && region) return region.pts;
+  if (!segs.length) return null;
+  const key = (x, y) => Math.round(x*50) + "," + Math.round(y*50);
+  const adj = new Map();
+  segs.forEach((s, i) => {
+    for (const [x, y] of [[s.x1,s.y1],[s.x2,s.y2]]){
+      const k = key(x, y);
+      if (!adj.has(k)) adj.set(k, []);
+      adj.get(k).push(i);
+    }
+  });
+  const used = new Set();
+  let best = null, bestArea = -1;
+  for (let start = 0; start < segs.length; start++){
+    if (used.has(start)) continue;
+    const loop = [[segs[start].x1, segs[start].y1]];
+    let curSeg = start, curPt = [segs[start].x2, segs[start].y2];
+    used.add(start);
+    for (let guard = 0; guard < segs.length + 2; guard++){
+      loop.push(curPt);
+      if (key(curPt[0], curPt[1]) === key(loop[0][0], loop[0][1])) break;
+      const next = (adj.get(key(curPt[0], curPt[1])) || [])
+        .find(i => !used.has(i));
+      if (next === undefined) break;
+      used.add(next);
+      const s = segs[next];
+      curPt = key(s.x1, s.y1) === key(curPt[0], curPt[1])
+        ? [s.x2, s.y2] : [s.x1, s.y1];
+      curSeg = next;
+    }
+    if (loop.length >= 4){
+      const xs = loop.map(p => p[0]), ys = loop.map(p => p[1]);
+      const area = (Math.max(...xs)-Math.min(...xs))
+                 * (Math.max(...ys)-Math.min(...ys));
+      if (area > bestArea){ bestArea = area; best = loop; }
+    }
+  }
+  return best;
+}
+function boardBBox(board){
+  if (board.outline && board.outline.bbox) return board.outline.bbox;
+  if (board.refBbox){   /* no outline: bbox is pad centres, expand a bit */
+    const b = board.refBbox;
+    return [b[0]-1.4, b[1]-1.4, b[2]+1.4, b[3]+1.4];
+  }
+  let bb = null;
+  for (const g of board.gerbers) if (g.bbox){
+    bb = bb ? [Math.min(bb[0],g.bbox[0]), Math.min(bb[1],g.bbox[1]),
+               Math.max(bb[2],g.bbox[2]), Math.max(bb[3],g.bbox[3])]
+            : [...g.bbox];
+  }
+  return bb || [0, 0, 50, 40];
+}
+function fitView(rect, bb, padRatio=0.085){
+  const bw = Math.max(bb[2]-bb[0], 0.1), bh = Math.max(bb[3]-bb[1], 0.1);
+  const pad = Math.min(rect.w, rect.h) * padRatio;
+  const scale = Math.min((rect.w - pad*2)/bw, (rect.h - pad*2)/bh);
+  return {scale, ox:(rect.w - bw*scale)/2, oy:(rect.h - bh*scale)/2};
+}
+/* Draw the board into rect. view=null fits. Returns {view, elements}. */
+function drawBoard(ctx, rect, board, view, opts={}){
+  const layers = opts.layers || new Set(["top","bottom","silk","drill","outline"]);
+  const time = opts.time || 0;
+  const bb = boardBBox(board);
+  const v = view || fitView(rect, bb, opts.padRatio);
+  const X = x => rect.x + v.ox + (x - bb[0]) * v.scale;
+  const Y = y => rect.y + v.oy + (bb[3] - y) * v.scale;
+  const S = mm => mm * v.scale;
+  let elements = 0;
+  const loop = outlineLoop(board);
+  const boardPath = () => {
+    ctx.beginPath();
+    if (loop){
+      loop.forEach(([x, y], i) => i ? ctx.lineTo(X(x), Y(y))
+                                    : ctx.moveTo(X(x), Y(y)));
+      ctx.closePath();
+    } else {
+      const r = Math.min(14, S(1.6));
+      ctx.roundRect(X(bb[0]), Y(bb[3]), S(bb[2]-bb[0]), S(bb[3]-bb[1]), r);
+    }
+  };
+  /* shadow + solder mask */
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.55)";
+  ctx.shadowBlur = Math.min(46, rect.w * 0.06);
+  ctx.shadowOffsetY = Math.min(20, rect.h * 0.035);
+  boardPath();
+  const cx = X((bb[0]+bb[2])/2), cy = Y((bb[1]+bb[3])/2);
+  const maskGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy,
+                                            Math.max(rect.w, rect.h) * 0.62);
+  maskGrad.addColorStop(0, "#0d7a4c");
+  maskGrad.addColorStop(0.55, "#075c38");
+  maskGrad.addColorStop(1, "#03331f");
+  ctx.fillStyle = maskGrad;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  boardPath();
+  ctx.clip();
+  /* faint mask texture grid */
+  ctx.strokeStyle = "rgba(255,255,255,.045)";
+  ctx.lineWidth = 1;
+  const gridStep = Math.max(S(2.54), 9);
+  ctx.beginPath();
+  for (let gx = X(bb[0]); gx < X(bb[2]); gx += gridStep){
+    ctx.moveTo(gx, Y(bb[3])); ctx.lineTo(gx, Y(bb[1]));
+  }
+  for (let gy = Y(bb[3]); gy < Y(bb[1]); gy += gridStep){
+    ctx.moveTo(X(bb[0]), gy); ctx.lineTo(X(bb[2]), gy);
+  }
+  ctx.stroke();
+
+  const byLayer = kind => board.gerbers.filter(g => g.layer === kind);
+  const totalGeom = board.gerbers.reduce((s,g) => s + g.geometry.length, 0);
+  const glow = totalGeom < 9000;
+
+  const drawSegs = (kinds, color, glowColor, widthBoost=1) => {
+    for (const kind of kinds) for (const g of byLayer(kind))
+      for (const it of g.geometry){
+        if (it.t !== "seg") continue;
+        elements++;
+        if (glowColor && glow){
+          ctx.strokeStyle = glowColor;
+          ctx.lineWidth = Math.max(S(it.w) * 2.6, 2.2);
+          ctx.beginPath(); ctx.moveTo(X(it.x1), Y(it.y1));
+          ctx.lineTo(X(it.x2), Y(it.y2)); ctx.stroke();
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(S(it.w) * widthBoost, 1);
+        ctx.beginPath(); ctx.moveTo(X(it.x1), Y(it.y1));
+        ctx.lineTo(X(it.x2), Y(it.y2)); ctx.stroke();
+      }
+  };
+  const drawRegions = (kinds, fill, stroke) => {
+    for (const kind of kinds) for (const g of byLayer(kind))
+      for (const it of g.geometry){
+        if (it.t !== "region") continue;
+        elements++;
+        ctx.beginPath();
+        it.pts.forEach(([x, y], i) => i ? ctx.lineTo(X(x), Y(y))
+                                        : ctx.moveTo(X(x), Y(y)));
+        ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+        ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(S(0.12), 1);
+        ctx.stroke();
+      }
+  };
+  const drawFlashes = (kinds, fill, stroke) => {
+    for (const kind of kinds) for (const g of byLayer(kind))
+      for (const it of g.geometry){
+        if (it.t !== "flash") continue;
+        elements++;
+        const w = Math.max(S(it.w), 1.6), h = Math.max(S(it.h), 1.6);
+        ctx.beginPath();
+        if (it.shape === "R" || it.shape === "O")
+          ctx.roundRect(X(it.x)-w/2, Y(it.y)-h/2, w, h,
+                        Math.min(w, h) * 0.22);
+        else ctx.arc(X(it.x), Y(it.y), w/2, 0, Math.PI*2);
+        ctx.fillStyle = fill; ctx.fill();
+        if (stroke && w > 4){
+          ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke();
+        }
+      }
+  };
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  if (layers.has("bottom")){
+    drawRegions(["bottom_copper"], "rgba(56,189,248,.08)", "rgba(56,189,248,.32)");
+    drawSegs(["bottom_copper"], "rgba(96,200,250,.45)", null);
+    drawFlashes(["bottom_copper"], "rgba(125,211,252,.55)", null);
+  }
+  if (layers.has("top")){
+    drawRegions(["top_copper"], "rgba(52,245,165,.11)", "rgba(52,245,165,.4)");
+    drawSegs(["top_copper"], "#3df2a6", "rgba(52,245,165,.16)");
+    /* gold / ENIG pads */
+    drawFlashes(["top_copper"], "#f0bc4a", "rgba(146,96,16,.85)");
+    drawFlashes(["top_copper"], "rgba(255,244,200,.28)", null);
+  }
+  if (layers.has("silk")){
+    drawSegs(["top_silk"], "rgba(255,255,255,.92)", null, 0.9);
+    drawFlashes(["top_silk"], "rgba(255,255,255,.92)", null);
+    if (layers.has("bottom"))
+      drawSegs(["bottom_silk"], "rgba(255,255,255,.35)", null, 0.9);
+  }
+  if (layers.has("drill")){
+    for (const h of board.holes){
+      elements++;
+      const r = Math.max(S(h.d) / 2, 1.1);
+      if (h.d >= 0.5){           /* annular gold ring */
+        ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), r + Math.max(S(0.16), 1.2),
+                                 0, Math.PI*2);
+        ctx.fillStyle = "#e9b84a"; ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), r, 0, Math.PI*2);
+      ctx.fillStyle = "#02120b"; ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.lineWidth = 1; ctx.stroke();
+    }
+    /* problem markers: holes below the 0.15mm mechanical-drill limit */
+    const pulse = 0.5 + 0.5 * Math.sin(time / 260);
+    for (const h of board.holes){
+      if (!(h.d > 0 && h.d < 0.15)) continue;
+      const r = Math.max(S(h.d)/2, 2) + 4 + pulse * 5;
+      ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), r, 0, Math.PI*2);
+      ctx.strokeStyle = `rgba(248,60,60,${0.55 + pulse*0.45})`;
+      ctx.lineWidth = 2.2;
+      ctx.shadowColor = "rgba(248,60,60,.9)"; ctx.shadowBlur = 12;
+      ctx.stroke(); ctx.shadowBlur = 0;
+    }
+  }
+  /* diagonal sheen */
+  const sheen = ctx.createLinearGradient(X(bb[0]), Y(bb[3]), X(bb[2]), Y(bb[1]));
+  sheen.addColorStop(0, "rgba(255,255,255,.10)");
+  sheen.addColorStop(0.35, "rgba(255,255,255,0)");
+  sheen.addColorStop(1, "rgba(0,0,0,.14)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(X(bb[0]), Y(bb[3]), S(bb[2]-bb[0]), S(bb[3]-bb[1]));
+  /* scanning light sweep */
+  if (opts.scan !== null && opts.scan !== undefined && opts.scan < 1){
+    const sx = X(bb[0]) + S(bb[2]-bb[0]) * opts.scan;
+    const band = ctx.createLinearGradient(sx - rect.w*0.16, 0, sx + rect.w*0.05, 0);
+    band.addColorStop(0, "rgba(94,234,212,0)");
+    band.addColorStop(0.8, "rgba(94,234,212,.20)");
+    band.addColorStop(1, "rgba(167,243,208,.5)");
+    ctx.fillStyle = band;
+    ctx.fillRect(sx - rect.w*0.16, Y(bb[3]), rect.w*0.21, S(bb[3]-bb[1]));
+    ctx.fillStyle = "rgba(190,255,225,.95)";
+    ctx.shadowColor = "rgba(52,245,165,1)"; ctx.shadowBlur = 16;
+    ctx.fillRect(sx - 1.2, Y(bb[3]), 2.4, S(bb[3]-bb[1]));
+    ctx.shadowBlur = 0;
+  }
+  ctx.restore();
+
+  /* board edge */
+  if (layers.has("outline")){
+    boardPath();
+    if (loop){
+      ctx.strokeStyle = "rgba(214,255,235,.75)";
+      ctx.lineWidth = Math.max(S(0.14), 1.4);
+      ctx.stroke();
+    } else {
+      const pulse = 0.55 + 0.45 * Math.sin(time / 300);
+      ctx.strokeStyle = `rgba(248,60,60,${pulse})`;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([9, 7]);
+      ctx.shadowColor = "rgba(248,60,60,.8)"; ctx.shadowBlur = 10;
+      ctx.stroke();
+      ctx.setLineDash([]); ctx.shadowBlur = 0;
+    }
+  }
+  return {view: v, elements};
 }
 
 /* ================= UI ================= */
 let lastReport = null, lastName = "";
+let preview = null;   /* {board, layers:Set, view, userView, raf} */
 const esc = s => String(s).replace(/[&<>"']/g,
   ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function scoreColor(score){
-  return score >= 90 ? "#16a34a" : score >= 75 ? "#ca8a04"
-       : score >= 60 ? "#ea580c" : "#dc2626";
+  return score >= 90 ? "#22c55e" : score >= 75 ? "#eab308"
+       : score >= 60 ? "#f97316" : "#ef4444";
 }
-function render(report, sourceName){
+const LAYER_CHIPS = [["top","顶层"],["bottom","底层"],["silk","丝印"],
+                     ["drill","钻孔"],["outline","板框"]];
+function render(report, sourceName, opts={}){
   lastReport = report; lastName = sourceName;
+  const instant = !!opts.instant;
   const color = scoreColor(report.score);
   const order = {fail:0, warn:1, pass:2, info:3};
   const tag = {fail:"必改", warn:"警告", pass:"通过", info:"信息"};
   const counts = {fail:0, warn:0, pass:0, info:0};
   report.findings.forEach(f => counts[f.level]++);
   const items = [...report.findings].sort((a,b) => order[a.level]-order[b.level])
-    .map(f => `<li class="${f.level}"><span class="tag">${tag[f.level]}</span>
-      <div><b>[${esc(f.cat)}] ${esc(f.title)}</b>${f.detail ? `<p>${esc(f.detail)}</p>` : ""}</div></li>`)
+    .map((f, i) => `<li class="${f.level}" style="animation-delay:${instant ? 0 : 120 + i*45}ms">
+      <span class="tag">${tag[f.level]}</span>
+      <div><b>[${esc(f.cat)}] ${esc(f.title)}</b>
+      ${f.detail ? `<p>${esc(f.detail)}</p>` : ""}
+      ${f.fix ? `<p class="fix">怎么改：${esc(f.fix)}</p>` : ""}</div></li>`)
     .join("");
   const meta = [sourceName,
     report.layerCount ? report.layerCount + " 层" : "",
     report.boardSize ? `约 ${report.boardSize[0]}×${report.boardSize[1]} mm` : "",
     report.drillSummary ? report.drillSummary.holes + " 个孔" : "",
     report.fileCount + " 个文件"].filter(Boolean).join(" · ");
+  const checklistRows = report.checklist.map(it =>
+    `<tr><td>${esc(it.item)}</td><td>${esc(it.value)}
+     ${it.note ? `<span class="note">（${esc(it.note)}）</span>` : ""}</td></tr>`
+  ).join("");
   const el = document.getElementById("result");
   el.innerHTML = `
-    <div class="score-row">
-      <div class="ring" style="--p:${report.score};--c:${color}">
-        <div class="inner"><div class="num" style="color:${color}">${report.score}</div>
-        <div class="of">/ 100 分</div></div>
+    <div class="stage" id="stage">
+      <canvas id="boardCanvas"></canvas>
+      <div class="layer-chips" id="layerChips">
+        ${LAYER_CHIPS.map(([k, label]) =>
+          `<button data-layer="${k}" class="on">${label}</button>`).join("")}
       </div>
-      <div>
-        <p class="grade">${esc(report.grade)}</p>
-        <div class="meta">${esc(meta)}</div>
-        <div class="chips">
-          <span class="chip fail">必改 ${counts.fail}</span>
-          <span class="chip warn">警告 ${counts.warn}</span>
-          <span class="chip pass">通过 ${counts.pass}</span>
-          <span class="chip info">信息 ${counts.info}</span>
+      <div class="scan-chip" id="scanChip">正在扫描板子…</div>
+      <div class="score-glass">
+        <div class="ring" id="scoreRing" style="--c:${color}">
+          <div class="inner"><div class="num" id="scoreNum" style="color:${color}">0</div>
+          <div class="of">/ 100 分</div></div>
+        </div>
+        <div>
+          <p class="grade">${esc(report.grade)}</p>
+          <div class="meta">${esc(meta)}</div>
+          <div class="chips">
+            <span class="chip fail">必改 ${counts.fail}</span>
+            <span class="chip warn">警告 ${counts.warn}</span>
+            <span class="chip pass">通过 ${counts.pass}</span>
+            <span class="chip info">信息 ${counts.info}</span>
+          </div>
         </div>
       </div>
+      <div class="zoom-btns">
+        <button id="zoomIn" title="放大">＋</button>
+        <button id="zoomOut" title="缩小">－</button>
+        <button id="zoomFit" title="适配">⛶</button>
+      </div>
     </div>
+    <p class="stage-caption">板子预览为本地近似渲染（顶层发光走线 + 金色焊盘，底层蓝色透视；
+      红圈 = 小于 0.15mm 的问题孔，红色虚线 = 缺板框）。滚轮缩放、拖拽平移，点图层按钮开关图层。
+      ${report.board.truncated ? "元素过多，预览已抽样。" : ""}</p>
     <ul>${items}</ul>
+    <div class="checklist-card">
+      <h3>嘉立创下单参数清单</h3>
+      <p class="sub">照着嘉立创下单页逐项选，参数已按这块板推算（建议值，最终以工程审核为准）。</p>
+      <table>${checklistRows}</table>
+      <div class="result-actions">
+        <button class="btn-ghost" id="copyChecklistBtn">复制下单清单</button>
+      </div>
+    </div>
     <div class="result-actions">
-      <button class="btn-primary" id="pngBtn">导出报告卡 PNG</button>
+      <button class="btn-primary" id="pngBtn">导出报告海报 PNG</button>
       <button class="btn-ghost" id="copyBtn">复制文字摘要</button>
     </div>`;
   el.style.display = "block";
+  setupPreview(report, instant);
+  animateScore(report.score, instant);
   document.getElementById("pngBtn").onclick = () => {
     const a = document.createElement("a");
     a.download = "jlc-preflight-report.png";
-    a.href = exportPngDataUrl();
+    a.href = exportPosterDataUrl();
     a.click();
   };
-  document.getElementById("copyBtn").onclick = async ev => {
-    const lines = [`嘉立创打板前检查 ${report.score}/100 · ${report.grade}`,
-      ...report.findings.filter(f => f.level === "fail" || f.level === "warn")
-        .map(f => `[${tag[f.level]}] ${f.title}`),
-      "jlc-preflight 本地检查 · 文件未上传"];
+  const copyText = async (btn, text, doneLabel) => {
     try {
-      await navigator.clipboard.writeText(lines.join("\n"));
-      ev.target.textContent = "已复制 ✓";
-    } catch { ev.target.textContent = "复制失败，请手动截图"; }
-    setTimeout(() => ev.target.textContent = "复制文字摘要", 2000);
+      await navigator.clipboard.writeText(text);
+      btn.textContent = doneLabel;
+    } catch { btn.textContent = "复制失败，请手动截图"; }
+    setTimeout(() => btn.textContent = btn.dataset.label, 2000);
   };
-  el.scrollIntoView({behavior:"smooth", block:"nearest"});
+  const copyBtn = document.getElementById("copyBtn");
+  copyBtn.dataset.label = copyBtn.textContent;
+  copyBtn.onclick = () => copyText(copyBtn,
+    [`嘉立创打板前检查 ${report.score}/100 · ${report.grade}`,
+     ...report.findings.filter(f => f.level === "fail" || f.level === "warn")
+       .map(f => `[${tag[f.level]}] ${f.title}`),
+     "jlc-preflight 本地检查 · 文件未上传"].join("\n"), "已复制 ✓");
+  const clBtn = document.getElementById("copyChecklistBtn");
+  clBtn.dataset.label = clBtn.textContent;
+  clBtn.onclick = () => copyText(clBtn,
+    ["嘉立创下单参数清单（jlc-preflight 推算）",
+     ...report.checklist.map(it =>
+       `- ${it.item}：${it.value}${it.note ? `（${it.note}）` : ""}`)].join("\n"),
+    "已复制 ✓");
+  if (!instant) el.scrollIntoView({behavior:"smooth", block:"nearest"});
 }
+function animateScore(score, instant){
+  const ring = document.getElementById("scoreRing");
+  const num = document.getElementById("scoreNum");
+  if (!ring || !num) return;
+  if (instant){
+    ring.style.setProperty("--p", score);
+    num.textContent = score;
+    return;
+  }
+  const t0 = performance.now(), dur = 950;
+  const tick = now => {
+    const t = Math.min((now - t0) / dur, 1);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const val = Math.round(score * eased);
+    ring.style.setProperty("--p", val);
+    num.textContent = val;
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function setupPreview(report, instant){
+  const stage = document.getElementById("stage");
+  const canvas = document.getElementById("boardCanvas");
+  const scanChip = document.getElementById("scanChip");
+  if (preview && preview.raf) cancelAnimationFrame(preview.raf);
+  preview = {board: report.board,
+             layers: new Set(LAYER_CHIPS.map(([k]) => k)),
+             view: null, userView: false, raf: null,
+             scanStart: performance.now(), instant};
+  const hasProblems = report.board.holes.some(h => h.d > 0 && h.d < 0.15)
+                      || !report.board.outline;
+  const draw = now => {
+    const rect = stage.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.max(Math.round(rect.width), 50);
+    const H = Math.max(Math.round(rect.height), 50);
+    if (canvas.width !== W * dpr || canvas.height !== H * dpr){
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      if (!preview.userView) preview.view = null;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const scanDur = 950;
+    const scanT = instant ? 1
+      : Math.min((now - preview.scanStart) / scanDur, 1);
+    scanChip.classList.toggle("show", scanT < 1);
+    const out = drawBoard(ctx, {x:0, y:0, w:W, h:H}, preview.board,
+                          preview.view,
+                          {layers: preview.layers, time: now,
+                           scan: scanT < 1 ? scanT : null});
+    preview.view = out.view;
+    preview.elements = out.elements;
+    if (typeof window !== "undefined"){
+      window.__previewDrawn = true;
+      window.__previewElements = out.elements;
+    }
+    if (scanT < 1 || hasProblems)
+      preview.raf = requestAnimationFrame(draw);
+  };
+  preview.raf = requestAnimationFrame(draw);
+  preview.redraw = () => {
+    if (preview.raf) cancelAnimationFrame(preview.raf);
+    preview.raf = requestAnimationFrame(draw);
+  };
+  document.querySelectorAll("#layerChips button").forEach(btn => {
+    btn.onclick = () => {
+      const k = btn.dataset.layer;
+      if (preview.layers.has(k)) preview.layers.delete(k);
+      else preview.layers.add(k);
+      btn.classList.toggle("on", preview.layers.has(k));
+      preview.redraw();
+    };
+  });
+  const zoomBy = factor => {
+    const rect = stage.getBoundingClientRect();
+    const v = preview.view;
+    if (!v) return;
+    const cx = rect.width / 2, cy = rect.height / 2;
+    preview.view = {scale: v.scale * factor,
+                    ox: cx - (cx - v.ox) * factor,
+                    oy: cy - (cy - v.oy) * factor};
+    preview.userView = true;
+    preview.redraw();
+  };
+  document.getElementById("zoomIn").onclick = () => zoomBy(1.3);
+  document.getElementById("zoomOut").onclick = () => zoomBy(1 / 1.3);
+  document.getElementById("zoomFit").onclick = () => {
+    preview.view = null; preview.userView = false; preview.redraw();
+  };
+  canvas.addEventListener("wheel", e => {
+    e.preventDefault();
+    const rect = stage.getBoundingClientRect();
+    const v = preview.view;
+    if (!v) return;
+    const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    preview.view = {scale: v.scale * factor,
+                    ox: mx - (mx - v.ox) * factor,
+                    oy: my - (my - v.oy) * factor};
+    preview.userView = true;
+    preview.redraw();
+  }, {passive:false});
+  let dragging = null;
+  canvas.addEventListener("pointerdown", e => {
+    dragging = {x: e.clientX, y: e.clientY, view: {...preview.view}};
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (!dragging || !preview.view) return;
+    preview.view = {scale: dragging.view.scale,
+                    ox: dragging.view.ox + (e.clientX - dragging.x),
+                    oy: dragging.view.oy + (e.clientY - dragging.y)};
+    preview.userView = true;
+    preview.redraw();
+  });
+  canvas.addEventListener("pointerup", () => dragging = null);
+  canvas.addEventListener("dblclick", () => {
+    preview.view = null; preview.userView = false; preview.redraw();
+  });
+  if (typeof ResizeObserver !== "undefined")
+    new ResizeObserver(() => preview.redraw()).observe(stage);
+}
+/* ---- shareable poster PNG (1080x1350, Xiaohongshu-friendly 4:5) ---- */
 function truncate(ctx, text, maxWidth){
   if (ctx.measureText(text).width <= maxWidth) return text;
   let t = text;
   while (t.length && ctx.measureText(t + "…").width > maxWidth) t = t.slice(0, -1);
   return t + "…";
 }
-function exportPngDataUrl(){
-  const r = lastReport, W = 900, lineH = 40, pad = 54;
-  const shown = r.findings.filter(f => f.level !== "info").slice(0, 12);
-  const H = 330 + shown.length * lineH + 76;
+function exportPosterDataUrl(){
+  const r = lastReport, W = 1080, H = 1350;
   const cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
   const ctx = cv.getContext("2d");
   const font = (w, s) => `${w} ${s}px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif`;
-  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#0f1e3d"; ctx.fillRect(0, 0, W, 10);
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#0a1a3d"); bg.addColorStop(0.6, "#071230");
+  bg.addColorStop(1, "#04101f");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(120,170,255,.10)"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x < W; x += 36){ ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+  for (let y = 0; y < H; y += 36){ ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  ctx.stroke();
+  ctx.font = font(800, 46); ctx.fillStyle = "#ffffff";
+  ctx.fillText("嘉立创打板前检查", 64, 92);
+  ctx.font = font(600, 27); ctx.fillStyle = "#7ee2a8";
+  ctx.fillText("jlc-preflight · 本地检查，文件不上传", 64, 138);
+  /* board */
+  const boardRect = {x:54, y:176, w:W-108, h:618};
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(boardRect.x, boardRect.y, boardRect.w, boardRect.h, 26);
+  ctx.fillStyle = "rgba(5,15,36,.72)"; ctx.fill();
+  ctx.strokeStyle = "rgba(120,170,255,.35)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.clip();
+  drawBoard(ctx, boardRect, r.board, null,
+            {time: 400, padRatio: 0.055});
+  ctx.restore();
+  /* score + verdict */
   const color = scoreColor(r.score);
-  ctx.font = font(800, 118);
-  ctx.fillStyle = color;
+  ctx.font = font(800, 150); ctx.fillStyle = color;
   const scoreText = String(r.score);
-  ctx.fillText(scoreText, pad, 168);
+  ctx.fillText(scoreText, 64, 938);
   const scoreW = ctx.measureText(scoreText).width;
-  ctx.font = font(600, 36); ctx.fillStyle = "#98a2b3";
-  ctx.fillText("/100", pad + scoreW + 14, 168);
-  ctx.font = font(800, 40); ctx.fillStyle = "#17202e";
-  ctx.fillText(truncate(ctx, r.grade, W - pad * 2), pad, 232);
-  ctx.font = font(400, 27); ctx.fillStyle = "#667085";
+  ctx.font = font(600, 42); ctx.fillStyle = "#8ea6c9";
+  ctx.fillText("/100", 64 + scoreW + 16, 938);
+  ctx.font = font(800, 46); ctx.fillStyle = "#ffffff";
+  ctx.fillText(truncate(ctx, r.grade, W - 128), 64, 1002);
+  ctx.font = font(400, 29); ctx.fillStyle = "#b9cbe8";
   const meta = [lastName, r.layerCount ? r.layerCount + " 层" : "",
-    r.boardSize ? `约 ${r.boardSize[0]}×${r.boardSize[1]} mm` : ""]
+    r.boardSize ? `约 ${r.boardSize[0]}×${r.boardSize[1]} mm` : "",
+    r.drillSummary ? r.drillSummary.holes + " 个孔" : ""]
     .filter(Boolean).join(" · ");
-  ctx.fillText(truncate(ctx, meta, W - pad * 2), pad, 278);
-  let y = 338;
+  ctx.fillText(truncate(ctx, meta, W - 128), 64, 1050);
+  /* top issues */
+  const shown = r.findings.filter(f => f.level !== "info").slice(0, 4);
   const icon = {fail:"✕", warn:"!", pass:"✓"};
-  const iconColor = {fail:"#dc2626", warn:"#d97706", pass:"#16a34a"};
-  ctx.font = font(400, 28);
+  const iconColor = {fail:"#f87171", warn:"#fbbf24", pass:"#4ade80"};
+  let y = 1114;
+  ctx.font = font(400, 30);
   for (const f of shown){
     ctx.fillStyle = iconColor[f.level];
-    ctx.fillText(icon[f.level], pad, y);
-    ctx.fillStyle = "#17202e";
-    ctx.fillText(truncate(ctx, `[${f.cat}] ${f.title}`, W - pad * 2 - 46), pad + 46, y);
-    y += lineH;
+    ctx.fillText(icon[f.level], 64, y);
+    ctx.fillStyle = "#e5edfb";
+    ctx.fillText(truncate(ctx, `[${f.cat}] ${f.title}`, W - 128 - 48), 112, y);
+    y += 44;
   }
-  ctx.font = font(400, 23); ctx.fillStyle = "#98a2b3";
-  ctx.fillText("jlc-preflight 本地检查 · 文件未上传 · 非嘉立创官方工具", pad, H - 36);
+  ctx.font = font(400, 24); ctx.fillStyle = "#8ea6c9";
+  ctx.fillText("演示：zitai030302-tech.github.io/jlc-preflight", 64, H - 58);
+  ctx.fillText("开源 MIT · 非嘉立创官方工具，最终以工程审核为准", 64, H - 24);
   return cv.toDataURL("image/png");
 }
 function showError(msg){
@@ -799,25 +1583,33 @@ if (typeof document !== "undefined"){
     if (e.dataTransfer.files.length)
       handleFiles(e.dataTransfer.files).catch(err => showError(err.message));
   };
-  const demo = broken => () => {
+  const demo = (broken, instant=false) => () => {
     hideError();
     render(runChecks(sampleFiles(broken)),
-           broken ? "示例坏板（合成数据）" : "示例好板（合成数据）");
+           broken ? "示例坏板（合成数据）" : "示例好板（合成数据）",
+           {instant});
   };
   document.getElementById("demoGood").onclick = demo(false);
   document.getElementById("demoBad").onclick = demo(true);
-  // Headless verification hook: ?autotest=good|bad runs a demo and exports PNG.
+  /* Headless verification hook: ?autotest=good|bad runs a demo instantly,
+     renders the preview and exports the poster. */
   const q = new URLSearchParams(location.search).get("autotest");
   if (q === "good" || q === "bad"){
-    demo(q === "bad")();
-    const url = exportPngDataUrl();
-    document.body.dataset.autotest =
-      `score=${lastReport.score};png=${url.length};pngok=${url.startsWith("data:image/png")}`;
+    demo(q === "bad", true)();
+    requestAnimationFrame(() => {
+      const url = exportPosterDataUrl();
+      document.body.dataset.autotest =
+        `score=${lastReport.score};png=${url.length};`
+        + `pngok=${url.startsWith("data:image/png")};`
+        + `preview=${window.__previewDrawn === true};`
+        + `elements=${window.__previewElements || 0}`;
+    });
   }
 }
 if (typeof module !== "undefined")
   module.exports = {parseZip, runChecks, identifyLayer, parseGerber, parseDrill,
-                    sampleFiles, tableObjects, mapCols};
+                    sampleFiles, tableObjects, mapCols, drawBoard,
+                    outlineLoop, boardBBox};
 </script>
 </body>
 </html>

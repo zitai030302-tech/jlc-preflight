@@ -30,6 +30,14 @@ def render_text(report: Report) -> str:
             lines.append(f"{_ICONS[level]} [{f.category}] {f.title}")
             if f.detail:
                 lines.append(f"    {f.detail}")
+            if f.fix:
+                lines.append(f"    怎么改：{f.fix}")
+        lines.append("")
+    if report.order_checklist:
+        lines.append("【嘉立创下单参数清单】（照着下单页选）")
+        for it in report.order_checklist:
+            note = f"（{it['note']}）" if it.get("note") else ""
+            lines.append(f"- {it['item']}：{it['value']}{note}")
         lines.append("")
     s = report.summary()
     lines.append("下单前必改：" + ("、".join(s["下单前必改"]) or "无"))
@@ -57,6 +65,8 @@ def render_html(report: Report) -> str:
             if f.level != level:
                 continue
             detail = f"<p>{html.escape(f.detail)}</p>" if f.detail else ""
+        if f.fix:
+            detail += f'<p class="fix">怎么改：{html.escape(f.fix)}</p>'
             rows.append(
                 f'<li class="{level}"><span class="tag">{_LABELS[level]}</span>'
                 f"<div><b>[{html.escape(f.category)}] {html.escape(f.title)}</b>"
@@ -86,7 +96,25 @@ def render_html(report: Report) -> str:
         ".pass .tag{background:#dcfce7;color:#166534}"
         ".info .tag{background:#e0e7ff;color:#3730a3}"
         ".foot{color:#9ca3af;font-size:12px;margin-top:18px}"
+        "li p.fix{color:#2563eb}"
+        ".checklist{margin-top:20px;background:#f8fafc;border-radius:12px;padding:16px 20px}"
+        ".checklist h3{margin:0 0 10px;font-size:16px}"
+        ".checklist table{border-collapse:collapse;width:100%;font-size:14px}"
+        ".checklist td{padding:6px 8px;border-bottom:1px solid #e6eaf0;vertical-align:top}"
+        ".checklist td:first-child{font-weight:700;white-space:nowrap}"
+        ".checklist .note{color:#6b7280}"
     )
+    checklist_html = ""
+    if report.order_checklist:
+        rows_c = "".join(
+            f"<tr><td>{html.escape(it['item'])}</td>"
+            f"<td>{html.escape(it['value'])}"
+            + (f' <span class="note">（{html.escape(it["note"])}）</span>'
+               if it.get("note") else "")
+            + "</td></tr>"
+            for it in report.order_checklist)
+        checklist_html = ('<div class="checklist"><h3>嘉立创下单参数清单'
+                          f'</h3><table>{rows_c}</table></div>')
     return (
         '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
@@ -98,6 +126,7 @@ def render_html(report: Report) -> str:
         f'<div class="meta">{html.escape(report.source)} · '
         f"{' · '.join(meta)}</div>\n"
         f"<ul>{''.join(rows)}</ul>\n"
+        f"{checklist_html}\n"
         '<div class="foot">jlc-preflight 本地生成 · 文件未上传任何服务器 · '
         "非嘉立创官方工具，最终以嘉立创工程审核为准。</div>\n"
         "</div></body></html>"

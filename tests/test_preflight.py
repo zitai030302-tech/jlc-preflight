@@ -282,3 +282,100 @@ class TestRobustness(unittest.TestCase):
         self.assertAlmostEqual(r.drill.min_diameter, 0.3)
         self.assertAlmostEqual(r.drill.max_diameter, 3.2)
         self.assertEqual(r.drill.hole_count, 2)
+
+
+class TestV03GeometryAndEdgeChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        cls.paths = make_sample.build(cls.tmp)
+
+    def _zip_with(self, files):
+        import zipfile
+        with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as fh:
+            path = fh.name
+        with zipfile.ZipFile(path, "w") as zf:
+            for name, content in files.items():
+                zf.writestr(name, content)
+        return path
+
+    def test_geometry_retained(self):
+        files = make_sample.board_files(broken=False)
+        info = G.parse_gerber("sample-TopLayer.GTL",
+                              files["sample-TopLayer.GTL"])
+        kinds = {item[0] for item in info.geometry}
+        self.assertEqual(kinds, {"seg", "flash", "region"})
+        self.assertGreater(len(info.geometry), 100)
+
+    def test_drill_positions_parsed(self):
+        d = parse_drill("x.DRL",
+                        "M48\nMETRIC,TZ,000.000\nT1C0.300\n%\nG90\nT1\n"
+                        "X10.5Y20.0\nX11.5\nM30\n")
+        self.assertEqual(len(d.holes), 2)
+        self.assertAlmostEqual(d.holes[0][0], 10.5)
+        self.assertAlmostEqual(d.holes[1][1], 20.0)   # modal Y retained
+        self.assertAlmostEqual(d.holes[0][2], 0.3)
+
+    def test_good_board_edge_checks_pass(self):
+        r = run_check(self.paths["sample_good"],
+                      bom_path=self.paths["sample_good_bom"],
+                      cpl_path=self.paths["sample_good_cpl"])
+        self.assertEqual(r.score, 100)
+        titles = " ".join(f.title for f in r.findings if f.level == "pass")
+        self.assertIn("铜箔到板边", titles)
+        self.assertIn("钻孔距板边", titles)
+        self.assertIn("板框轮廓闭合", titles)
+
+    def test_copper_too_close_to_edge_warns_not_fails(self):
+        files = make_sample.board_files(broken=False)
+        # add a trace hugging the left edge (x=0.05mm)
+        files["sample-TopLayer.GTL"] = files["sample-TopLayer.GTL"].replace(
+            "M02*", "D10*\nX000050000Y0010000000D02*\n"
+                    "X000050000Y0030000000D01*\nM02*")
+        r = run_check(self._zip_with(files))
+        edge = [f for f in r.findings if "铜箔到板边" in f.title]
+        self.assertTrue(edge and edge[0].level == "warn")
+        self.assertTrue(edge[0].fix)
+
+    def test_hole_too_close_to_edge_warns(self):
+        files = make_sample.board_files(broken=False)
+        files["sample-Drill.DRL"] = files["sample-Drill.DRL"].replace(
+            "M30", "T2\nX0.4Y20.0\nM30")
+        r = run_check(self._zip_with(files))
+        edge = [f for f in r.findings if "钻孔距板边" in f.title]
+        self.assertTrue(edge and edge[0].level == "warn")
+
+    def test_open_outline_warns(self):
+        files = make_sample.board_files(broken=False)
+        c = make_sample._c
+        files["sample-BoardOutline.GKO"] = make_sample._gerber(
+            "Profile,NP",
+            [f"D10*", f"X{c(0)}Y{c(0)}D02*", f"X{c(50)}Y{c(0)}D01*",
+             f"X{c(50)}Y{c(40)}D01*", f"X{c(0)}Y{c(40)}D01*"],  # not closed
+            "%ADD10C,0.100*%")
+        r = run_check(self._zip_with(files))
+        open_f = [f for f in r.findings if "未闭合" in f.title]
+        self.assertTrue(open_f and open_f[0].level == "warn")
+
+    def test_order_checklist_generated(self):
+        r = run_check(self.paths["sample_good"],
+                      bom_path=self.paths["sample_good_bom"],
+                      cpl_path=self.paths["sample_good_cpl"])
+        items = {it["item"]: it["value"] for it in r.order_checklist}
+        self.assertEqual(items["层数"], "2 层")
+        self.assertIn("50", items["板子尺寸"])
+        self.assertIn("0.3", items["最小孔径"])
+        self.assertIn("BOM + 坐标文件齐全", items["SMT 贴片资料"])
+        d = r.to_dict()
+        self.assertEqual(d["order_checklist"], r.order_checklist)
+        self.assertAlmostEqual(d["min_trace_mm"], 0.2)
+
+    def test_broken_board_keeps_original_four_fails(self):
+        r = run_check(self.paths["sample_broken"],
+                      bom_path=self.paths["sample_broken_bom"],
+                      cpl_path=self.paths["sample_broken_cpl"])
+        self.assertEqual(r.score, 25)
+        fails = [f.title for f in r.findings if f.level == "fail"]
+        self.assertEqual(len(fails), 4)
+        self.assertTrue(all(f.fix for f in r.findings
+                            if f.level == "fail"))

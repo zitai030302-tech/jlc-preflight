@@ -1,6 +1,8 @@
-"""Minimal Gerber (RS-274X) parsing: header, apertures, coordinate bbox.
+"""Minimal Gerber (RS-274X) parsing: header, apertures, bbox, geometry.
 
-Only what a preflight checker needs — this is not a Gerber renderer.
+Geometry (draw segments, flashes, region polygons) is retained in a
+simplified form for edge-clearance checks; arcs are approximated by their
+endpoints. This is still not a production Gerber renderer.
 """
 from __future__ import annotations
 
@@ -118,6 +120,9 @@ def looks_like_gerber(text_head: str) -> bool:
     return bool(re.search(r"(^|\n)G0?[123]\b", head)) and "D01" in head
 
 
+MAX_GEOMETRY = 60_000   # retained elements per file (checks stay fast)
+
+
 @dataclass
 class GerberInfo:
     filename: str
@@ -130,6 +135,12 @@ class GerberInfo:
     draw_count: int = 0
     flash_count: int = 0
     has_x2: bool = False
+    # Simplified geometry in mm:
+    #   ("seg", x1, y1, x2, y2, width)        D01 draw with aperture width
+    #   ("flash", x, y, w, h, shape)          D03 flash (C/R/O/P approx)
+    #   ("region", ((x, y), ...))             G36/G37 filled polygon
+    geometry: list = field(default_factory=list)
+    geometry_truncated: bool = False
 
     @property
     def width_mm(self) -> float | None:
@@ -190,28 +201,54 @@ def parse_gerber(filename: str, text: str) -> GerberInfo:
         return sign * (int(digits[:-dec] or 0)
                        + int(digits[-dec:]) / 10 ** dec) * scale
 
-    apertures: dict[int, tuple[str, float | None]] = {}
+    # aperture code -> (shape, width_mm, height_mm); macros approximated
+    apertures: dict[int, tuple[str, float, float]] = {}
     for am in _AP_RE.finditer(text):
-        shape = am.group(2).upper()
-        params = (am.group(3) or "").split("X")
-        diam = None
-        if shape == "C" and params and params[0]:
+        shape = am.group(2).upper()[:1]
+        params = []
+        for p in (am.group(3) or "").split("X"):
             try:
-                diam = float(params[0]) * scale
+                params.append(float(p) * scale)
             except ValueError:
-                pass
-        apertures[int(am.group(1))] = (shape, diam)
+                params.append(0.0)
+        if shape in ("R", "O") and len(params) >= 2:
+            w, h = params[0], params[1]
+        elif params:
+            w = h = params[0]
+        else:
+            w = h = 0.0
+        apertures[int(am.group(1))] = (shape, w, h)
     info.aperture_count = len(apertures)
 
     current_ap: int | None = None
     modal_op: str | None = None
     xs: list[float] = []
     ys: list[float] = []
+    cur_x = cur_y = None
+    in_region = False
+    region_pts: list[tuple[float, float]] = []
+
+    def add_geom(item):
+        if len(info.geometry) < MAX_GEOMETRY:
+            info.geometry.append(item)
+        else:
+            info.geometry_truncated = True
+
     # Walk blocks in order so aperture selection applies to following draws.
     for block in text.split("*"):
         block = block.strip().strip("%").strip().splitlines()[-1].strip() \
             if block.strip() else ""
         if not block:
+            continue
+        if block in ("G36", "G036"):
+            in_region = True
+            region_pts = []
+            continue
+        if block in ("G37", "G037"):
+            if in_region and len(region_pts) >= 3:
+                add_geom(("region", tuple(region_pts)))
+            in_region = False
+            region_pts = []
             continue
         dm = re.fullmatch(r"(?:G54|G55|G56)?D(\d+)", block)
         if dm and int(dm.group(1)) >= 10:
@@ -226,21 +263,42 @@ def parse_gerber(filename: str, text: str) -> GerberInfo:
                 cm = _ModalMatch(mm.group(1), mm.group(2), modal_op)
         if cm and (cm.group(1) or cm.group(2)):
             modal_op = cm.group(3)
+            nx = coord(cm.group(1)) if cm.group(1) else cur_x
+            ny = coord(cm.group(2)) if cm.group(2) else cur_y
             if cm.group(1):
-                xs.append(coord(cm.group(1)))
+                xs.append(nx)
             if cm.group(2):
-                ys.append(coord(cm.group(2)))
+                ys.append(ny)
             op = cm.group(3)
+            shape, aw, ah = apertures.get(current_ap, ("C", 0.0, 0.0))
             if op == "1":
                 info.draw_count += 1
-                if current_ap in apertures:
-                    shape, diam = apertures[current_ap]
-                    if shape == "C" and diam:
-                        if info.min_draw_aperture_mm is None or \
-                                diam < info.min_draw_aperture_mm:
-                            info.min_draw_aperture_mm = diam
+                if shape == "C" and aw:
+                    if info.min_draw_aperture_mm is None or \
+                            aw < info.min_draw_aperture_mm:
+                        info.min_draw_aperture_mm = aw
+                if in_region:
+                    if nx is not None and ny is not None:
+                        region_pts.append((nx, ny))
+                elif None not in (cur_x, cur_y, nx, ny):
+                    add_geom(("seg", cur_x, cur_y, nx, ny,
+                              aw if aw else 0.1))
+            elif op == "2":
+                if in_region and nx is not None and ny is not None:
+                    if region_pts and len(region_pts) >= 3:
+                        add_geom(("region", tuple(region_pts)))
+                    region_pts = [(nx, ny)]
             elif op == "3":
                 info.flash_count += 1
+                if nx is not None and ny is not None:
+                    add_geom(("flash", nx, ny, aw or 0.5, ah or aw or 0.5,
+                              shape))
+            if nx is not None:
+                cur_x = nx
+            if ny is not None:
+                cur_y = ny
+    if in_region and len(region_pts) >= 3:
+        add_geom(("region", tuple(region_pts)))
     if xs and ys:
         info.bbox = (min(xs), min(ys), max(xs), max(ys))
     return info

@@ -1,6 +1,8 @@
 # 嘉立创打板前检查工具 jlc-preflight
 
-把 Gerber 压缩包拖进来，**下单前 10 秒**查一遍：图层齐不齐、板框有没有、钻孔合不合规、线宽够不够、BOM 和坐标文件对不对得上。生成一张 0–100 分的报告卡，必改项和建议项分开列。
+把 Gerber 压缩包拖进来，**下单前 10 秒**先看一眼你的板子长什么样，再查一遍：图层齐不齐、板框有没有、钻孔合不合规、线宽够不够、BOM 和坐标文件对不对得上。生成一张 0–100 分的报告卡（必改/警告分开列、每条带「怎么改」），外加一份照着嘉立创下单页选的**下单参数清单**。
+
+v0.3.0 新增：**板子预览渲染**（深绿阻焊 + 发光走线 + 金色焊盘，问题孔红圈标出、缺板框红色虚线，可缩放/拖拽/开关图层）、扫描动画、铜箔到板边 / 钻孔到板边 / 板框闭合粗检、下单参数清单、海报式报告 PNG（1080×1350，适合发小红书）。
 
 **隐私优先：全部本地运行，文件不上传任何服务器。** 网页版是一个单文件 HTML，断网双击就能用；CLI 版纯 Python 标准库，零依赖。
 
@@ -17,13 +19,16 @@
 | 图层 | 顶/底层铜箔、内层数、阻焊、丝印、钢网、板框是否齐全；同一层多个文件；按文件名 + Gerber X2 属性识别（立创EDA / KiCad / Altium 命名都认） |
 | 格式 | mm/inch 单位是否统一、坐标格式、X2 属性缺失提示 |
 | 尺寸 | 按板框坐标推算板子尺寸；<3mm、超大板、铜箔超出板框 |
-| 工艺 | 最细走线估算（最小圆形光圈）vs 线宽下限 |
-| 钻孔 | 孔数、最小/最大孔径、槽孔；<0.15mm 必改、<0.2mm 警告（立创EDA下单包无独立钻孔文件时降级为提示） |
+| 工艺 | 最细走线估算（最小圆形光圈）vs 线宽下限；铜箔到板边距离估算（建议 ≥0.2mm） |
+| 板框 | 轮廓闭合粗检（端点未连接提示） |
+| 钻孔 | 孔数、最小/最大孔径、槽孔；<0.15mm 必改、<0.2mm 警告（立创EDA下单包无独立钻孔文件时降级为提示）；钻孔到板边距离估算（建议 ≥0.3mm） |
 | BOM | 位号/数量/封装/立创编号列；缺编号清单、数量与位号个数不一致、位号重复（CSV/XLSX，中英文表头） |
 | CPL 坐标 | 位号/坐标/角度/层四要素；顶底层分布；缺角度 |
 | BOM×CPL | 两边位号互查：坐标有 BOM 没有（必改）、BOM 有坐标没有（警告） |
 
 评分：100 分起，必改项每项 −15，警告每项 −5。≥90 优秀可直接下单，75–89 基本可下单，60–74 建议修改，<60 先修问题。
+
+检查完还会生成**嘉立创下单参数清单**：层数、板子尺寸、最小孔径、最小线宽（估算）、建议板厚、铜厚、表面处理、阻焊/丝印颜色、是否拼板、SMT 资料是否齐全——照着下单页逐项选即可（网页版一键复制，CLI 直接打印 / `--json` 输出）。不估价格。
 
 ## 快速开始
 
@@ -31,7 +36,7 @@
 
 在线演示（GitHub Pages，`docs/index.html`）：https://zitai030302-tech.github.io/jlc-preflight/
 
-也可以把仓库里的 `docs/index.html` 下载下来双击打开，断网可用。把 Gerber `.zip` 拖进去即可；BOM / 坐标 CSV 可以一起拖。没文件想先看效果，点「试试示例：好板 / 坏板」。检查完点「导出报告卡 PNG」保存分享图。
+也可以把仓库里的 `docs/index.html` 下载下来双击打开，断网可用。把 Gerber `.zip` 拖进去即可；BOM / 坐标 CSV 可以一起拖。没文件想先看效果，点「试试示例：好板 / 坏板」——示例板是合成的类真板几何（QFN 焊盘阵列、排针、走线、铺铜、丝印字），预览效果和真板一致。预览可滚轮缩放、拖拽平移、开关顶层/底层/丝印/钻孔/板框图层；小于 0.15mm 的问题孔会红圈脉冲标出，缺板框时板边是红色虚线。检查完点「导出报告海报 PNG」保存 1080×1350 分享图（板子预览 + 分数 + 主要问题）。
 
 ### 命令行版
 
@@ -69,7 +74,7 @@ python -m jlc_preflight check examples/sample_broken.zip \
 - 最小板尺寸 3×3mm；最大约 560×460mm（HDI）
 - 丝印线宽 ≥0.15mm、字高 ≥1mm（v1 未自动测量丝印，见路线图）
 
-注意：最细走线是按铜箔层最小圆形光圈的**估算**，区域填充、矩形光圈画的线测不到；板子尺寸按坐标范围推算，含线宽近似。它是下单前的快速体检，不替代 DFM 和工程审核。
+注意：最细走线是按铜箔层最小圆形光圈的**估算**，区域填充、矩形光圈画的线测不到；板子尺寸按坐标范围推算，含线宽近似；**板子预览是近似渲染**（弧线按端点连线、光圈宏按外形框近似、元素超过约 6 万个时抽样），**铜到边/孔到边按板框包围盒估算**（异形板为近似值），所以这两项只给警告不给必改。它是下单前的快速体检，不替代 DFM 和工程审核。
 
 ## 常见问题
 
@@ -90,6 +95,8 @@ python -m jlc_preflight check examples/sample_broken.zip \
 
 ## 路线图
 
+- [x] 板子预览渲染 + 问题孔/缺板框标红（v0.3.0）
+- [x] 铜到边 / 孔到边 / 板框闭合粗检 + 下单参数清单（v0.3.0）
 - [ ] 丝印线宽/字高估算、阻焊开窗与焊盘对齐抽查
 - [ ] 拼板（panel）识别、邮票孔/V-CUT 提示
 - [ ] 过孔内径/外径配对检查（钻孔 × 铜箔焊盘）
@@ -107,9 +114,11 @@ python -m unittest discover -s tests -v
 ## English
 
 **jlc-preflight** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
-Drop in your Gerber zip (plus optional BOM / pick-and-place CSV) and get a 0–100
-report card: layer completeness, board outline, drill sizes, minimum trace width
-estimate, and BOM↔CPL designator cross-checks, with thresholds from JLC's published
+Drop in your Gerber zip (plus optional BOM / pick-and-place CSV) and get a rendered
+board preview (problem holes circled in red) plus a 0–100 report card: layer
+completeness, board outline, drill sizes, minimum trace width estimate,
+copper/drill-to-edge clearance estimates, BOM↔CPL designator cross-checks, and a
+copyable JLC order-parameter checklist, with thresholds from JLC's published
 process capabilities. Everything runs locally — a single-file web page
 (`docs/index.html`, works offline) or a zero-dependency Python CLI
 (`python -m jlc_preflight check board.zip`). Your design files never leave your machine.
