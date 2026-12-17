@@ -8,6 +8,13 @@ from .checker import FAIL, INFO, PASS, WARN, Report
 
 _ICONS = {PASS: "[通过]", WARN: "[警告]", FAIL: "[必改]", INFO: "[信息]"}
 _LABELS = {PASS: "通过", WARN: "警告", FAIL: "必改", INFO: "信息"}
+_COMPONENT_LABELS = {
+    "qfn": "QFN", "qfp": "QFP", "soic": "SOIC", "sot": "SOT",
+    "resistor": "电阻", "capacitor": "电容", "inductor": "电感",
+    "electrolytic": "电解电容", "led": "LED", "crystal": "晶振",
+    "usb": "USB", "header": "排针", "button": "按键", "sensor": "传感器",
+    "generic": "其他",
+}
 
 
 def render_text(report: Report) -> str:
@@ -47,6 +54,26 @@ def render_text(report: Report) -> str:
         lines.append(f"    {fp.get('hint', '')}")
         lines.append("    规则提醒：每月 2 张券、有效期 30 天，FR-4 1–6 层、长宽均 ≤100mm，免费券表面处理为 OSP；以官网最新规则为准。")
         lines.append(f"    官方说明：{fp.get('official_url', 'https://www.jlc.com/portal/server_guide_65083.html')}")
+        lines.append("")
+    if report.assembly:
+        counts = report.assembly.get("counts", {})
+        if counts:
+            lines.append("装配元件统计：" + "、".join(
+                f"{_COMPONENT_LABELS.get(k, k)} {v}" for k, v in counts.items()))
+            lines.append("")
+    if report.price_estimate:
+        pe = report.price_estimate
+        lines.append("费用估算（粗略区间）")
+        for label, scenario in pe.get("scenarios", {}).items():
+            rng = scenario.get("pcb_range_yuan", [])
+            if len(rng) == 2:
+                lines.append(f"    {label} PCB 约 ¥{rng[0]}–¥{rng[1]}（不含 SMT/特殊工艺）")
+        if pe.get("disclaimer"):
+            lines.append("    " + pe["disclaimer"])
+        if pe.get("smt_note"):
+            lines.append("    " + pe["smt_note"])
+        if pe.get("tips"):
+            lines.append("    省钱建议：" + "；".join(str(t) for t in pe["tips"]))
         lines.append("")
     if report.bom and report.bom.missing_lcsc_links:
         lines.append("缺立创编号：搜索参考（仅打开链接，不会自动下单）")
@@ -141,6 +168,23 @@ def render_html(report: Report) -> str:
                      f'<div>{html.escape(fp.get("hint", ""))}</div>'
                      '<div>每月 2 张券、有效期 30 天，FR-4 1–6 层、长宽均 ≤100mm，免费券表面处理为 OSP。以嘉立创官网最新规则为准。 '
                      f'<a href="{html.escape(fp.get("official_url", "https://www.jlc.com/portal/server_guide_65083.html"))}">查看官方说明</a></div></div>')
+    assembly_html = ""
+    if report.assembly and report.assembly.get("counts"):
+        bits = "、".join(f"{html.escape(_COMPONENT_LABELS.get(k, str(k)))} {v}"
+                         for k, v in report.assembly["counts"].items())
+        assembly_html = f'<div class="checklist"><h3>装配元件统计</h3><div>{bits}</div></div>'
+    price_html = ""
+    if report.price_estimate:
+        pe = report.price_estimate
+        rows_p = []
+        for label, scenario in pe.get("scenarios", {}).items():
+            rng = scenario.get("pcb_range_yuan", [])
+            if len(rng) == 2:
+                rows_p.append(f"<tr><td>{html.escape(label)}</td><td>¥{rng[0]}–¥{rng[1]}</td></tr>")
+        if rows_p:
+            price_html = ('<div class="checklist"><h3>费用估算（粗略区间）</h3><table>'
+                          + ''.join(rows_p) + '</table>'
+                          + f'<div class="note">{html.escape(pe.get("disclaimer", ""))}。{html.escape(pe.get("smt_note", ""))}</div></div>')
     bom_html = ""
     if report.bom and report.bom.missing_lcsc_links:
         links = "".join(
@@ -159,7 +203,7 @@ def render_html(report: Report) -> str:
         f'<div class="meta">{html.escape(report.source)} · '
         f"{' · '.join(meta)}</div>\n"
         f"<ul>{''.join(rows)}</ul>\n"
-        f"{checklist_html}{bom_html}{free_html}\n"
+        f"{checklist_html}{bom_html}{free_html}{assembly_html}{price_html}\n"
         '<div class="foot">jlc-preflight 本地生成 · 文件未上传任何服务器 · '
         "非嘉立创官方工具，最终以嘉立创工程审核为准。</div>\n"
         "</div></body></html>"

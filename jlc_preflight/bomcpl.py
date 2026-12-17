@@ -173,6 +173,8 @@ class BomInfo:
     # is made by the checker.  Keeping the value/package pair lets the report
     # offer a useful one-click reference for students.
     missing_lcsc_links: list[dict[str, str]] = field(default_factory=list)
+    # Normalised BOM metadata used by assembled-board statistics.
+    components: list[dict[str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -189,6 +191,8 @@ class CplInfo:
     unit_suspect: bool = False
     unit_hint: str = ""
     outside_board: int = 0
+    # Normalised placement rows used by assembled-board statistics/renderers.
+    placements: list[dict[str, str]] = field(default_factory=list)
 
 
 def parse_bom(filename: str, data: bytes) -> BomInfo:
@@ -214,13 +218,17 @@ def parse_bom(filename: str, data: bytes) -> BomInfo:
         for d in des:
             seen[d] = seen.get(d, 0) + 1
         info.total_qty += qty
+        value = r.get(info.columns.get("value", ""), "").strip() if "value" in info.columns else ""
+        footprint = r.get(info.columns.get("footprint", ""), "").strip() if "footprint" in info.columns else ""
+        lcsc = r.get(info.columns.get("lcsc", ""), "").strip() if "lcsc" in info.columns else ""
+        for d in des:
+            info.components.append({"designator": d, "value": value,
+                                    "footprint": footprint, "lcsc": lcsc,
+                                    "quantity": str(qty)})
         if des and qty != len(des):
             info.qty_mismatch.append(
                 f"{','.join(des[:4])} 数量列={qty} 但位号 {len(des)} 个")
-        lcsc = r.get(info.columns.get("lcsc", ""), "") if "lcsc" in info.columns else ""
         if des and not lcsc.strip():
-            value = r.get(info.columns.get("value", ""), "").strip()
-            footprint = r.get(info.columns.get("footprint", ""), "").strip()
             label = value or ",".join(des[:3])
             info.missing_lcsc.append(label)
             # Search links are deliberately reference-only.  The report never
@@ -272,6 +280,15 @@ def parse_cpl(filename: str, data: bytes) -> CplInfo:
                 if x_match and y_match:
                     x = float(x_match.group(1)); y = float(y_match.group(1))
                     info.coordinates.extend((d, x, y) for d in (des or ["?"]))
+                    for d in (des or ["?"]):
+                        info.placements.append({
+                            "designator": d,
+                            "x": str(x), "y": str(y),
+                            "rotation": r.get(info.columns.get("rotation", ""), "").strip() if "rotation" in info.columns else "",
+                            "layer": layer,
+                            "footprint": r.get(info.columns.get("footprint", ""), "").strip() if "footprint" in info.columns else "",
+                            "value": r.get(info.columns.get("value", ""), "").strip() if "value" in info.columns else "",
+                        })
                     units = {u.lower() for u in (x_match.group(2), y_match.group(2)) if u}
                     if units and units != {"mm"}:
                         info.unit_suspect = True

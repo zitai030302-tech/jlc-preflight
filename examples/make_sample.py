@@ -62,7 +62,7 @@ def _region(points):
 
 
 # --- invented board layout (50 x 40 mm) ---------------------------------
-HEADER = [(8 + 4 * i, 36) for i in range(8)]            # pin header row
+HEADER = [(8 + 2.54 * i, 36) for i in range(8)]            # pin header row
 MOUNT = [(4, 4), (46, 4), (46, 36), (4, 36)]            # M3 mounting holes
 FIDUCIALS = [(8, 2.6), (42, 2.6)]                           # assembly fiducials
 TESTPOINTS = [(24, 34), (43, 24)]                       # labelled test pads
@@ -70,14 +70,16 @@ TESTPOINTS = [(24, 34), (43, 24)]                       # labelled test pads
 SENSOR_PADS = [(27.0, 8.5), (28.5, 8.5), (27.0, 10.5), (28.5, 10.5)]
 SENSOR_AUX = [(25.0, 8.5), (25.0, 10.5), (30.5, 8.5), (30.5, 10.5)]
 # Three indicator LEDs, a user button, and test pads fill the lower-right IO area.
-LED_ROW = [(37.5, 7.0), (40.5, 7.0), (43.5, 7.0)]
-BUTTON_PADS = [(33.0, 7.0), (35.0, 7.0)]
+LED_ROW = [(37.5, 12.0), (40.5, 12.0), (43.5, 12.0)]
+# Keep the two 6 mm tactile switches visibly separate in the assembled
+# preview.  Their 8 mm centre spacing leaves a 2 mm gap between bodies.
+BUTTON_PADS = [(33.0, 6.0), (41.0, 6.0)]
 # USB-C receptacle footprint at the left edge.  The shell pads are broad
 # copper anchors and the fine-pitch contacts make the sample read like a
 # practical student dev board in the preview.
-USB_FINE = [(4.0 + 0.5 * i, 9.5) for i in range(12)]
+USB_FINE = [(3.0 + 0.5 * i, 9.5) for i in range(12)]
 USB_SHELL = [(2.8, 5.5), (2.8, 13.5), (10.8, 5.5), (10.8, 13.5)]
-USB_CC = [(11.8, 7.0), (13.4, 7.0), (11.8, 12.0), (13.4, 12.0)]
+USB_CC = [(10.8, 7.0), (12.4, 7.0), (10.8, 12.0), (12.4, 12.0)]
 # Crystal and load-cap pads beside the MCU.
 CRYSTAL_PADS = [(24.0, 28.0), (26.0, 28.0)]
 CRYSTAL_LOAD = [(22.8, 30.0), (27.2, 30.0), (22.8, 31.8), (27.2, 31.8)]
@@ -279,7 +281,7 @@ def _top_silk():
         body += _octagon(hx, hy, 2.8)
     body += _rect(9.6, 13.6, 22.4, 26.4)
     body += _flashes([(10.4, 25.6)], ap=11)
-    body += _rect(25.2, 6.9, 30.3, 12.2)
+    body += _rect(26.5, 8.25, 29.0, 10.75)
     body += _rect(22.8, 33.1, 25.2, 34.9)
     body += _rect(41.8, 23.1, 44.2, 24.9)
     # MCU and sensor labels remain outside their outlines for clean reading.
@@ -296,18 +298,19 @@ def _top_silk():
     for i, (lx, ly) in enumerate(LED_ROW):
         body += _rect(lx - 1.1, ly - .7, lx + 1.1, ly + .7)
         body += _silk_label_centered(f"D{i + 1}", lx, ly - 1.35, .60)
-    body += _rect(31.8, 5.7, 36.2, 8.3)
-    body += _silk_label_centered("SW1", 34.0, 8.55, .60)
+    for i, (sx, sy) in enumerate(BUTTON_PADS, 1):
+        body += _rect(sx - 3.0, sy - 3.0, sx + 3.0, sy + 3.0)
+        body += _silk_label_centered(f"SW{i}", sx, sy + 3.65, .60)
     for i, cy in enumerate((7.0, 12.0), 1):
         body += _rect(10.7, cy - .7, 14.5, cy + .7)
         body += _silk_label_centered(f"CC{i}", 12.6, cy + .9, .52)
     # Receptacle body, contact marker and crystal can outline real parts.
-    body += _rect(1.8, 3.8, 11.8, 15.5)
-    body += _silk_label_centered("USB-C", 6.8, 2.6, .58)
+    body += _rect(1.0, 6.0, 8.0, 15.0)
+    body += _silk_label_centered("USB-C", 4.5, 5.2, .58)
     body += _rect(21.8, 29.1, 23.8, 30.9)
     body += _rect(26.2, 29.1, 28.2, 30.9)
-    body += _rect(5.4, 34.15, 38.6, 37.8)
-    body += _rect(6.0, 35.05, 6.75, 35.8)
+    body += _rect(6.8, 34.15, 27.2, 37.8)
+    body += _rect(7.4, 35.05, 8.15, 35.8)
     pin_labels = ["3V3", "GND", "TX", "RX", "SCL", "SDA", "5V", "GND"]
     for (hx, _), label in zip(HEADER, pin_labels):
         body += _silk_label_centered(label, hx, 33.0, .54)
@@ -394,6 +397,92 @@ C2,34,12,Bottom,180
 U1,16,20,Top,0
 """
 
+# Rich assembled-view sample used by ``build``.  The compact GOOD_* constants
+# above remain exported for parser/unit tests and backwards compatibility.
+# These rows intentionally mirror the same 50 × 40 mm copper geometry while
+# giving the canvas preview enough real-world component variety to read as a
+# small development board.
+RICH_GOOD_BOM = """Designator,Quantity,Value,Footprint,LCSC Part #
+U1,1,STM32F103C8T6,QFN-48_7x7,C8734
+U2,1,BME280,LGA-8_2.5x2.5,C92489
+U3,1,AMS1117-3.3,SOT-223,C6186
+Y1,1,8MHz,Crystal_5032,C9002
+USB1,1,USB-C 16P,USB-C-16P,C165948
+D1,1,RED,LED_0603,C2286
+D2,1,GREEN,LED_0603,C2297
+D3,1,BLUE,LED_0603,C99180
+SW1,1,BOOT,Button_6x6,C318884
+SW2,1,RESET,Button_6x6,C318884
+J1,1,1x8,PinHeader_1x08_P2.54mm,C2765186
+L1,1,4.7uH,Inductor_5x5mm,C40898
+R1,1,10k,R0603,C25804
+R2,1,10k,R0603,C25804
+R3,1,1k,R0603,C25201
+R4,1,1k,R0603,C25201
+R5,1,100,R0603,C22775
+R6,1,100,R0603,C22775
+R7,1,4.7k,R0805,C17762
+R8,1,4.7k,R0805,C17762
+C1,1,100nF,C0603,C14663
+C2,1,100nF,C0603,C14663
+C3,1,1uF,C0603,C15849
+C4,1,1uF,C0603,C15849
+C5,1,10uF,C0805,C1705
+C6,1,10uF,C0805,C1705
+C7,1,22pF,C0603,C1653
+C8,1,22pF,C0603,C1653
+C9,1,100nF,C0603,C14663
+C10,1,100nF,C0603,C14663
+C11,1,4.7uF,C0805,C1705
+C12,1,4.7uF,C0805,C1705
+"""
+
+RICH_GOOD_CPL = """Designator,Mid X,Mid Y,Layer,Rotation
+U1,16,20,Top,0
+U2,27.75,9.5,Top,0
+U3,10,17,Top,0
+Y1,25,28,Top,0
+USB1,4.5,10.5,Top,270
+D1,37.5,12,Top,0
+D2,40.5,12,Top,0
+D3,43.5,12,Top,0
+SW1,33,6,Top,0
+SW2,41,6,Top,0
+J1,17,36,Top,0
+L1,28,34,Top,90
+R1,31,34,Top,0
+R2,35,34,Top,0
+R3,39,34,Top,0
+R4,31,30,Top,0
+R5,35,30,Top,0
+R6,39,30,Top,0
+R7,31,26,Top,0
+R8,35,26,Top,0
+C1,39,26,Top,0
+C2,31,22,Bottom,0
+C3,35,22,Top,0
+C4,39,22,Top,0
+C5,31,18,Top,0
+C6,35,18,Top,0
+C7,39,18,Top,0
+C8,31,14,Top,0
+C9,35,14,Top,0
+C10,39,14,Top,0
+C11,28,30,Top,0
+C12,28,26,Top,0
+"""
+
+# Same assembly population with the original four intentional defects used by
+# the bad-board demo: missing outline, undersized drill, duplicate BOM refdes,
+# and a CPL-only refdes.  Keeping all other rows makes the broken screenshot
+# useful for comparing the assembled and bare-board views.
+RICH_BROKEN_BOM = (RICH_GOOD_BOM
+                   .replace("R1,1,10k,R0603,C25804", "R1,2,10k,R0603,")
+                   + "U1,1,STM32F103C8T6,QFN-48_7x7,C8734\n")
+RICH_BROKEN_CPL = (RICH_GOOD_CPL
+                   .replace("R2,35,34,Top,0", "R2,35,34,Top,")
+                   + "D9,44,20,Top,0\n")
+
 BROKEN_CPL = """Designator,Mid X,Mid Y,Layer,Rotation
 R1,34,30,Top,0
 R2,34,26,Top,
@@ -409,8 +498,8 @@ def build(out_dir: str) -> dict[str, str]:
     os.makedirs(out_dir, exist_ok=True)
     paths = {}
     for name, broken, bom, cpl in (
-            ("sample_good", False, GOOD_BOM, GOOD_CPL),
-            ("sample_broken", True, BROKEN_BOM, BROKEN_CPL)):
+            ("sample_good", False, RICH_GOOD_BOM, RICH_GOOD_CPL),
+            ("sample_broken", True, RICH_BROKEN_BOM, RICH_BROKEN_CPL)):
         zip_path = os.path.join(out_dir, f"{name}.zip")
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
             for fname, content in board_files(broken).items():

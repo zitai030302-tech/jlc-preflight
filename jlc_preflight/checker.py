@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from . import gerber as G
 from .bomcpl import BomInfo, CplInfo, decode_bytes, parse_bom, parse_cpl
 from .drill import DrillInfo, parse_drill
+from .assembly import component_statistics, estimate_price
 
 PASS, WARN, FAIL, INFO = "pass", "warn", "fail", "info"
 DEDUCTIONS = {FAIL: 15, WARN: 5, PASS: 0, INFO: 0}
@@ -156,6 +157,8 @@ class Report:
     min_trace_mm: float | None = None
     order_checklist: list[dict] = field(default_factory=list)
     free_prototype: dict = field(default_factory=dict)
+    assembly: dict = field(default_factory=dict)
+    price_estimate: dict = field(default_factory=dict)
 
     def add(self, level: str, category: str, title: str, detail: str = "",
             fix: str = ""):
@@ -204,6 +207,8 @@ class Report:
             "summary": self.summary(),
             "order_checklist": self.order_checklist,
             "free_prototype": self.free_prototype,
+            "assembly": self.assembly,
+            "price_estimate": self.price_estimate,
             "bom": None if not self.bom else {
                 "filename": self.bom.filename,
                 "rows": self.bom.rows,
@@ -371,6 +376,9 @@ def run_check(path: str, bom_path: str | None = None,
     _check_edge_clearance(report, gerbers)
     report.free_prototype = free_prototype_eligibility(
         report.board_size_mm, report.layer_count)
+    report.assembly = component_statistics(report.bom, report.cpl)
+    report.price_estimate = estimate_price(report.board_size_mm, report.layer_count,
+                                           report.free_prototype)
     report.order_checklist = _build_order_checklist(report, gerbers)
     return report
 

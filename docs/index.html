@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>嘉立创打板前检查 · jlc-preflight v0.5.0</title>
+<title>嘉立创打板前检查 · jlc-preflight v0.6.0</title>
 <meta name="description" content="把 Gerber 压缩包拖进来，下单前 10 秒查图层、板框、钻孔、线宽、BOM 与坐标文件，还能预览板子长什么样。全部本地运行，文件不上传。">
 <style>
   :root{--ink:#17202e;--muted:#667085;--line:#e6eaf0;--green:#16a34a;
@@ -75,6 +75,11 @@
   .zoom-btns button{width:36px;height:36px;padding:0;border-radius:10px;font-size:16px;
          background:rgba(8,20,44,.62);color:#dbeafe;border:1px solid rgba(140,180,255,.35);
          backdrop-filter:blur(6px)}
+  .view-toggle{position:absolute;right:12px;top:12px;display:flex;gap:5px;z-index:2}
+  .view-toggle button{padding:6px 11px;font-size:12px;border-radius:999px;
+         background:rgba(8,20,44,.72);color:#c7d7f5;border:1px solid rgba(140,180,255,.38);
+         backdrop-filter:blur(6px)}
+  .view-toggle button.active{background:rgba(52,245,165,.22);color:#d1fae5;border-color:rgba(52,245,165,.72)}
   /* The score summary sits below the canvas so it never masks board details. */
   .score-glass{position:relative;display:flex;gap:14px;align-items:center;
          background:rgba(6,16,38,.68);border:1px solid rgba(140,180,255,.32);
@@ -144,6 +149,8 @@
   .guide-panel{display:none}.guide-panel.active{display:block}
   .eligibility{border-radius:12px;padding:11px 13px;background:#ecfdf5;border:1px solid #a7f3d0;color:#14532d;margin-top:8px}
   .eligibility.bad{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+  .estimate-card{margin-top:12px;border:1px solid #dbe4f0;border-radius:14px;padding:14px 16px;background:linear-gradient(145deg,#fffaf0,#f8fbff);color:#334155}
+  .estimate-card h3{margin:0 0 5px;color:var(--navy);font-size:16px}.estimate-card p{margin:4px 0;font-size:13px;line-height:1.65}.estimate-card strong{color:#92400e}
   .privacy-note{color:#315276;background:#eef6ff;border-radius:10px;padding:9px 12px;margin-top:10px}
   .finding-help{margin-top:7px;border-left:3px solid #bfdbfe;padding-left:10px;color:#53647d;font-size:12.5px}
   .foot{color:#8ea6c9;font-size:12.5px;margin-top:26px;line-height:1.8;text-align:center}
@@ -250,10 +257,10 @@
     </details>
     <details>
       <summary>反馈、版本与隐私</summary>
-      <div class="detail-body"><p>当前版本 <b>v0.5.0</b>。本版加入下单包整理下载、BOM 缺编号搜索参考、CPL 坐标越界提醒和本地改版对比。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9E%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。本地只保存分数、问题标题和时间，不保存设计文件。</p></div>
+      <div class="detail-body"><p>当前版本 <b>v0.6.0</b>。本版加入按 BOM/CPL 的装配图、费用估算区间、下单包整理下载、BOM 缺编号搜索参考、CPL 坐标越界提醒和本地改版对比。装配图为按封装估算的示意渲染，器件体尺寸和朝向可能与实物有差异。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9E%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。本地只保存分数、问题标题和时间，不保存设计文件。</p></div>
     </details>
   </section>
-  <p class="foot">jlc-preflight v0.5.0 · 开源本地工具 ·
+  <p class="foot">jlc-preflight v0.6.0 · 开源本地工具 ·
     <a href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a><br>
     非嘉立创官方工具，最终以嘉立创工程审核为准 ·
     工艺阈值来源：<a href="https://www.jlc.com/portal/vtechnology.html">嘉立创工艺能力页</a></p>
@@ -501,6 +508,71 @@ function mapCols(headers){
 }
 const splitDes = cell => (cell||"").split(/[,;、\s]+/).filter(Boolean);
 const fmt = v => (Math.round(v * 1000) / 1000).toString();
+
+/* ================= assembled component classifier =================
+   This deliberately stays a small, transparent pattern table.  Footprints
+   from common Chinese EDA exports are matched alongside their latin names.
+   Dimensions are millimetres and are only a visual estimate. */
+const COMPONENT_PATTERNS = [
+  [/(qfn|dfn|lga)/i, "qfn"],
+  [/(qfp|lqfp|tqfp)/i, "qfp"],
+  [/(soic|sop|ssop)/i, "soic"],
+  [/(芯片|处理器|mcu)/i, "generic"],
+  [/(sot[-_ ]?223|sot[-_ ]?23|sot23|sot[-_ ]?89|三极管|稳压|ldo|transistor)/i, "sot"],
+  [/(usb[-_ ]?c|type[-_ ]?c|usb_c|usb接口)/i, "usb"],
+  [/(pin.?header|pinheader|header|hdr|排针|排母|插针)/i, "header"],
+  [/(tact|button|switch|sw_|按键|轻触|开关)/i, "button"],
+  [/(led|发光|灯珠|indicator)/i, "led"],
+  [/(crystal|xtal|oscillator|晶振|有源晶振)/i, "crystal"],
+  [/(electrolytic|alum|电解|(?:^|[_ -])cp(?:[_ -]|$)|(?:^|[_ -])ec(?:[_ -]|$)|radial)/i, "electrolytic"],
+  [/(inductor|coil|power.?ind|电感|功率电感|l\d+)/i, "inductor"],
+  [/(^|[^a-z])c\d*|capacitor|mlcc|电容/i, "capacitor"],
+  [/(^|[^a-z])r\d*|resistor|电阻/i, "resistor"],
+  [/(sensor|module|模块|传感)/i, "sensor"]
+];
+function componentClassify(footprint="", value="", designator=""){
+  const fp = String(footprint || ""), val = String(value || ""), des = String(designator || "");
+  const blob = `${fp} ${val} ${des}`;
+  /* LGA is also used for tiny environmental sensors. Classify those before
+     the broad LGA/QFN package rule so the renderer keeps a BME280 at its
+     real 2.5 mm scale. */
+  if (/(bme\d+|bmp\d+|mpu\d+|icm\d+|lis\d+|sensor|module|传感)/i.test(blob))
+    return {type:"sensor", w:2.5, h:2.5, footprint:fp, value:val, designator:des};
+  let type = "generic";
+  for (const [re, kind] of COMPONENT_PATTERNS){ if (re.test(blob)){ type = kind; break; } }
+  if (type === "generic" && /^d\d/i.test(des)
+      && /(led|red|green|blue|yellow|white|红|绿|蓝|黄|白|发光|指示)/i.test(blob))
+    type = "led";
+  if (type === "resistor" && /(^|[^0-9])(?:c|cap|电容)/i.test(fp + val)) type = "capacitor";
+  let w = 3.8, h = 3.0;
+  const size = fp.match(/(?:^|[_ -])(?:R|C|L|LED)?(0402|0603|0805|1206|1210|2010|2512)(?:$|[_ -])/i)
+    || fp.match(/\b(0402|0603|0805|1206|1210|2010|2512)\b/i);
+  if (size){ const dims = {"0402":[1,0.5],"0603":[1.6,.8],"0805":[2,1.25],"1206":[3.2,1.6],"1210":[3.2,2.5],"2010":[5,2.5],"2512":[6.3,3.2]}; [w,h] = dims[size[1]] || [2,1.25]; }
+  const q = fp.match(/(?:qfn|qfp|lqfp|tqfp|dfn|lga)[-_]?\d*[_ -]?(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)/i);
+  if (q) [w,h] = [+q[1], +q[2]];
+  else if (/qfn[-_ ]?48/i.test(fp)) [w,h] = [7,7];
+  else if (/qfn[-_ ]?32/i.test(fp)) [w,h] = [5,5];
+  else if (/qfn|dfn/i.test(fp)) [w,h] = [5,5];
+  else if (/qfp|lqfp|tqfp/i.test(fp)) [w,h] = [7,7];
+  else if (/soic|sop/i.test(fp)) [w,h] = [6,4];
+  else if (/sot[-_ ]?223/i.test(fp)) [w,h] = [6.5,3.5];
+  else if (/sot[-_ ]?(23|89)/i.test(fp)) [w,h] = [3,3];
+  else if (type === "usb") [w,h] = [9,7.5];
+  else if (type === "header") {
+    const pair = fp.match(/\b\d+x0?(\d+)\b/i);
+    const pinCount = fp.match(/(?:^|[_ -])0?(\d+)(?:p|pin)\b/i);
+    const vm = val.match(/(?:x|×)0?(\d+)/i);
+    const n = +(pair || pinCount || vm || [])[1] || 8;
+    [w,h] = [Math.min(38, Math.max(4, n*2.54)), 2.5];
+  }
+  else if (type === "button") [w,h] = [6,6];
+  else if (type === "led") [w,h] = size ? [w,h] : [3,3];
+  else if (type === "crystal") [w,h] = [5,3.2];
+  else if (type === "electrolytic") [w,h] = [6,6];
+  else if (type === "inductor") [w,h] = [5,5];
+  else if (type === "sensor") [w,h] = [2.5,2.5];
+  return {type, w, h, footprint:fp, value:val, designator:des};
+}
 
 /* ============ Gerber / Excellon parsing (geometry retained) ============ */
 const MAX_GEOMETRY = 60000;
@@ -796,7 +868,7 @@ function runChecks(files){ /* files: [{name, text}] */
   }
 
   let bomDes = null, cplDes = null, bomMissingLcsc = 0, hasBom = false, hasCpl = false;
-  const bomSearchRows = [], cplCoords = [];
+  const bomSearchRows = [], cplCoords = [], bomParts = new Map();
   let cplUnitSuspect = false, cplUnitHint = "";
   if (bom){
     hasBom = true;
@@ -813,6 +885,12 @@ function runChecks(files){ /* files: [{name, text}] */
         if (des.length && (qty === 0 || blob.includes("dnp")
             || blob.includes("不贴") || blob.includes("空贴"))){ dnp++; continue; }
         bomDes.push(...des);
+        des.forEach(d => bomParts.set(d, {
+          designator:d,
+          value: cols.value ? (r[cols.value] || "") : "",
+          footprint: cols.footprint ? (r[cols.footprint] || "") : "",
+          lcsc: cols.lcsc ? (r[cols.lcsc] || "") : ""
+        }));
         des.forEach(d => seen[d] = (seen[d]||0)+1);
         total += isNaN(qty) ? des.length : qty;
         if (des.length && qty !== des.length) qtyBad++;
@@ -866,7 +944,11 @@ function runChecks(files){ /* files: [{name, text}] */
         const x = parseFloat(rawX.replace(/,/g, ""));
         const y = parseFloat(rawY.replace(/,/g, ""));
         if (des.length && Number.isFinite(x) && Number.isFinite(y))
-          cplCoords.push({designators:des, x, y});
+          cplCoords.push({designators:des, x, y,
+            rotation: cols.rotation ? (parseFloat(r[cols.rotation]) || 0) : 0,
+            layer: layer.includes("bot") || layer === "b" || layer.includes("底") ? "bottom" : "top",
+            footprint: cols.footprint ? (r[cols.footprint] || "") : "",
+            value: cols.value ? (r[cols.value] || "") : ""});
       }
       const missing = [["x","X 坐标"],["y","Y 坐标"],["rotation","旋转角度"],["layer","层/面"]]
         .filter(([f]) => !cols[f]).map(([,l]) => l);
@@ -1022,9 +1104,15 @@ function runChecks(files){ /* files: [{name, text}] */
   if (!byKind.top_paste && !byKind.bottom_paste)
     put("钢网层", "未检测到", "SMT 贴片需要钢网层，确认导出已勾选");
 
+  const components = cplCoords.flatMap(p => p.designators.map(d => {
+    const b = bomParts.get(d) || {designator:d, value:p.value || "", footprint:p.footprint || ""};
+    const c = componentClassify(b.footprint || p.footprint, b.value || p.value, d);
+    return {...c, x:p.x, y:p.y, rotation:p.rotation || 0, layer:p.layer};
+  }));
   const board = {gerbers, holes: holeList, outline: outline || null,
                  refBbox: ref ? ref.bbox : null,
-                 truncated: gerbers.some(g => g.truncated)};
+                 truncated: gerbers.some(g => g.truncated), components,
+                 hasAssembly: components.length > 0};
 
   const score = Math.max(0, 100 - F.reduce((s,f) =>
     s + (f.level === "fail" ? 15 : f.level === "warn" ? 5 : 0), 0));
@@ -1053,16 +1141,16 @@ function sampleFiles(broken){
   const region = pts => ["G36*", `X${c(pts[0][0])}Y${c(pts[0][1])}D02*`,
     ...pts.slice(1).map(([x,y]) => `X${c(x)}Y${c(y)}D01*`),
     `X${c(pts[0][0])}Y${c(pts[0][1])}D01*`, "G37*"];
-  const HEADER = Array.from({length:8}, (_,i) => [8 + 4*i, 36]);
+  const HEADER = Array.from({length:8}, (_,i) => [8 + 2.54*i, 36]);
   const MOUNT = [[4,4],[46,4],[46,36],[4,36]];
   const FIDUCIALS = [[8,2.6],[42,2.6]], TESTPOINTS = [[24,34],[43,24]];
   const SENSOR_PADS = [[27,8.5],[28.5,8.5],[27,10.5],[28.5,10.5]];
   const SENSOR_AUX = [[25,8.5],[25,10.5],[30.5,8.5],[30.5,10.5]];
-  const LED_ROW = [[37.5,7],[40.5,7],[43.5,7]];
-  const BUTTON_PADS = [[33,7],[35,7]];
-  const USB_FINE = Array.from({length:12}, (_,i) => [4 + .5*i, 9.5]);
+  const LED_ROW = [[37.5,12],[40.5,12],[43.5,12]];
+  const BUTTON_PADS = [[33,6],[41,6]];
+  const USB_FINE = Array.from({length:12}, (_,i) => [3 + .5*i, 9.5]);
   const USB_SHELL = [[2.8,5.5],[2.8,13.5],[10.8,5.5],[10.8,13.5]];
-  const USB_CC = [[11.8,7],[13.4,7],[11.8,12],[13.4,12]];
+  const USB_CC = [[10.8,7],[12.4,7],[10.8,12],[12.4,12]];
   const CRYSTAL_PADS = [[24,28],[26,28]];
   const CRYSTAL_LOAD = [[22.8,30],[27.2,30],[22.8,31.8],[27.2,31.8]];
   const q = Array.from({length:8}, (_,i) => 12.2 + 1.1*i);
@@ -1198,7 +1286,9 @@ function sampleFiles(broken){
     silkText(text, cx - (text.length * size * .95) / 2, y, size);
   const topSilk = () => {
     const b = [...MOUNT.flatMap(([x,y]) => octagon(x,y,2.8)), ...rect(9.6,13.6,22.4,26.4), ...flashes([[10.4,25.6]],11),
-      ...rect(25.2,6.9,30.3,12.2), ...rect(22.8,33.1,25.2,34.9),
+      /* BME280 LGA body is only 2.5 mm square. Keep its silkscreen close to
+         the package so the surrounding routing remains visible. */
+      ...rect(26.3,8.1,29.2,10.9), ...rect(22.8,33.1,25.2,34.9),
       ...rect(41.8,23.1,44.2,24.9)];
     /* MCU and sensor outlines.  The labels sit outside the body so every
        character remains visible when the copper layer is enabled. */
@@ -1218,15 +1308,18 @@ function sampleFiles(broken){
     LED_ROW.forEach(([lx,ly], i) => {
       b.push(...rect(lx-1.1,ly-.7,lx+1.1,ly+.7), ...silkLabelCentered(`D${i+1}`,lx,ly-1.35,.60));
     });
-    b.push(...rect(31.8,5.7,36.2,8.3), ...silkLabelCentered("SW1",34,8.55,.60));
+    /* Two separated 6 x 6 mm tact switches. Their compact outlines keep the
+       individual bodies readable at screenshot scale. */
+    b.push(...rect(30,3,36,9), ...silkLabelCentered("SW1",33,10.0,.60),
+           ...rect(38,3,44,9), ...silkLabelCentered("SW2",41,10.0,.60));
     [7,12].forEach((cy,i) => b.push(...rect(10.7,cy-.7,14.5,cy+.7), ...silkLabelCentered(`CC${i+1}`,12.6,cy+.9,.52)));
     /* USB-C receptacle body, contact marker and local crystal/load-cap
        outlines make the functional blocks legible in the preview. */
-    b.push(...rect(1.8,3.8,11.8,15.5), ...silkLabelCentered("USB-C",6.8,2.6,.58));
+    b.push(...rect(1.0,6.0,8.0,15.0), ...silkLabelCentered("USB-C",4.5,5.2,.58));
     b.push(...rect(21.8,29.1,23.8,30.9), ...rect(26.2,29.1,28.2,30.9));
     /* Header context, pin-one marker and labels.  Keep the text below the
        connector body so it does not collide with the board title row. */
-    b.push(...rect(5.4,34.15,38.6,37.8), ...rect(6.0,35.05,6.75,35.8));
+    b.push(...rect(6.8,34.15,27.2,37.8), ...rect(7.4,35.05,8.15,35.8));
     const pinLabels = ["3V3", "GND", "TX", "RX", "SCL", "SDA", "5V", "GND"];
     HEADER.forEach(([hx], i) => b.push(...silkLabelCentered(pinLabels[i], hx, 33.0, .54)));
     /* Board identity is in the clear top margin, away from the score glass
@@ -1268,12 +1361,79 @@ function sampleFiles(broken){
   const holes = pts => pts.map(([x,y]) => `X${x.toFixed(1)}Y${y.toFixed(1)}`).join("\n");
   files.push(["sample-Drill.DRL",
     `M48\n;DRILL file (synthetic sample)\nMETRIC,TZ,000.000\nT1C${broken ? "0.100" : "0.300"}\nT2C0.800\nT3C3.200\n%\nG90\nG05\nT1\n${holes(VIAS)}\nT2\n${holes(HEADER)}\nT3\n${holes(MOUNT)}\nM30\n`]);
-  files.push(["sample_bom.csv", broken
-    ? 'Designator,Quantity,Value,Footprint,LCSC Part #\n"R1,R2,R3",2,10k,0603,\n"C1,C2",2,100nF,0603,C14663\n"U1,U1",2,AMS1117-3.3,SOT-223,C6186\n'
-    : 'Designator,Quantity,Value,Footprint,LCSC Part #\n"R1,R2,R3",3,10k,0603,C25804\n"C1,C2",2,100nF,0603,C14663\nU1,1,AMS1117-3.3,SOT-223,C6186\n']);
-  files.push(["sample_cpl.csv", broken
-    ? "Designator,Mid X,Mid Y,Layer,Rotation\nR1,34,30,Top,0\nR2,34,26,Top,\nR3,34,22,Top,0\nC1,34,16,Top,0\nC2,34,12,Bottom,180\nU1,16,20,Top,0\nD9,40,20,Top,0\n"
-    : "Designator,Mid X,Mid Y,Layer,Rotation\nR1,34,30,Top,0\nR2,34,26,Top,90\nR3,34,22,Top,0\nC1,34,16,Top,0\nC2,34,12,Bottom,180\nU1,16,20,Top,0\n"]);
+  const richBom = `Designator,Quantity,Value,Footprint,LCSC Part #
+U1,1,STM32F103C8T6,QFN-48_7x7,C8734
+U2,1,BME280,LGA-8_2.5x2.5,C92489
+U3,1,AMS1117-3.3,SOT-223,C6186
+Y1,1,8MHz,Crystal_5032,C9002
+USB1,1,USB-C 16P,USB-C-16P,C165948
+D1,1,RED,LED_0603,C2286
+D2,1,GREEN,LED_0603,C2297
+D3,1,BLUE,LED_0603,C99180
+SW1,1,BOOT,Button_6x6,C318884
+SW2,1,RESET,Button_6x6,C318884
+J1,1,1x8,PinHeader_1x08_P2.54mm,C2765186
+L1,1,4.7uH,Inductor_5x5mm,C40898
+R1,1,10k,R0603,C25804
+R2,1,10k,R0603,C25804
+R3,1,1k,R0603,C25201
+R4,1,1k,R0603,C25201
+R5,1,100,R0603,C22775
+R6,1,100,R0603,C22775
+R7,1,4.7k,R0805,C17762
+R8,1,4.7k,R0805,C17762
+C1,1,100nF,C0603,C14663
+C2,1,100nF,C0603,C14663
+C3,1,1uF,C0603,C15849
+C4,1,1uF,C0603,C15849
+C5,1,10uF,C0805,C1705
+C6,1,10uF,C0805,C1705
+C7,1,22pF,C0603,C1653
+C8,1,22pF,C0603,C1653
+C9,1,100nF,C0603,C14663
+C10,1,100nF,C0603,C14663
+C11,1,4.7uF,C0805,C1705
+C12,1,4.7uF,C0805,C1705
+`;
+  const richCpl = `Designator,Mid X,Mid Y,Layer,Rotation
+U1,16,20,Top,0
+U2,27.75,9.5,Top,0
+U3,10,17,Top,0
+Y1,25,28,Top,0
+USB1,4.5,10.5,Top,270
+D1,37.5,12,Top,0
+D2,40.5,12,Top,0
+D3,43.5,12,Top,0
+SW1,33,6,Top,0
+SW2,41,6,Top,0
+J1,17,36,Top,0
+L1,28,34,Top,90
+R1,31,34,Top,0
+R2,35,34,Top,0
+R3,39,34,Top,0
+R4,31,30,Top,0
+R5,35,30,Top,0
+R6,39,30,Top,0
+R7,31,26,Top,0
+R8,35,26,Top,0
+C1,39,26,Top,0
+C2,31,22,Bottom,0
+C3,35,22,Top,0
+C4,39,22,Top,0
+C5,31,18,Top,0
+C6,35,18,Top,0
+C7,39,18,Top,0
+C8,31,14,Top,0
+C9,35,14,Top,0
+C10,39,14,Top,0
+C11,28,30,Top,0
+C12,28,26,Top,0
+`;
+  const brokenBom = richBom.replace("R1,1,10k,R0603,C25804", "R1,2,10k,R0603,")
+    + "U1,1,STM32F103C8T6,QFN-48_7x7,C8734\n";
+  const brokenCpl = richCpl.replace("R2,35,34,Top,0", "R2,35,34,Top,") + "D9,44,20,Top,0\n";
+  files.push(["sample_bom.csv", broken ? brokenBom : richBom]);
+  files.push(["sample_cpl.csv", broken ? brokenCpl : richCpl]);
   return files.map(([name, text]) => ({name, text}));
 }
 
@@ -1341,6 +1501,128 @@ function fitView(rect, bb, padRatio=0.085){
   const scale = Math.min((rect.w - pad*2)/bw, (rect.h - pad*2)/bh);
   return {scale, ox:(rect.w - bw*scale)/2, oy:(rect.h - bh*scale)/2};
 }
+function componentColor(c){
+  if (c.type === "capacitor") return ["#b87345", "#8d4f2d"];
+  if (c.type === "led"){
+    const v = String(c.value || "").toLowerCase();
+    return [v.includes("green") || v.includes("绿") ? "#47d67a" : v.includes("blue") || v.includes("蓝") ? "#55aaff" : v.includes("red") || v.includes("红") ? "#f05a5a" : "#f2a35b", "#7d392e"];
+  }
+  if (c.type === "crystal" || c.type === "usb") return ["#b9c4c9", "#68747b"];
+  if (c.type === "header") return ["#151a1e", "#080b0e"];
+  if (c.type === "sot") return ["#2b3035", "#14181b"];
+  if (c.type === "electrolytic") return ["#242a33", "#10151b"];
+  if (c.type === "inductor") return ["#3b4248", "#20262a"];
+  if (c.type === "button") return ["#30383d", "#171d20"];
+  return ["#272d36", "#11151d"];
+}
+function drawAssembledComponent(ctx, c, X, Y, S){
+  if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) return;
+  const w = Math.max(.35, Math.min(38, c.w || 3.8)), h = Math.max(.35, Math.min(38, c.h || 3));
+  const px = X(c.x), py = Y(c.y), ww = Math.max(2, S(w)), hh = Math.max(2, S(h));
+  const rot = (Number(c.rotation) || 0) * Math.PI / 180;
+  const [top, side] = componentColor(c);
+  ctx.save(); ctx.translate(px, py); ctx.rotate(-rot);
+  /* light comes from top-left, so the fake side face is down-right */
+  const depth = Math.max(1.5, Math.min(ww, hh) * .13);
+  /* Component shadows are short and soft, like a board photographed under
+     diffuse light. The previous hard offset made small packages appear to
+     float above the board and caused neighbouring buttons to merge. */
+  ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = Math.max(2, depth*1.9);
+  ctx.shadowOffsetX = depth*.55; ctx.shadowOffsetY = depth*.75;
+  ctx.beginPath(); ctx.roundRect(-ww/2, -hh/2, ww, hh, Math.min(ww,hh)*.16);
+  ctx.fillStyle = side; ctx.fill(); ctx.shadowColor = "transparent";
+  /* dark lower/right edge followed by the lighter top face */
+  ctx.beginPath(); ctx.roundRect(-ww/2-depth*.35, -hh/2-depth*.35, ww, hh, Math.min(ww,hh)*.16);
+  const grad = ctx.createLinearGradient(0, -hh/2, 0, hh/2);
+  grad.addColorStop(0, top); grad.addColorStop(.72, top); grad.addColorStop(1, side);
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.24)"; ctx.lineWidth = Math.max(.55, depth*.22); ctx.stroke();
+  const mark = String(c.value || c.designator || "").slice(0, 11);
+  ctx.font = `600 ${Math.max(6, Math.min(12, hh*.34))}px ui-sans-serif,system-ui,sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  if (["qfn","qfp","soic","generic"].includes(c.type)){
+    ctx.fillStyle = "rgba(225,231,238,.76)"; ctx.fillText(mark, 0, 0);
+    ctx.beginPath(); ctx.arc(-ww*.31, -hh*.30, Math.max(1, Math.min(2.2, ww*.06)), 0, Math.PI*2);
+    ctx.fillStyle = "#e6ebef"; ctx.fill();
+  } else if (c.type === "sensor"){
+    /* BME/LGA packages are only a few millimetres across. Keep the body and
+       pin-one cue visible without forcing unreadable text into the tiny part. */
+    ctx.beginPath(); ctx.arc(-ww*.29, -hh*.29, Math.max(.8, Math.min(1.6, ww*.10)), 0, Math.PI*2);
+    ctx.fillStyle = "#e6ebef"; ctx.fill();
+  } else if (c.type === "sot"){
+    ctx.fillStyle = "#9fa7ae";
+    ctx.fillRect(-ww*.34, -hh*.5-depth*.12, ww*.68, Math.max(2, hh*.18));
+    ctx.fillStyle = "rgba(235,241,245,.38)";
+    ctx.fillRect(-ww*.26, -hh*.46, ww*.52, Math.max(1, hh*.07));
+    ctx.fillStyle = "rgba(225,231,238,.76)"; ctx.fillText(mark, 0, hh*.12);
+    ctx.beginPath(); ctx.arc(-ww*.31, -hh*.30, Math.max(1, Math.min(2.2, ww*.06)), 0, Math.PI*2); ctx.fillStyle="#e6ebef"; ctx.fill();
+  } else if (c.type === "resistor"){
+    ctx.fillStyle = "#bfc5c9"; ctx.fillRect(-ww/2, -hh/2, Math.max(1, ww*.13), hh);
+    ctx.fillRect(ww/2-Math.max(1,ww*.13), -hh/2, Math.max(1,ww*.13), hh);
+    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.strokeRect(-ww*.16,-hh*.2,ww*.32,hh*.4);
+  } else if (c.type === "capacitor"){
+    ctx.fillStyle = "#c9cdd0"; ctx.fillRect(-ww/2, -hh/2, Math.max(1,ww*.14), hh); ctx.fillRect(ww/2-Math.max(1,ww*.14),-hh/2,Math.max(1,ww*.14),hh);
+  } else if (c.type === "led"){
+    ctx.globalAlpha = .84; ctx.fillStyle = top; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.shadowColor = top; ctx.shadowBlur = Math.max(2, ww*.24);
+    ctx.beginPath(); ctx.arc(0,0,Math.max(1.2,Math.min(ww,hh)*.16),0,Math.PI*2); ctx.fillStyle="#fff6cf"; ctx.fill(); ctx.shadowBlur=0;
+  } else if (c.type === "crystal"){
+    /* Brushed metal can with restrained diagonal highlight. */
+    ctx.strokeStyle = "rgba(255,255,255,.38)"; ctx.lineWidth = Math.max(1, ww*.06);
+    ctx.beginPath(); ctx.moveTo(-ww*.22,-hh*.27); ctx.lineTo(ww*.22,hh*.27); ctx.stroke();
+    ctx.strokeStyle = "rgba(43,54,59,.44)"; ctx.lineWidth = Math.max(.7, ww*.035);
+    ctx.beginPath(); ctx.moveTo(-ww*.22,hh*.27); ctx.lineTo(ww*.22,-hh*.27); ctx.stroke();
+  } else if (c.type === "header"){
+    /* Continuous black plastic carrier with gold square pins emerging from
+       its top. Keep the carrier visible even when the package is narrow. */
+    ctx.fillStyle = "#11171a";
+    ctx.beginPath(); ctx.roundRect(-ww/2, -hh*.46, ww, hh*.92, Math.min(ww,hh)*.13); ctx.fill();
+    ctx.strokeStyle = "rgba(91,106,111,.55)"; ctx.lineWidth = Math.max(.5, hh*.05); ctx.stroke();
+    const n = Math.max(1, Math.round(w/2.54));
+    const step = ww/Math.max(1,n);
+    for(let i=0;i<n;i++){
+      ctx.fillStyle="#c99836";
+      ctx.fillRect(-ww/2+i*step+step*.28,-hh*.48,step*.44,hh*.96);
+      ctx.fillStyle="rgba(255,224,133,.54)";
+      ctx.fillRect(-ww/2+i*step+step*.35,-hh*.43,step*.13,hh*.72);
+    }
+  } else if (c.type === "button"){
+    /* Standard 6 x 6 mm tactile switch with a compact ~3 mm plunger. */
+    ctx.beginPath(); ctx.arc(0,0,Math.min(ww,hh)*.17,0,Math.PI*2); ctx.fillStyle="#8b96a1"; ctx.fill();
+    ctx.strokeStyle="rgba(228,235,238,.5)"; ctx.lineWidth=Math.max(.7,Math.min(ww,hh)*.035); ctx.stroke();
+  } else if (c.type === "inductor"){
+    /* Moulded power inductor. Avoid the striped cartoon coil treatment. */
+    ctx.fillStyle = "rgba(175,184,188,.5)";
+    ctx.fillRect(-ww*.27, -hh*.07, ww*.54, Math.max(1, hh*.055));
+    ctx.fillStyle = "rgba(215,221,221,.48)";
+    ctx.fillRect(-ww*.13, -hh*.20, ww*.26, Math.max(1, hh*.035));
+  } else if (c.type === "usb"){
+    /* Receptacle opening faces the board edge after CPL rotation. */
+    ctx.fillStyle = "#28343a";
+    ctx.beginPath(); ctx.roundRect(-ww*.23,-hh*.28,ww*.46,hh*.56,Math.min(ww,hh)*.14); ctx.fill();
+    ctx.fillStyle = "#72828a"; ctx.fillRect(-ww*.10,-hh*.17,ww*.20,hh*.34);
+    /* The dark slot is placed on the local edge that rotates toward the
+       board edge for the sample's 270° placement. */
+    ctx.fillStyle = "#11191d";
+    ctx.beginPath(); ctx.roundRect(-ww*.31, hh*.26, ww*.62, Math.max(1, hh*.14), Math.min(ww,hh)*.06); ctx.fill();
+    ctx.strokeStyle = "rgba(237,243,243,.48)"; ctx.lineWidth = Math.max(.7, ww*.035);
+    ctx.beginPath(); ctx.moveTo(-ww*.30, hh*.25); ctx.lineTo(ww*.30, hh*.25); ctx.stroke();
+    ctx.strokeStyle = "rgba(237,243,243,.46)"; ctx.lineWidth = Math.max(.7, ww*.035); ctx.stroke();
+  } else if (c.type === "electrolytic"){
+    ctx.beginPath(); ctx.arc(0,0,Math.min(ww,hh)*.42,0,Math.PI*2); ctx.fillStyle=top; ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,.32)"; ctx.lineWidth=1; ctx.beginPath();ctx.moveTo(-ww*.13,-hh*.33);ctx.lineTo(-ww*.13,hh*.33);ctx.stroke();
+    ctx.strokeStyle="rgba(255,255,255,.22)";ctx.beginPath();ctx.moveTo(-ww*.3,-hh*.08);ctx.lineTo(ww*.3,-hh*.08);ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawAssembled(ctx, board, X, Y, S, layers){
+  for (const c of (board.components || [])){
+    if (c.layer === "bottom" && !layers.has("bottom")) continue;
+    if (c.layer !== "bottom" && !layers.has("top")) continue;
+    ctx.save(); if (c.layer === "bottom") ctx.globalAlpha = .42;
+    drawAssembledComponent(ctx, c, X, Y, S); ctx.restore();
+  }
+}
 /* Draw the board into rect. view=null fits. Returns {view, elements}. */
 function drawBoard(ctx, rect, board, view, opts={}){
   const layers = opts.layers || new Set(["top","bottom","silk","drill","outline"]);
@@ -1373,9 +1655,11 @@ function drawBoard(ctx, rect, board, view, opts={}){
   const cx = X((bb[0]+bb[2])/2), cy = Y((bb[1]+bb[3])/2);
   const maskGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy,
                                             Math.max(rect.w, rect.h) * 0.62);
-  maskGrad.addColorStop(0, "#126b46");
-  maskGrad.addColorStop(0.52, "#0d5a3b");
-  maskGrad.addColorStop(1, "#063521");
+  /* Deep matte solder mask. The old saturated emerald read like a toy
+     illustration at screenshot scale. */
+  maskGrad.addColorStop(0, "#174f3b");
+  maskGrad.addColorStop(0.52, "#123f30");
+  maskGrad.addColorStop(1, "#082c23");
   ctx.fillStyle = maskGrad;
   ctx.fill();
   ctx.restore();
@@ -1492,17 +1776,17 @@ function drawBoard(ctx, rect, board, view, opts={}){
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   if (layers.has("bottom")){
     /* A ground plane is mostly dark green copper visible through mask. */
-    drawRegions(["bottom_copper"], "rgba(31,132,86,.56)", "rgba(108,203,151,.48)");
+    drawRegions(["bottom_copper"], "rgba(39,108,73,.45)", "rgba(103,170,125,.36)");
     drawSegs(["bottom_copper"], "rgba(3,35,22,.62)", null, 1.65);
-    drawSegs(["bottom_copper"], "rgba(92,181,143,.62)", null);
-    drawFlashes(["bottom_copper"], "rgba(186,133,49,.72)", null);
+    drawSegs(["bottom_copper"], "rgba(69,128,94,.60)", null);
+    drawFlashes(["bottom_copper"], "rgba(156,116,49,.64)", null);
   }
   if (layers.has("top")){
-    drawRegions(["top_copper"], "rgba(68,174,111,.70)", "rgba(156,231,174,.76)");
+    drawRegions(["top_copper"], "rgba(70,126,86,.52)", "rgba(126,182,139,.52)");
     /* A real pour pulls back around routed copper. Paint a restrained mask
        clearance first, then the exposed copper trace over it. */
     drawSegs(["top_copper"], "rgba(3,35,22,.82)", null, 1.65);
-    drawSegs(["top_copper"], "#55bf91", "rgba(86,181,136,.20)", 1.08);
+    drawSegs(["top_copper"], "#438360", "rgba(86,145,108,.14)", 1.08);
     /* Mask clearances under exposed ENIG pads. The small dark halo is a
        useful cue for real solder-mask openings around copper. */
     for (const g of byLayer("top_copper")) for (const it of g.geometry){
@@ -1582,34 +1866,34 @@ function drawBoard(ctx, rect, board, view, opts={}){
     }
   }
   if (layers.has("silk")){
-    drawSegs(["top_silk"], "rgba(255,255,255,.92)", null, 0.9);
-    drawFlashes(["top_silk"], "rgba(255,255,255,.92)", null);
+    drawSegs(["top_silk"], "rgba(255,255,255,.90)", null, 0.9);
+    drawFlashes(["top_silk"], "rgba(255,255,255,.90)", null);
     if (layers.has("bottom"))
       drawSegs(["bottom_silk"], "rgba(255,255,255,.35)", null, 0.9);
   }
   if (layers.has("drill")){
     for (const h of board.holes){
       elements++;
-      /* Keep the parsed 3.2mm M3 drill visible with a thin plated annulus.
-         The sample pad envelope is kept below 4mm, so the hole cannot dominate
-         the board like the earlier speaker-sized rendering. */
+      /* Keep the parsed 3.2mm M3 drill visible with a compact, muted annulus.
+         The maximum finished pad envelope is 5.5mm, leaving the hole legible
+         while keeping it subordinate to the MCU and connectors. */
       const r = Math.max(S(h.d) / 2, 1.1);
       if (h.d >= 2.2){           /* plated mounting hole */
-        const outer = r + Math.max(S(.35), .9);
+        const outer = Math.min(r + Math.max(S(.62), .9), S(2.75));
         ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), outer,
                                  0, Math.PI*2);
         const ring = ctx.createRadialGradient(X(h.x)-r*.5, Y(h.y)-r*.5, r*.8,
                                              X(h.x), Y(h.y), outer);
-        ring.addColorStop(0,"#d8a34d"); ring.addColorStop(.68,"#b77b27"); ring.addColorStop(1,"#654116");
+        ring.addColorStop(0,"#8a6a34"); ring.addColorStop(.68,"#66501f"); ring.addColorStop(1,"#3a2f1a");
         ctx.fillStyle = ring; ctx.fill();
         /* Trim the broad fill down to the compact 5.2–5.5mm pad envelope. */
         ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), outer, 0, Math.PI*2);
-        ctx.strokeStyle = "rgba(230,181,86,.78)"; ctx.lineWidth = Math.max(S(.14), .9); ctx.stroke();
+        ctx.strokeStyle = "rgba(203,163,79,.56)"; ctx.lineWidth = Math.max(S(.12), .7); ctx.stroke();
         /* Silkscreen keepout cue around the compact M3 ring. The dashed
            circle reserves visual breathing room without enlarging the copper
            geometry itself. */
         ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), outer + Math.max(S(.48), 1.5), 0, Math.PI*2);
-        ctx.strokeStyle = "rgba(233,255,232,.30)";
+        ctx.strokeStyle = "rgba(233,255,232,.18)";
         ctx.lineWidth = Math.max(S(.08), .55);
         ctx.setLineDash([Math.max(S(.42), 2.5), Math.max(S(.36), 2.2)]);
         ctx.stroke();
@@ -1676,6 +1960,11 @@ function drawBoard(ctx, rect, board, view, opts={}){
   }
   ctx.restore();
 
+  /* The assembly layer sits above solder mask, copper and silk.  CPL entries
+     are approximate physical bodies, with bottom-side parts dimmed to make
+     the top view read naturally while retaining the layer toggle. */
+  if (opts.assembled && board.hasAssembly) drawAssembled(ctx, board, X, Y, S, layers);
+
   /* board edge */
   if (layers.has("outline")){
     boardPath();
@@ -1721,6 +2010,22 @@ function freePrototypeEligibility(report){
   if (overL > 0) reasons.push(`层数超出 ${overL} 层`);
   return {known:true, ok:false,
     text:`尺寸 ${a}×${b} mm、${report.layerCount} 层，${reasons.join("、")}。缩小到 10cm 内且不超过 6 层可走免费打样范围。每月 2 张券、OSP、有效期 30 天及 EDA/通用券资格以官网为准。`};
+}
+function estimateCost(report){
+  if (!report || !report.boardSize) return {known:false, text:"缺少板框尺寸，暂无法给出费用区间。请以嘉立创下单页实时报价为准。"};
+  const [w,h] = report.boardSize, areaM2 = w*h/1000000;
+  const parsedLayers = Number(report.layerCount);
+  const layers = report.layerCount === null || report.layerCount === undefined
+    || !Number.isFinite(parsedLayers) ? null : Math.max(1, parsedLayers);
+  const free = freePrototypeEligibility(report);
+  const couponSize = Math.max(w,h) <= 100 && layers !== null && layers <= 6;
+  const factor = 1 + Math.max(0, (layers === null ? 2 : layers) - 2) * .12;
+  let base, hi, ten, tenHi;
+  if (couponSize){ base = 20; hi = 35; ten = 25; tenHi = 45; }
+  else { base = Math.max(20, Math.round((areaM2*330 + 20)*factor)); hi = Math.max(25, Math.round((areaM2*350 + 22)*factor)); ten = Math.round(base*1.18); tenHi = Math.round(hi*1.25); }
+  return {known:true, free:free.ok === true,
+    five:`5片约 ¥${base}–¥${hi}`, ten:`10片约 ¥${ten}–¥${tenHi}`,
+    text:free.ok === true ? "尺寸/层数落在免费券范围，符合条件时 5 片可能使用免费券。" : "超出免费券常见尺寸/层数范围，以下只作粗略区间。"};
 }
 function noviceVerifyText(f){
   if (f.level === "pass") return "怎么验证：重新导出后再次导入，确认这项仍显示“通过”。";
@@ -1790,7 +2095,7 @@ function buildOrderPackage(report){
   if (cpl) entries.push({name:"CPL_贴片坐标.csv", data:cpl.data});
   const eligibility = freePrototypeEligibility(report);
   const issues = report.findings.filter(f => f.level === "fail" || f.level === "warn").map(f => `- [${f.level === "fail" ? "必改" : "警告"}] ${f.title}`).join("\n") || "- 未发现必改或警告";
-  const note = `jlc-preflight v0.5.0 下单包说明\n\n文件仅在本地整理，未上传服务器。\n\n检查结果\n分数：${report.score}/100 · ${report.grade}\n${issues}\n\n免费打样范围\n${eligibility.text}\n\n下单前清单\n- 核对层数、板框闭合、尺寸与数量\n- 确认钻孔文件与最小孔径\n- SMT 时核对 BOM、CPL 位号和旋转角度\n- 缺立创编号的物料先按 BOM 中的搜索参考补齐\n- 最终以嘉立创下单页和工程审核为准\n`;
+  const note = `jlc-preflight v0.6.0 下单包说明\n\n文件仅在本地整理，未上传服务器。\n\n检查结果\n分数：${report.score}/100 · ${report.grade}\n${issues}\n\n免费打样范围\n${eligibility.text}\n\n下单前清单\n- 核对层数、板框闭合、尺寸与数量\n- 确认钻孔文件与最小孔径\n- SMT 时核对 BOM、CPL 位号和旋转角度\n- 缺立创编号的物料先按 BOM 中的搜索参考补齐\n- 最终以嘉立创下单页和工程审核为准\n`;
   entries.push({name:"下单说明.txt", data:new TextEncoder().encode(note)});
   return makeStoreZip(entries);
 }
@@ -1814,7 +2119,8 @@ function render(report, sourceName, opts={}){
     report.layerCount ? report.layerCount + " 层" : "",
     report.boardSize ? `约 ${report.boardSize[0]}×${report.boardSize[1]} mm` : "",
     report.drillSummary ? report.drillSummary.holes + " 个孔" : "",
-    report.fileCount + " 个文件"].filter(Boolean).join(" · ");
+    report.fileCount + " 个文件",
+    report.board && report.board.hasAssembly ? `装配元件 ${report.board.components.length}` : ""].filter(Boolean).join(" · ");
   const checklistRows = report.checklist.map(it =>
     `<tr><td>${esc(it.item)}</td><td>${esc(it.value)}
      ${it.note ? `<span class="note">（${esc(it.note)}）</span>` : ""}</td></tr>`
@@ -1823,6 +2129,7 @@ function render(report, sourceName, opts={}){
   el.innerHTML = `
     <div class="stage" id="stage">
       <canvas id="boardCanvas"></canvas>
+      ${report.board.hasAssembly ? `<div class="view-toggle" id="viewToggle"><button data-view="assembled" class="active">装配图</button><button data-view="bare">裸板图</button></div>` : ""}
       <div class="layer-chips" id="layerChips">
         ${LAYER_CHIPS.map(([k, label]) =>
           `<button data-layer="${k}" class="on">${label}</button>`).join("")}
@@ -1851,8 +2158,11 @@ function render(report, sourceName, opts={}){
       </div>
     </div>
     ${comparisonMarkup(report)}
-    <p class="stage-caption">板子预览是本地近似渲染（阻焊、铜箔、焊盘、丝印和问题标记用于辅助检查，不替代工厂 CAM）。
+    <div id="freeResult" class="eligibility"></div>
+    <div id="estimateResult" class="estimate-card"></div>
+    <p class="stage-caption">板子预览是本地近似渲染（装配图按封装估算的示意渲染，器件体尺寸/朝向可能与实物有差异；阻焊、铜箔、焊盘、丝印和问题标记用于辅助检查，不替代工厂 CAM）。
       滚轮缩放、拖拽平移，点图层按钮开关图层。
+      底层器件在顶视图中会半透明显示，打开底层按钮可核对位置。
       ${report.board.truncated ? "元素过多，预览已抽样。" : ""}</p>
     <ul>${items}</ul>
     <div class="checklist-card">
@@ -1866,7 +2176,6 @@ function render(report, sourceName, opts={}){
     </div>
     ${report.bomSearchRows && report.bomSearchRows.length ? `<div class="bom-links"><h4>BOM 缺立创编号 · 搜索参考</h4><ul>${report.bomSearchRows.slice(0,30).map(row => `<li><span>${esc(row.designator)} · ${esc(row.value || "未填型号")} ${row.footprint ? `· ${esc(row.footprint)}` : ""}</span> <a href="https://so.szlcsc.com/global.html?k=${encodeURIComponent(row.query)}" target="_blank" rel="noreferrer">搜索参考 ↗</a></li>`).join("")}</ul>${report.bomSearchRows.length > 30 ? `<p class="meta">其余 ${report.bomSearchRows.length - 30} 行请在 BOM 中搜索。</p>` : ""}</div>` : ""}
     <div class="order-pack"><h3>下单包整理下载</h3><p>本地生成一个易读的 ZIP。Gerber 原包会原样保留并改成清晰文件名，BOM/CPL 单独列出，附带下单说明和问题摘要。</p><div class="pack-meta">隐私提示：只在浏览器内打包，文件不会上传。</div><button class="btn-primary" id="packBtn">下载下单包 ZIP</button></div>
-    <div id="freeResult" class="eligibility"></div>
     <div id="smtHint" class="privacy-note"></div>
     <div class="result-actions">
       <button class="btn-primary" id="pngBtn">导出报告海报 PNG</button>
@@ -1888,6 +2197,10 @@ function render(report, sourceName, opts={}){
       ? `SMT 提示：已检测 BOM + CPL（约 ${n || "若干"} 个位号）。${likelyMany || hasFine ? "器件较多或封装偏细，建议 SMT。" : "若主要是 0805/直插且数量少，手焊也可行。"}${report.bomMissingLcsc ? `还有 ${report.bomMissingLcsc} 行缺立创编号。` : ""}`
       : "SMT 提示：只打裸板可忽略 BOM/CPL；要贴片请同时提供 BOM 和坐标文件，并补齐立创编号。";
   }
+  const estimate = estimateCost(report), estEl = document.getElementById("estimateResult");
+  estEl.innerHTML = `<h3>费用与免费打样估算</h3><p><strong>${esc(estimate.known ? estimate.text : estimate.text)}</strong></p>`
+    + (estimate.known ? `<p>5片 ${esc(estimate.five)}　·　10片 ${esc(estimate.ten)}</p>` : "")
+    + `<p class="note">估算，以嘉立创下单页实时报价为准。SMT 另有开机/点数等费用，以报价为准。省钱建议：板子缩到 ≤10×10cm 争取免费券，关注月度券，普通板可选 OSP；拼板可能影响免费券资格。</p>`;
   const globalFree = document.getElementById("freeEligibility");
   if (globalFree){
     globalFree.className = "eligibility" + (eligibility.ok === false ? " bad" : "");
@@ -1909,12 +2222,15 @@ function render(report, sourceName, opts={}){
   const copyBtn = document.getElementById("copyBtn");
   copyBtn.dataset.label = copyBtn.textContent;
   copyBtn.onclick = () => copyText(copyBtn,
-    [`嘉立创打板前检查（可转发群聊）`, `分数：${report.score}/100 · ${report.grade}`,
+    [`我的 PCB 打板前检查｜${report.score}/100 ${report.grade}`,
+     `板子：${report.boardSize ? report.boardSize.join("×") + " mm" : "尺寸待确认"} · ${report.layerCount || "?"} 层`,
      ...report.findings.filter(f => f.level === "fail" || f.level === "warn")
        .map(f => `[${tag[f.level]}] ${f.title}`),
      `免费打样范围：${eligibility.text}`,
+     `费用仅为粗略区间，估算，以嘉立创下单页实时报价为准。`,
      "下单前：确认层数/尺寸、板框闭合、钻孔文件、BOM+CPL（贴片）、数量留出备件",
-     "jlc-preflight 本地检查 · 文件未上传"].join("\n"), "已复制 ✓");
+     "jlc-preflight 本地检查 · 文件未上传",
+     "https://zitai030302-tech.github.io/jlc-preflight/"].join("\n"), "已复制 ✓");
   const clBtn = document.getElementById("copyChecklistBtn");
   clBtn.dataset.label = clBtn.textContent;
   clBtn.onclick = () => copyText(clBtn,
@@ -1960,6 +2276,7 @@ function setupPreview(report, instant){
   if (preview && preview.raf) cancelAnimationFrame(preview.raf);
   preview = {board: report.board,
              layers: new Set(LAYER_CHIPS.map(([k]) => k)),
+             mode: report.board.hasAssembly ? "assembled" : "bare",
              view: null, userView: false, raf: null,
              scanStart: performance.now(), instant};
   const hasProblems = report.board.holes.some(h => h.d > 0 && h.d < 0.15)
@@ -1983,6 +2300,7 @@ function setupPreview(report, instant){
     const out = drawBoard(ctx, {x:0, y:0, w:W, h:H}, preview.board,
                           preview.view,
                           {layers: preview.layers, time: now,
+                           assembled: preview.mode === "assembled",
                            scan: scanT < 1 ? scanT : null});
     preview.view = out.view;
     preview.elements = out.elements;
@@ -2004,6 +2322,13 @@ function setupPreview(report, instant){
       if (preview.layers.has(k)) preview.layers.delete(k);
       else preview.layers.add(k);
       btn.classList.toggle("on", preview.layers.has(k));
+      preview.redraw();
+    };
+  });
+  document.querySelectorAll("#viewToggle button").forEach(btn => {
+    btn.onclick = () => {
+      preview.mode = btn.dataset.view;
+      document.querySelectorAll("#viewToggle button").forEach(b => b.classList.toggle("active", b === btn));
       preview.redraw();
     };
   });
@@ -2091,7 +2416,7 @@ function exportPosterDataUrl(){
   ctx.strokeStyle = "rgba(120,170,255,.35)"; ctx.lineWidth = 2; ctx.stroke();
   ctx.clip();
   drawBoard(ctx, boardRect, r.board, null,
-            {time: 400, padRatio: 0.055});
+            {time: 400, padRatio: 0.055, assembled: !!r.board.hasAssembly});
   ctx.restore();
   /* score + verdict */
   const color = scoreColor(r.score);
@@ -2202,7 +2527,9 @@ if (typeof document !== "undefined"){
         `score=${lastReport.score};png=${url.length};`
         + `pngok=${url.startsWith("data:image/png")};`
         + `preview=${window.__previewDrawn === true};`
-        + `elements=${window.__previewElements || 0}`;
+        + `elements=${window.__previewElements || 0};`
+        + `assembled=${lastReport.board.hasAssembly === true};`
+        + `components=${(lastReport.board.components || []).length}`;
     });
   }
 }
@@ -2210,7 +2537,7 @@ if (typeof module !== "undefined")
   module.exports = {parseZip, runChecks, identifyLayer, parseGerber, parseDrill,
                     sampleFiles, tableObjects, mapCols, drawBoard,
                     outlineLoop, boardBBox, freePrototypeEligibility,
-                    crc32, makeStoreZip};
+                    componentClassify, estimateCost, crc32, makeStoreZip};
 </script>
 </body>
 </html>
