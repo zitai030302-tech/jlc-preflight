@@ -1,4 +1,4 @@
-"""Small, local-only helpers for assembled-board reports.
+"""Small, local-only helpers for placement reports.
 
 The web preview has its own canvas renderer, while this module contains the
 shared footprint vocabulary used by the CLI.  Classification is deliberately
@@ -60,7 +60,7 @@ def classify_footprint(footprint: str = "", value: str = "",
     des = _norm(designator)
     blob = " ".join(x for x in (fp, val, des) if x)
     # LGA is shared by small MEMS sensors and larger logic packages.  A
-    # sensor value or reference should take precedence so the assembled view
+    # sensor value or reference should take precedence so the bare-board preview
     # uses the compact 2.5 mm sensor treatment instead of a QFN body.
     if re.search(r"(?:bme\d+|bmp\d+|mpu\d+|icm\d+|lis\d+|sensor|module|传感器|模块)", blob, re.I):
         return "sensor"
@@ -108,7 +108,7 @@ def parse_body_size(footprint: str = "") -> tuple[float, float] | None:
 
     # A handful of larger packages occur in BOMs without an explicit body
     # dimension.  Keep these defaults close to the package vocabulary so the
-    # assembled preview and report metadata remain physically plausible.  The
+    # placement metadata remains physically plausible.  The
     # values describe the moulded or metal body, rather than the full land
     # pattern or courtyard.
     if re.search(r"(?:usb[-_ ]?c|type[-_ ]?c|usb_c|usb2?[-_ ]?type)", fp):

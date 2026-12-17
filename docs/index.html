@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>嘉立创打板前检查 · jlc-preflight v0.9.0</title>
+<title>嘉立创打板前检查 · jlc-preflight v1.0.0</title>
 <meta name="description" content="本地解析 Gerber、BOM 与坐标文件，查看板面预览与下单前检查结果。文件不上传。">
 <style>
 :root{
@@ -31,12 +31,12 @@ a{color:var(--accent);text-underline-offset:3px}button,input,select{font:inherit
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;justify-content:center}.actions button{min-height:38px}.checks{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:18px}.checks span{color:var(--muted);font-size:12px;padding:3px 8px}.checks span+span{border-left:1px solid var(--line)}
 button{border-radius:var(--radius-sm);padding:9px 14px;border:1px solid transparent;font-weight:580;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease}.btn-primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.btn-primary:hover{background:var(--accent-strong)}.btn-ghost{background:transparent;color:var(--text-2);border-color:var(--line)}.btn-ghost:hover{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.04);color:var(--text)}button:active{transform:translateY(1px)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid rgba(125,211,178,.6);outline-offset:2px}
 #error{display:none;margin-top:16px;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.28);color:#fca5a5;border-radius:var(--radius-sm);padding:13px 16px;font-size:14px;line-height:1.6}
-#result{display:none;margin-top:22px}.stage{position:relative;border-radius:var(--radius);overflow:hidden;aspect-ratio:4/3;background:#111718;box-shadow:inset 0 0 0 1px var(--line),0 18px 44px rgba(0,0,0,.3)}.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}.stage canvas:active{cursor:grabbing}.layer-chips{position:absolute;top:14px;left:14px;display:flex;gap:6px;flex-wrap:wrap;max-width:78%;z-index:3}.layer-chips button,.zoom-btns button,.view-toggle button{padding:6px 10px;font-size:12px;border-radius:8px;font-weight:560;background:rgba(10,10,11,.72);color:var(--muted);border:1px solid var(--line);backdrop-filter:blur(8px)}.layer-chips button.on,.view-toggle button.active{background:rgba(125,211,178,.13);color:var(--accent-strong);border-color:rgba(125,211,178,.45)}.zoom-btns{position:absolute;right:14px;bottom:14px;display:flex;gap:6px;z-index:3}.zoom-btns button{width:34px;height:34px;padding:0;font-size:16px}.view-toggle{position:absolute;right:14px;top:14px;display:flex;gap:4px;z-index:3}
+#result{display:none;margin-top:22px}.stage{position:relative;border-radius:var(--radius);overflow:hidden;aspect-ratio:4/3;background:#111718;box-shadow:inset 0 0 0 1px var(--line),0 18px 44px rgba(0,0,0,.3)}.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}.stage canvas:active{cursor:grabbing}.layer-chips{position:absolute;top:14px;left:14px;display:flex;gap:6px;flex-wrap:wrap;max-width:78%;z-index:3}.layer-chips button,.zoom-btns button,.view-toggle button{padding:6px 10px;font-size:12px;border-radius:8px;font-weight:560;background:rgba(10,10,11,.72);color:var(--muted);border:1px solid var(--line);backdrop-filter:blur(8px)}.layer-chips button.on,.view-toggle button.active{background:rgba(125,211,178,.13);color:var(--accent-strong);border-color:rgba(125,211,178,.45)}.zoom-btns{position:absolute;right:14px;bottom:14px;display:flex;gap:6px;z-index:3}.zoom-btns button{width:34px;height:34px;padding:0;font-size:16px}.view-toggle{position:absolute;right:14px;top:14px;display:flex;gap:4px;z-index:3}.photo-tools{position:absolute;left:14px;bottom:14px;display:flex;gap:6px;z-index:3}.photo-tools button{padding:6px 9px;font-size:12px;border-radius:8px;background:rgba(10,10,11,.72);color:var(--muted);border:1px solid var(--line);backdrop-filter:blur(8px)}
 .score-glass{position:relative;display:flex;gap:16px;align-items:center;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;color:var(--text);max-width:100%;margin:12px 0 0}.ring{--p:0;--c:var(--accent);width:80px;height:80px;border-radius:50%;flex:none;background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(255,255,255,.07) 0);display:flex;align-items:center;justify-content:center}.ring .inner{width:74px;height:74px;border-radius:50%;background:var(--surface-2);display:flex;flex-direction:column;align-items:center;justify-content:center}.ring .num{font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.ring .of{font-size:10.5px;color:var(--muted);margin-top:2px}.grade{font-size:18px;font-weight:650;margin:0 0 4px;line-height:1.3}.meta{color:var(--muted);font-size:12.5px;line-height:1.6;word-break:break-all}.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.chip{border:0;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:600;background:transparent}.chip.fail{color:var(--red)}.chip.warn{color:var(--amber)}.chip.pass{color:var(--green)}.chip.info{color:var(--muted)}.scan-chip{display:none!important;position:absolute;top:14px;right:14px}.stage-caption{color:var(--muted);font-size:12.5px;margin:9px 2px 0;line-height:1.65}.summary-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}.summary-stat{border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:10px 11px;background:var(--surface-2);min-width:0}.summary-stat span{display:block;color:var(--muted);font-size:11px;margin-bottom:3px}.summary-stat b{display:block;color:var(--text-2);font-size:14px;font-weight:620;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.summary-stat b.ok{color:var(--accent-strong)}
 ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:13px 2px;border-bottom:1px solid var(--line-soft);animation:rise .22s ease both}li:last-child{border-bottom:0}li b{font-size:14px}li p{margin:4px 0 0;color:var(--muted);font-size:13.5px;line-height:1.65}li p.fix{color:var(--accent)}.finding{width:100%}.finding summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:flex-start}.finding summary::-webkit-details-marker{display:none}.finding summary:after{content:'＋';margin-left:auto;color:var(--dim);font-size:16px;line-height:1}.finding[open] summary:after{content:'−'}.finding-body{padding:7px 26px 0 30px}.finding-body p{margin:4px 0}@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}.tag{flex:none;height:fit-content;padding:2px 0;border-radius:0;font-size:12px;font-weight:650}.fail .tag{color:var(--red)}.warn .tag{color:var(--amber)}.pass .tag{color:var(--green)}.info .tag{color:var(--muted)}
-.checklist-card,.order-pack,.assembly-tools,.panel-tools,.estimate-card{margin-top:20px;border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;background:var(--surface-2);color:var(--text-2)}.checklist-card h3,.order-pack h3,.assembly-tools h3,.panel-tools h3,.estimate-card h3{margin:0 0 5px;font-size:16px;color:var(--text);font-weight:620}.checklist-card .sub,.order-pack p,.assembly-tools p,.panel-tools p{color:var(--muted);font-size:13px;margin:0 0 12px;line-height:1.65}.checklist-card table{border-collapse:collapse;width:100%;font-size:13.5px}.checklist-card td{padding:8px;border-bottom:1px solid var(--line-soft);vertical-align:top;line-height:1.55}.checklist-card td:first-child{font-weight:600;white-space:nowrap;color:var(--text-2)}.checklist-card .note{color:var(--muted);font-size:12.5px}.result-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.order-pack .pack-meta{margin-top:8px;color:var(--muted);font-size:12.5px}.order-pack button{margin-top:10px}
+.checklist-card,.order-pack,.finder-tools,.panel-tools,.estimate-card{margin-top:20px;border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;background:var(--surface-2);color:var(--text-2)}.checklist-card h3,.order-pack h3,.finder-tools h3,.panel-tools h3,.estimate-card h3{margin:0 0 5px;font-size:16px;color:var(--text);font-weight:620}.checklist-card .sub,.order-pack p,.finder-tools p,.panel-tools p{color:var(--muted);font-size:13px;margin:0 0 12px;line-height:1.65}.checklist-card table{border-collapse:collapse;width:100%;font-size:13.5px}.checklist-card td{padding:8px;border-bottom:1px solid var(--line-soft);vertical-align:top;line-height:1.55}.checklist-card td:first-child{font-weight:600;white-space:nowrap;color:var(--text-2)}.checklist-card .note{color:var(--muted);font-size:12.5px}.result-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.order-pack .pack-meta{margin-top:8px;color:var(--muted);font-size:12.5px}.order-pack button{margin-top:10px}
 .compare-box{margin-top:14px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:13.5px;line-height:1.65}.compare-box strong{color:var(--text)}.compare-box .delta-up{color:var(--green)}.compare-box .delta-down{color:var(--red)}.compare-box button{padding:4px 9px;font-size:12px;margin-left:8px;background:transparent;color:var(--muted);border-color:var(--line)}.bom-links{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.bom-links h4{margin:0 0 6px;font-size:14px}.bom-links ul{margin:4px 0}.bom-links li{padding:7px 0;font-size:13px}.bom-links a{color:var(--accent);text-decoration:none}.bom-links a:hover{text-decoration:underline}
-.student-tools{margin-top:24px;display:grid;gap:10px}.student-tools details{overflow:hidden;box-shadow:none}.student-tools summary{cursor:pointer;padding:16px 18px;font-weight:620;color:var(--text-2);list-style:none}.student-tools summary::-webkit-details-marker{display:none}.student-tools summary:after{content:'＋';float:right;color:var(--muted);font-weight:400}.student-tools details[open] summary:after{content:'−'}.student-tools .detail-body{padding:0 18px 18px;color:var(--muted);font-size:13.5px;line-height:1.75}.student-tools .detail-body h4{margin:10px 0 4px;color:var(--text-2);font-size:14px}.student-tools .detail-body ul{margin:6px 0 0;padding-left:18px;list-style:disc}.student-tools .detail-body li{display:list-item;padding:2px 0;border:0;animation:none}.student-tools .guide-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.student-tools .guide-tabs button{padding:7px 11px;font-size:13px;background:transparent;color:var(--muted);border-color:var(--line)}.student-tools .guide-tabs button.active{background:rgba(125,211,178,.12);color:var(--accent-strong);border-color:rgba(125,211,178,.4)}.guide-panel{display:none}.guide-panel.active{display:block}.eligibility{position:relative;border-radius:var(--radius-sm);padding:11px 13px 11px 29px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);margin-top:8px}.eligibility:before{content:"";position:absolute;left:14px;top:16px;width:6px;height:6px;border-radius:50%;background:var(--accent)}.eligibility.bad{background:var(--surface-2);border-color:var(--line);color:var(--text-2)}.eligibility.bad:before{background:var(--amber)}.estimate-card{margin-top:12px;color:var(--muted);position:relative}.estimate-card h3:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 8px 2px 0}.estimate-card p{margin:4px 0;font-size:13px;line-height:1.65}.estimate-card strong{color:var(--text-2);font-weight:620}.privacy-note{color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:9px 12px;margin-top:10px}.finding-help{margin-top:7px;border-left:2px solid rgba(125,211,178,.45);padding-left:10px;color:var(--muted);font-size:12.5px}.finder-row,.panel-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.finder-row input,.panel-row input,.panel-row select{border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px;color:var(--text);font:inherit;background:var(--surface-3);min-width:90px}.finder-row input{flex:1;min-width:180px}.component-results{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}.component-results button{padding:6px 9px;font-size:12px;background:transparent;color:var(--muted);border-color:var(--line)}.component-results button.selected{background:rgba(125,211,178,.12);color:var(--accent-strong);border-color:rgba(125,211,178,.4)}.component-info{margin-top:9px;padding:9px 11px;border-radius:var(--radius-sm);background:var(--surface-3);border:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.6;display:none}.component-table{width:100%;border-collapse:collapse;margin-top:9px;font-size:12.5px;background:var(--surface-3);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}.component-table th,.component-table td{padding:7px;border-bottom:1px solid var(--line-soft);text-align:left}.component-table th{color:var(--muted);background:rgba(255,255,255,.025);font-weight:560}.component-table tr{cursor:pointer}.component-table tr:hover,.component-table tr.selected{background:rgba(125,211,178,.07)}.component-table .polar{color:var(--amber);font-weight:600}.assembly-progress{margin-top:8px;font-weight:600;color:var(--muted);font-size:13px}.panel-preview{margin-top:10px;border-radius:var(--radius-sm);overflow:hidden;background:#101617;height:320px;position:relative;border:1px solid var(--line)}.panel-preview canvas{width:100%;height:100%;display:block}.panel-warning{margin-top:8px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.55}.panel-warning b{color:var(--text)}.foot{color:var(--dim);font-size:12.5px;margin-top:28px;line-height:1.8;text-align:center}.foot a{color:var(--muted)}
+.student-tools{margin-top:24px;display:grid;gap:10px}.student-tools details{overflow:hidden;box-shadow:none}.student-tools summary{cursor:pointer;padding:16px 18px;font-weight:620;color:var(--text-2);list-style:none}.student-tools summary::-webkit-details-marker{display:none}.student-tools summary:after{content:'＋';float:right;color:var(--muted);font-weight:400}.student-tools details[open] summary:after{content:'−'}.student-tools .detail-body{padding:0 18px 18px;color:var(--muted);font-size:13.5px;line-height:1.75}.student-tools .detail-body h4{margin:10px 0 4px;color:var(--text-2);font-size:14px}.student-tools .detail-body ul{margin:6px 0 0;padding-left:18px;list-style:disc}.student-tools .detail-body li{display:list-item;padding:2px 0;border:0;animation:none}.student-tools .guide-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.student-tools .guide-tabs button{padding:7px 11px;font-size:13px;background:transparent;color:var(--muted);border-color:var(--line)}.student-tools .guide-tabs button.active{background:rgba(125,211,178,.12);color:var(--accent-strong);border-color:rgba(125,211,178,.4)}.guide-panel{display:none}.guide-panel.active{display:block}.eligibility{position:relative;border-radius:var(--radius-sm);padding:11px 13px 11px 29px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);margin-top:8px}.eligibility:before{content:"";position:absolute;left:14px;top:16px;width:6px;height:6px;border-radius:50%;background:var(--accent)}.eligibility.bad{background:var(--surface-2);border-color:var(--line);color:var(--text-2)}.eligibility.bad:before{background:var(--amber)}.estimate-card{margin-top:12px;color:var(--muted);position:relative}.estimate-card h3:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 8px 2px 0}.estimate-card p{margin:4px 0;font-size:13px;line-height:1.65}.estimate-card strong{color:var(--text-2);font-weight:620}.privacy-note{color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:9px 12px;margin-top:10px}.finding-help{margin-top:7px;border-left:2px solid rgba(125,211,178,.45);padding-left:10px;color:var(--muted);font-size:12.5px}.finder-row,.panel-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.finder-row input,.panel-row input,.panel-row select{border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px;color:var(--text);font:inherit;background:var(--surface-3);min-width:90px}.finder-row input{flex:1;min-width:180px}.component-results{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}.component-results button{padding:6px 9px;font-size:12px;background:transparent;color:var(--muted);border-color:var(--line)}.component-results button.selected{background:rgba(125,211,178,.12);color:var(--accent-strong);border-color:rgba(125,211,178,.4)}.component-info{margin-top:9px;padding:9px 11px;border-radius:var(--radius-sm);background:var(--surface-3);border:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.6;display:none}.component-table{width:100%;border-collapse:collapse;margin-top:9px;font-size:12.5px;background:var(--surface-3);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}.component-table th,.component-table td{padding:7px;border-bottom:1px solid var(--line-soft);text-align:left}.component-table th{color:var(--muted);background:rgba(255,255,255,.025);font-weight:560}.component-table tr{cursor:pointer}.component-table tr:hover,.component-table tr.selected{background:rgba(125,211,178,.07)}.component-table .polar{color:var(--amber);font-weight:600}.finder-progress{margin-top:8px;font-weight:600;color:var(--muted);font-size:13px}.panel-preview{margin-top:10px;border-radius:var(--radius-sm);overflow:hidden;background:#101617;height:320px;position:relative;border:1px solid var(--line)}.panel-preview canvas{width:100%;height:100%;display:block}.panel-warning{margin-top:8px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.55}.panel-warning b{color:var(--text)}.foot{color:var(--dim);font-size:12.5px;margin-top:28px;line-height:1.8;text-align:center}.foot a{color:var(--muted)}
 @media (max-width:640px){.summary-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-stat:last-child{grid-column:span 2}}
 @media (max-width:640px){.hero{padding:0 16px 80px}.hero h1{font-size:30px;margin-top:58px}.main{margin:-42px auto 0;padding:0 14px 42px}.panel{padding:18px}.topbar{height:58px}.stage{aspect-ratio:4/4.35}.score-glass{padding:11px 12px;gap:10px}.ring{width:64px;height:64px}.ring .inner{width:56px;height:56px}.ring .num{font-size:24px}.grade{font-size:16px}.meta{font-size:11.5px}.layer-chips button{padding:5px 8px;font-size:11.5px}.actions button{flex:1 1 auto;white-space:nowrap;padding:10px;font-size:13.5px}.checklist-card{padding:16px}.checklist-card td{font-size:13px}.student-tools summary{padding:14px}.student-tools .detail-body{padding:0 14px 14px}}
 /* Keep the toolbar in the stage on wide screens. On narrow screens it becomes
@@ -62,7 +62,7 @@ ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:
 <header class="hero"><div class="wrap">
   <nav class="topbar" aria-label="主导航">
     <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5h6v6H5zM13 13h6v6h-6zM13 5h6v6h-6zM5 13h6v6H5z" stroke="currentColor" stroke-width="1.6"/><path d="M11 8h2M8 11v2M16 11v2M11 16h2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-    <span class="brand-name">jlc-preflight</span><span class="brand-version">v0.9.0</span>
+    <span class="brand-name">jlc-preflight</span><span class="brand-version">v1.0.0</span>
     <a class="github" href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a>
   </nav>
   <h1>下单前，先确认这块板子</h1>
@@ -80,15 +80,17 @@ ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:
   <div class="panel">
     <div id="drop" role="button" tabindex="0" aria-label="选择或拖放 Gerber 文件">
       <div class="big">拖放 Gerber .zip 到这里，或点击选择</div>
-      <div class="small">BOM / 坐标文件（CSV）可以一起拖；也可以直接拖一堆 Gerber 文件<br>
-      支持立创EDA / KiCad / Altium 导出的常见命名与 X2 属性</div>
+      <div class="small">BOM / 坐标文件（CSV）和板子照片（JPG / PNG / WebP）可以一起拖；也可以直接拖一堆 Gerber 文件<br>
+      支持立创EDA / KiCad / Altium 导出的常见命名与 X2 属性，照片只在浏览器本地处理</div>
     </div>
     <input type="file" id="picker" multiple
-           accept=".zip,.csv,.txt,.pos,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gtp,.gbp,.gko,.gm1,.drl,.gbr" hidden>
+           accept=".zip,.csv,.txt,.pos,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gtp,.gbp,.gko,.gm1,.drl,.gbr,image/jpeg,image/png,image/webp" hidden>
+    <input type="file" id="photoPicker" accept="image/jpeg,image/png,image/webp" hidden>
     <div class="actions">
       <button class="btn-primary" id="pickBtn">选择文件</button>
       <button class="btn-ghost" id="demoGood">好板示例</button>
       <button class="btn-ghost" id="demoBad">坏板示例</button>
+      <button class="btn-ghost" id="photoBtn">添加板子照片</button>
     </div>
     <div class="checks">
       <span>板子预览</span><span>图层完整性</span><span>板框与尺寸</span><span>钻孔孔径</span>
@@ -144,10 +146,10 @@ ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:
     </details>
     <details>
       <summary>反馈、版本与隐私</summary>
-      <div class="detail-body"><p>当前版本 <b>v0.9.0</b>。本版重做网页设计系统与板面渲染：克制的深色界面、统一间距、更清晰的报告层级与海报导出；自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊盘粗检等功能保留。拼板需在嘉立创预览确认，V-cut 规则以嘉立创下单页为准，异形板按包围盒处理；装配图为按封装估算的示意渲染，器件体尺寸和朝向可能与实物有差异。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9E%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。本地只保存分数、问题标题和时间，不保存设计文件。</p></div>
+      <div class="detail-body"><p>当前版本 <b>v1.0.0</b>。本版保留裸板 Gerber 预览、问题标记、图层开关、自动拼板、焊接找位号和海报导出。现在可添加自己的板子照片或 EDA 3D 截图，照片只在浏览器本地处理。照片与 Gerber 不做位置对齐，问题标记只显示在 Gerber 预览中。拼板需在嘉立创预览确认，V-cut 规则以嘉立创下单页为准，异形板按包围盒处理。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9E%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。本地只保存分数、问题标题和时间，不保存设计文件。</p></div>
     </details>
   </section>
-  <p class="foot">jlc-preflight v0.9.0 · 开源本地工具 ·
+  <p class="foot">jlc-preflight v1.0.0 · 开源本地工具 ·
     <a href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a><br>
     非嘉立创官方工具，最终以嘉立创工程审核为准 ·
     工艺阈值来源：<a href="https://www.jlc.com/portal/vtechnology.html">嘉立创工艺能力页</a></p>
@@ -284,7 +286,7 @@ function panelGerber(kind, geoms, apertures){
   body.splice(3,0,...apLines); body.push("M02*",""); return body.join("\n");
 }
 function panelDrill(holes){
-  const ds=[...new Set(holes.map(h=>Number(h.d).toFixed(4)))].sort((a,b)=>+a-+b), body=["M48",";DRILL file generated by jlc-preflight v0.9.0",";METRIC,TZ","%"];
+  const ds=[...new Set(holes.map(h=>Number(h.d).toFixed(4)))].sort((a,b)=>+a-+b), body=["M48",";DRILL file generated by jlc-preflight v1.0.0",";METRIC,TZ","%"];
   ds.forEach((d,i)=>body.push(`T${String(i+1).padStart(2,"0")}C${d}`)); body.push("%");
   const by=new Map(ds.map((d,i)=>[d,i+1])); let last=""; for(const h of holes){const t=String(by.get(Number(h.d).toFixed(4))); if(t!==last){body.push(`T${String(t).padStart(2,"0")}`);last=t;} body.push(`X${Number(h.x).toFixed(3)}Y${Number(h.y).toFixed(3)}`);} body.push("M30",""); return body.join("\n");
 }
@@ -439,7 +441,7 @@ function mapCols(headers){
 const splitDes = cell => (cell||"").split(/[,;、\s]+/).filter(Boolean);
 const fmt = v => (Math.round(v * 1000) / 1000).toString();
 
-/* ================= assembled component classifier =================
+/* ================= placement metadata classifier =================
    This deliberately stays a small, transparent pattern table.  Footprints
    from common Chinese EDA exports are matched alongside their latin names.
    Dimensions are millimetres and are only a visual estimate. */
@@ -1070,7 +1072,7 @@ function runChecks(files){ /* files: [{name, text}] */
   const board = {gerbers, holes: holeList, outline: outline || null,
                  refBbox: ref ? ref.bbox : null,
                  truncated: gerbers.some(g => g.truncated), components,
-                 hasAssembly: components.length > 0};
+                 hasPlacements: components.length > 0};
 
   const score = Math.max(0, 100 - F.reduce((s,f) =>
     s + (f.level === "fail" ? 15 : f.level === "warn" && f.cat !== "DFM" ? 5 : 0), 0));
@@ -1114,7 +1116,7 @@ function sampleFiles(broken){
   const SENSOR_AUX = [[25,8.5],[25,10.5],[30.5,8.5],[30.5,10.5]];
   const LED_ROW = [[37.5,12],[40.5,12],[43.5,12]];
   /* Four metal tabs per 6 x 6 mm tact switch. Keep the tabs just inside the
-     component envelope so the bare-board view and assembled view agree. */
+     component envelope so the bare-board preview remains consistent. */
   const BUTTON_CENTERS = [[33,6],[41,6]];
   const BUTTON_PADS = BUTTON_CENTERS.flatMap(([cx,cy]) =>
     [[-2.2,-2.2],[2.2,-2.2],[-2.2,2.2],[2.2,2.2]].map(([dx,dy]) => [cx+dx,cy+dy]));
@@ -1306,7 +1308,7 @@ function sampleFiles(broken){
       b.push(...silkLabelCentered(`D${i+1}`,lx,ly-1.35,.60));
     });
     /* Four short corner marks retain each 6 x 6 mm package orientation while
-       leaving the metal frame visible in the assembled renderer. */
+       leaving the metal frame visible in the preview. */
     BUTTON_CENTERS.forEach(([sx,sy], i) => {
       for (const [x0,y0,x1,y1] of [[sx-3,sy-3,sx-2.25,sy-3],[sx+2.25,sy-3,sx+3,sy-3],
                                     [sx-3,sy+3,sx-2.25,sy+3],[sx+2.25,sy+3,sx+3,sy+3]])
@@ -1501,179 +1503,6 @@ function fitView(rect, bb, padRatio=0.085){
   const pad = Math.min(rect.w, rect.h) * padRatio;
   const scale = Math.min((rect.w - pad*2)/bw, (rect.h - pad*2)/bh);
   return {scale, ox:(rect.w - bw*scale)/2, oy:(rect.h - bh*scale)/2};
-}
-function componentColor(c){
-  if (c.type === "capacitor") return ["#b87345", "#8d4f2d"];
-  if (c.type === "led"){
-    const v = String(c.value || "").toLowerCase();
-    return [v.includes("green") || v.includes("绿") ? "#47d67a" : v.includes("blue") || v.includes("蓝") ? "#55aaff" : v.includes("red") || v.includes("红") ? "#f05a5a" : "#f2a35b", "#7d392e"];
-  }
-  if (c.type === "crystal") return ["#9ea7a9", "#626c70"];
-  if (c.type === "usb") return ["#747d80", "#3e484b"];
-  if (c.type === "header") return ["#151a1e", "#080b0e"];
-  if (c.type === "sot") return ["#2b3035", "#14181b"];
-  if (c.type === "electrolytic") return ["#242a33", "#10151b"];
-  if (c.type === "inductor") return ["#30383b", "#1d2427"];
-  if (c.type === "button") return ["#697577", "#3d494d"];
-  return ["#272d36", "#11151d"];
-}
-function drawAssembledComponent(ctx, c, X, Y, S){
-  if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) return;
-  let w = Math.max(.35, Math.min(38, c.w || 3.8)), h = Math.max(.35, Math.min(38, c.h || 3));
-  /* Classifier dimensions are schematic physical envelopes. Keep connector
-     and switch bodies at those dimensions so thumbnail proportions stay true. */
-  const px = X(c.x), py = Y(c.y), ww = Math.max(2, S(w)), hh = Math.max(2, S(h));
-  const rot = (Number(c.rotation) || 0) * Math.PI / 180;
-  const [top, side] = componentColor(c);
-  ctx.save(); ctx.translate(px, py); ctx.rotate(-rot);
-  /* light comes from top-left, so the fake side face is down-right */
-  const depth = Math.max(1.5, Math.min(ww, hh) * .13);
-  /* Component shadows are short and soft, like a board photographed under
-     diffuse light. The previous hard offset made small packages appear to
-     float above the board and caused neighbouring buttons to merge. */
-  ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = Math.max(2, depth*1.9);
-  ctx.shadowOffsetX = depth*.55; ctx.shadowOffsetY = c.type === "crystal" ? depth*.35 : depth*.75;
-  if (c.type === "crystal") ctx.shadowBlur = Math.max(1.5, depth*1.25);
-  ctx.beginPath(); ctx.roundRect(-ww/2, -hh/2, ww, hh, Math.min(ww,hh)*.16);
-  ctx.fillStyle = side; ctx.fill(); ctx.shadowColor = "transparent";
-  /* dark lower/right edge followed by the lighter top face */
-  ctx.beginPath(); ctx.roundRect(-ww/2-depth*.35, -hh/2-depth*.35, ww, hh, Math.min(ww,hh)*.16);
-  const grad = ctx.createLinearGradient(0, -hh/2, 0, hh/2);
-  grad.addColorStop(0, top); grad.addColorStop(.72, top); grad.addColorStop(1, side);
-  ctx.fillStyle = grad; ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,.24)"; ctx.lineWidth = Math.max(.55, depth*.22); ctx.stroke();
-  const mark = String(c.value || c.designator || "").slice(0, 11);
-  ctx.font = `600 ${Math.max(6, Math.min(12, hh*.34))}px ui-sans-serif,system-ui,sans-serif`;
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  if (["qfn","qfp","soic","generic"].includes(c.type)){
-    ctx.fillStyle = "rgba(185,194,196,.42)"; ctx.fillText(mark, 0, 0);
-    ctx.beginPath(); ctx.arc(-ww*.31, -hh*.30, Math.max(1, Math.min(2.2, ww*.06)), 0, Math.PI*2);
-    ctx.fillStyle = "#e6ebef"; ctx.fill();
-  } else if (c.type === "sensor"){
-    /* BME/LGA packages are only a few millimetres across. Keep the body and
-       pin-one cue visible without forcing unreadable text into the tiny part. */
-    ctx.beginPath(); ctx.arc(-ww*.29, -hh*.29, Math.max(.8, Math.min(1.6, ww*.10)), 0, Math.PI*2);
-    ctx.fillStyle = "#e6ebef"; ctx.fill();
-  } else if (c.type === "sot"){
-    ctx.fillStyle = "#9fa7ae";
-    ctx.fillRect(-ww*.34, -hh*.5-depth*.12, ww*.68, Math.max(2, hh*.18));
-    ctx.fillStyle = "rgba(235,241,245,.38)";
-    ctx.fillRect(-ww*.26, -hh*.46, ww*.52, Math.max(1, hh*.07));
-    ctx.fillStyle = "rgba(225,231,238,.76)"; ctx.fillText(mark, 0, hh*.12);
-    ctx.beginPath(); ctx.arc(-ww*.31, -hh*.30, Math.max(1, Math.min(2.2, ww*.06)), 0, Math.PI*2); ctx.fillStyle="#e6ebef"; ctx.fill();
-  } else if (c.type === "resistor"){
-    ctx.fillStyle = "#bfc5c9"; ctx.fillRect(-ww/2, -hh/2, Math.max(1, ww*.13), hh);
-    ctx.fillRect(ww/2-Math.max(1,ww*.13), -hh/2, Math.max(1,ww*.13), hh);
-    ctx.strokeStyle = "rgba(236,240,237,.32)"; ctx.strokeRect(-ww*.16,-hh*.2,ww*.32,hh*.4);
-  } else if (c.type === "capacitor"){
-    const ceramic = ctx.createLinearGradient(0, -hh/2, 0, hh/2);
-    ceramic.addColorStop(0, "#d9a36d"); ceramic.addColorStop(.48, "#b97749");
-    ceramic.addColorStop(1, "#8d512f");
-    ctx.fillStyle = ceramic; ctx.fillRect(-ww*.36, -hh*.36, ww*.72, hh*.72);
-    ctx.fillStyle = "#c9cdd0";
-    ctx.fillRect(-ww/2, -hh/2, Math.max(1,ww*.14), hh);
-    ctx.fillRect(ww/2-Math.max(1,ww*.14),-hh/2,Math.max(1,ww*.14),hh);
-  } else if (c.type === "led"){
-    ctx.globalAlpha = .84; ctx.fillStyle = top; ctx.fill(); ctx.globalAlpha = 1;
-    ctx.beginPath(); ctx.arc(0,0,Math.max(1.2,Math.min(ww,hh)*.16),0,Math.PI*2); ctx.fillStyle="#d9d3b7"; ctx.fill();
-  } else if (c.type === "crystal"){
-    /* Plain brushed-silver can. Keep the finish nearly featureless at this
-       scale so it does not look like a marked cartoon package. */
-    ctx.strokeStyle = "rgba(238,243,242,.22)"; ctx.lineWidth = Math.max(.55, ww*.035);
-    ctx.beginPath(); ctx.moveTo(-ww*.30,-hh*.30); ctx.lineTo(ww*.30,-hh*.30); ctx.stroke();
-    /* Keep the lower edge shadow short and subdued so the can stays seated
-       on the board instead of reading as a tall block. */
-    ctx.strokeStyle = "rgba(37,47,50,.18)"; ctx.lineWidth = Math.max(.45, ww*.02);
-    ctx.beginPath(); ctx.moveTo(-ww*.25,hh*.27); ctx.lineTo(ww*.25,hh*.27); ctx.stroke();
-    /* A restrained manufacturer mark, with no cartoon X. */
-    ctx.fillStyle = "rgba(73,82,83,.34)";
-    ctx.fillRect(-ww*.17, -Math.max(.5, hh*.035), ww*.34, Math.max(.7, hh*.07));
-  } else if (c.type === "header"){
-    /* Continuous black plastic carrier with gold square pins emerging from
-       its top. Keep the carrier visible even when the package is narrow. */
-    ctx.fillStyle = "#11171a";
-    ctx.beginPath(); ctx.roundRect(-ww/2, -hh*.46, ww, hh*.92, Math.min(ww,hh)*.13); ctx.fill();
-    ctx.strokeStyle = "rgba(91,106,111,.55)"; ctx.lineWidth = Math.max(.5, hh*.05); ctx.stroke();
-    const n = Math.max(1, Math.round(w/2.54));
-    const step = ww/Math.max(1,n);
-    for(let i=0;i<n;i++){
-      ctx.fillStyle="#a9844c";
-      ctx.fillRect(-ww/2+i*step+step*.34,-hh*.42,step*.32,hh*.84);
-      ctx.fillStyle="rgba(216,187,126,.36)";
-      ctx.fillRect(-ww/2+i*step+step*.39,-hh*.38,step*.08,hh*.62);
-    }
-  } else if (c.type === "button"){
-    /* Standard 6 x 6 mm tactile switch. The thin metal frame and inset
-       plunger give the package a manufactured look at thumbnail scale. */
-    const frame = Math.max(.8, Math.min(ww, hh) * .075);
-    const metal = ctx.createLinearGradient(-ww*.48, 0, ww*.48, 0);
-    metal.addColorStop(0, "#879294"); metal.addColorStop(.5, "#b0b9b8"); metal.addColorStop(1, "#697477");
-    ctx.fillStyle = metal;
-    ctx.beginPath(); ctx.roundRect(-ww*.46, -hh*.46, ww*.92, hh*.92, Math.min(ww,hh)*.1); ctx.fill();
-    ctx.strokeStyle = "rgba(214,222,219,.72)"; ctx.lineWidth = frame; ctx.stroke();
-    /* Four exposed corner tabs are visible around the metal frame. */
-    ctx.fillStyle = "#8e9999";
-    for (const [tx,ty] of [[-1,-1],[1,-1],[-1,1],[1,1]])
-      ctx.fillRect(tx * ww*.42 - ww*.055, ty * hh*.42 - hh*.055,
-                   ww*.11, hh*.11);
-    ctx.fillStyle = "rgba(12,18,20,.30)";
-    ctx.beginPath(); ctx.roundRect(-ww*.34, -hh*.34, ww*.68, hh*.68, Math.min(ww,hh)*.08); ctx.fill();
-    ctx.beginPath(); ctx.arc(0,0,Math.min(ww,hh)*.16,0,Math.PI*2); ctx.fillStyle="#6d797d"; ctx.fill();
-    const plunger = ctx.createRadialGradient(-ww*.04,-hh*.05,.2,0,0,Math.min(ww,hh)*.24);
-    plunger.addColorStop(0,"#9ba6a7"); plunger.addColorStop(.65,"#667276"); plunger.addColorStop(1,"#3c474b");
-    ctx.beginPath(); ctx.arc(0,0,Math.min(ww,hh)*.20,0,Math.PI*2); ctx.fillStyle=plunger; ctx.fill();
-    ctx.strokeStyle="rgba(218,225,222,.38)"; ctx.lineWidth=Math.max(.55,Math.min(ww,hh)*.025); ctx.stroke();
-  } else if (c.type === "inductor"){
-    /* Moulded power inductor with a shallow bevel and top marking line. */
-    ctx.strokeStyle = "rgba(215,224,224,.34)"; ctx.lineWidth = Math.max(.6, ww*.025);
-    ctx.strokeRect(-ww*.43, -hh*.43, ww*.86, hh*.86);
-    ctx.strokeStyle = "rgba(35,43,45,.42)"; ctx.lineWidth = Math.max(.65, ww*.03);
-    ctx.beginPath(); ctx.moveTo(-ww*.38,-hh*.31); ctx.lineTo(ww*.38,-hh*.31); ctx.stroke();
-    ctx.fillStyle = "rgba(145,154,157,.30)";
-    ctx.fillRect(-ww*.27, -hh*.07, ww*.54, Math.max(1, hh*.055));
-    ctx.fillStyle = "rgba(191,199,200,.24)";
-    ctx.fillRect(-ww*.13, -hh*.20, ww*.26, Math.max(1, hh*.035));
-  } else if (c.type === "usb"){
-    /* USB-C receptacle. A rounded stamped shell surrounds a black tongue,
-       with a few bright contacts and solder tabs on the long edges. */
-    /* Horizontal brushed-metal grain keeps the shell low and wide. */
-    const shell = ctx.createLinearGradient(-ww*.48,0,ww*.48,0);
-    shell.addColorStop(0,"#a7b0b0"); shell.addColorStop(.22,"#717c7f");
-    shell.addColorStop(.72,"#4b565a"); shell.addColorStop(1,"#303a3e");
-    ctx.fillStyle = shell;
-    ctx.beginPath(); ctx.roundRect(-ww*.47,-hh*.36,ww*.94,hh*.72,Math.min(ww,hh)*.14); ctx.fill();
-    ctx.strokeStyle="rgba(216,224,221,.55)"; ctx.lineWidth=Math.max(.7,ww*.028); ctx.stroke();
-    /* recessed mouth and the insulating tongue */
-    ctx.fillStyle="#10181c";
-    ctx.beginPath(); ctx.roundRect(-ww*.33,-hh*.22,ww*.66,hh*.44,Math.min(ww,hh)*.12); ctx.fill();
-    ctx.fillStyle="#1f2b30";
-    ctx.beginPath(); ctx.roundRect(-ww*.24,-hh*.12,ww*.48,hh*.24,Math.min(ww,hh)*.07); ctx.fill();
-    for (let i=0;i<5;i++){
-      ctx.fillStyle = i===2 ? "rgba(218,193,126,.82)" : "rgba(180,190,184,.5)";
-      ctx.fillRect(-ww*.19 + i*ww*.095, -hh*.105, Math.max(1,ww*.028), hh*.21);
-    }
-    /* stamped shell tabs sit just outside the body */
-    ctx.fillStyle="#6f797a";
-    for (const x of [-.48,.38]){
-      ctx.beginPath(); ctx.roundRect(ww*x,-hh*.24,ww*.10,hh*.18,Math.min(ww,hh)*.03); ctx.fill();
-      ctx.beginPath(); ctx.roundRect(ww*x,hh*.06,ww*.10,hh*.18,Math.min(ww,hh)*.03); ctx.fill();
-    }
-    ctx.strokeStyle="rgba(236,240,237,.28)"; ctx.lineWidth=Math.max(.55,ww*.022);
-    ctx.beginPath(); ctx.moveTo(-ww*.35,-hh*.39); ctx.lineTo(ww*.35,-hh*.39); ctx.stroke();
-  } else if (c.type === "electrolytic"){
-    ctx.beginPath(); ctx.arc(0,0,Math.min(ww,hh)*.42,0,Math.PI*2); ctx.fillStyle=top; ctx.fill();
-    ctx.strokeStyle="rgba(255,255,255,.32)"; ctx.lineWidth=1; ctx.beginPath();ctx.moveTo(-ww*.13,-hh*.33);ctx.lineTo(-ww*.13,hh*.33);ctx.stroke();
-    ctx.strokeStyle="rgba(255,255,255,.22)";ctx.beginPath();ctx.moveTo(-ww*.3,-hh*.08);ctx.lineTo(ww*.3,-hh*.08);ctx.stroke();
-  }
-  ctx.restore();
-}
-function drawAssembled(ctx, board, X, Y, S, layers){
-  for (const c of (board.components || [])){
-    if (c.layer === "bottom" && !layers.has("bottom")) continue;
-    if (c.layer !== "bottom" && !layers.has("top")) continue;
-    ctx.save(); if (c.layer === "bottom") ctx.globalAlpha = .42;
-    drawAssembledComponent(ctx, c, X, Y, S); ctx.restore();
-  }
 }
 /* Draw the board into rect. view=null fits. Returns {view, elements}. */
 function drawBoard(ctx, rect, board, view, opts={}){
@@ -2021,10 +1850,6 @@ function drawBoard(ctx, rect, board, view, opts={}){
   ctx.fillRect(X(bb[0]), Y(bb[3]), S(bb[2]-bb[0]), S(bb[3]-bb[1]));
   ctx.restore();
 
-  /* The assembly layer sits above solder mask, copper and silk.  CPL entries
-     are approximate physical bodies, with bottom-side parts dimmed to make
-     the top view read naturally while retaining the layer toggle. */
-  if (opts.assembled && board.hasAssembly) drawAssembled(ctx, board, X, Y, S, layers);
   if (opts.selected){
     const chosen=(board.components||[]).filter(c=>opts.selected.has(String(c.designator).toUpperCase()));
     const pulse=.5+.5*Math.sin(time/180);
@@ -2060,6 +1885,29 @@ function drawBoard(ctx, rect, board, view, opts={}){
 let lastReport = null, lastName = "";
 let lastInput = {entries:[], originalZip:null};
 let preview = null;   /* {board, layers:Set, view, userView, raf} */
+let photoState = {file:null, name:"", url:null, bitmap:null, width:0, height:0, rotation:0};
+function isPhotoFile(fileOrName, mime){
+  const name = typeof fileOrName === "string" ? fileOrName : (fileOrName && fileOrName.name) || "";
+  const type = (mime || (fileOrName && fileOrName.type) || "").toLowerCase();
+  return /^(image\/(jpeg|png|webp))$/.test(type) || /\.(jpe?g|png|webp)$/i.test(name);
+}
+function posterImageSource(hasPhoto){ return hasPhoto ? "photo" : "clean"; }
+async function loadPhotoFile(file){
+  if (!isPhotoFile(file)) throw new Error("照片格式无效，请选择 JPG、PNG 或 WebP 图片");
+  if (file.size > 30 * 1024 * 1024) throw new Error("照片过大（最大 30MB），请先压缩后再添加");
+  let bitmap = null;
+  try { if (typeof createImageBitmap === "function") bitmap = await createImageBitmap(file, {imageOrientation:"from-image"}); } catch {}
+  if (!bitmap){
+    const url = URL.createObjectURL(file);
+    bitmap = await new Promise((resolve,reject)=>{ const img=new Image(); img.onload=()=>{URL.revokeObjectURL(url);resolve(img)}; img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("无法读取图片，请更换文件"))}; img.src=url; });
+  }
+  if (!bitmap.width || !bitmap.height) throw new Error("图片没有有效尺寸，请更换文件");
+  if (photoState.bitmap && typeof photoState.bitmap.close === "function") try { photoState.bitmap.close(); } catch {}
+  if (photoState.url) try { URL.revokeObjectURL(photoState.url); } catch {}
+  photoState = {file, name:file.name || "板子照片", url:URL.createObjectURL(file), bitmap, width:bitmap.width, height:bitmap.height, rotation:0};
+  return photoState;
+}
+function clearPhoto(){ if(photoState.bitmap && typeof photoState.bitmap.close === "function") try{photoState.bitmap.close()}catch{} if(photoState.url) try{URL.revokeObjectURL(photoState.url)}catch{} photoState={file:null,name:"",url:null,bitmap:null,width:0,height:0,rotation:0}; }
 const esc = s => String(s).replace(/[&<>"']/g,
   ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function scoreColor(score){
@@ -2167,7 +2015,7 @@ function buildOrderPackage(report){
   const eligibility = freePrototypeEligibility(report);
   const issues = report.findings.filter(f => f.level === "fail" || f.level === "warn").map(f => `- [${f.level === "fail" ? "必改" : "警告"}] ${f.title}`).join("\n") || "- 未发现必改或警告";
   const direction = report.polarized && report.polarized.length ? report.polarized.map(c=>`- ${c.designator} · ${c.value||c.type||""} · 极性/1脚方向需在嘉立创SMT预览核对`).join("\n") : "- 未识别到极性/IC器件（仍请在SMT预览抽查）";
-  const note = `jlc-preflight v0.9.0 下单包说明\n\n文件仅在本地整理，未上传服务器。\n\n检查结果\n分数：${report.score}/100 · ${report.grade}\n${issues}\n\n免费打样范围\n${eligibility.text}\n\n贴片方向风险清单\n${direction}\n\n下单前清单\n- 核对层数、板框闭合、尺寸与数量\n- 确认钻孔文件与最小孔径\n- SMT 时核对 BOM、CPL 位号和旋转角度\n- 缺立创编号的物料先按 BOM 中的搜索参考补齐\n- 拼板后免费券通常不适用，可能收拼板费，务必在嘉立创预览确认\n- 最终以嘉立创下单页和工程审核为准\n`;
+  const note = `jlc-preflight v1.0.0 下单包说明\n\n文件仅在本地整理，未上传服务器。\n\n检查结果\n分数：${report.score}/100 · ${report.grade}\n${issues}\n\n免费打样范围\n${eligibility.text}\n\n贴片方向风险清单\n${direction}\n\n下单前清单\n- 核对层数、板框闭合、尺寸与数量\n- 确认钻孔文件与最小孔径\n- SMT 时核对 BOM、CPL 位号和旋转角度\n- 缺立创编号的物料先按 BOM 中的搜索参考补齐\n- 拼板后免费券通常不适用，可能收拼板费，务必在嘉立创预览确认\n- 最终以嘉立创下单页和工程审核为准\n`;
   entries.push({name:"下单说明.txt", data:new TextEncoder().encode(note)});
   return makeStoreZip(entries);
 }
@@ -2192,7 +2040,7 @@ function render(report, sourceName, opts={}){
     report.boardSize ? `约 ${report.boardSize[0]}×${report.boardSize[1]} mm` : "",
     report.drillSummary ? report.drillSummary.holes + " 个孔" : "",
     report.fileCount + " 个文件",
-    report.board && report.board.hasAssembly ? `装配元件 ${report.board.components.length}` : ""].filter(Boolean).join(" · ");
+    report.board && report.board.hasPlacements ? `贴片位号 ${report.board.components.length}` : ""].filter(Boolean).join(" · ");
   const checklistRows = report.checklist.map(it =>
     `<tr><td>${esc(it.item)}</td><td>${esc(it.value)}
      ${it.note ? `<span class="note">（${esc(it.note)}）</span>` : ""}</td></tr>`
@@ -2207,7 +2055,8 @@ function render(report, sourceName, opts={}){
         <canvas id="boardCanvas"></canvas>
       </div>
       <div class="stage-toolbar" aria-label="预览控制">
-        ${report.board.hasAssembly ? `<div class="view-toggle" id="viewToggle"><button data-view="assembled" class="active">装配图</button><button data-view="bare">裸板图</button></div>` : ""}
+        <div class="view-toggle" id="viewToggle"><button data-view="bare" class="active">Gerber 预览</button>${photoState.bitmap ? `<button data-view="photo">实物图</button>` : ""}</div>
+        <div class="photo-tools" id="photoTools"><button id="photoAdd" type="button" style="display:${photoState.bitmap ? "none" : "inline-block"}">添加板子照片</button><button id="photoRotate" type="button" style="display:${photoState.bitmap ? "inline-block" : "none"}">旋转 90°</button><button id="photoReplace" type="button" style="display:${photoState.bitmap ? "inline-block" : "none"}">更换照片</button><button id="photoRemove" type="button" style="display:${photoState.bitmap ? "inline-block" : "none"}">移除照片</button></div>
         <div class="layer-chips" id="layerChips">
           ${LAYER_CHIPS.map(([k, label]) =>
             `<button data-layer="${k}" class="on">${label}</button>`).join("")}
@@ -2246,10 +2095,8 @@ function render(report, sourceName, opts={}){
     ${comparisonMarkup(report)}
     <div id="freeResult" class="eligibility"></div>
     <div id="estimateResult" class="estimate-card"></div>
-    <p class="stage-caption">板子预览是本地近似渲染（装配图按封装估算的示意渲染，器件体尺寸/朝向可能与实物有差异；阻焊、铜箔、焊盘、丝印和问题标记用于辅助检查，不替代工厂 CAM）。
-      滚轮缩放、拖拽平移，点图层按钮开关图层。
-      底层器件在顶视图中会半透明显示，打开底层按钮可核对位置。
-      ${report.board.truncated ? "元素过多，预览已抽样。" : ""}</p>
+    <p class="stage-caption">Gerber 预览显示用户文件中的走线、焊盘、丝印、钻孔和铺铜，问题标记只对应 Gerber 几何，不会映射到照片。${photoState.bitmap ? "实物图只在本地浏览器处理，可缩放、平移和旋转。" : "可添加自己的板子照片或 EDA 3D 截图，照片不会离开浏览器。"}
+      滚轮缩放、拖拽平移，点图层按钮开关图层。找位号请在 Gerber 预览中使用。${report.board.truncated ? "元素过多，预览已抽样。" : ""}</p>
     <ul>${items}</ul>
     <div class="checklist-card">
       <h3>嘉立创下单参数清单</h3>
@@ -2261,7 +2108,7 @@ function render(report, sourceName, opts={}){
       </div>
     </div>
     ${report.bomSearchRows && report.bomSearchRows.length ? `<div class="bom-links"><h4>BOM 缺立创编号 · 搜索参考</h4><ul>${report.bomSearchRows.slice(0,30).map(row => `<li><span>${esc(row.designator)} · ${esc(row.value || "未填型号")} ${row.footprint ? `· ${esc(row.footprint)}` : ""}</span> <a href="https://so.szlcsc.com/global.html?k=${encodeURIComponent(row.query)}" target="_blank" rel="noreferrer">搜索参考 ↗</a></li>`).join("")}</ul>${report.bomSearchRows.length > 30 ? `<p class="meta">其余 ${report.bomSearchRows.length - 30} 行请在 BOM 中搜索。</p>` : ""}</div>` : ""}
-    ${report.board.hasAssembly ? `<div class="assembly-tools"><h3>焊接找位号助手</h3><p>输入位号即可在板上高亮并自动定位。点击表格行也能找器件。极性器件和 IC 请在嘉立创 SMT 预览核对 1 脚/极性。</p><div class="finder-row"><input id="finderInput" placeholder="搜索位号，例如 R37 / U1" autocomplete="off"><button class="btn-ghost" id="finderClear">清除</button></div><div id="finderResults" class="component-results"></div><div id="finderInfo" class="component-info"></div><div class="assembly-progress" id="assemblyProgress"></div><table class="component-table"><thead><tr><th>位号</th><th>值</th><th>封装</th><th>位置</th></tr></thead><tbody>${report.board.components.map(c=>`<tr data-ref="${esc(c.designator)}"><td>${esc(c.designator)} ${polarizedComponent(c)?`<span class="polar">注意方向</span>`:""}</td><td>${esc(c.value||"")}</td><td>${esc(c.footprint||"")}</td><td>${Number(c.x).toFixed(2)}, ${Number(c.y).toFixed(2)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${report.board.hasPlacements ? `<div class="finder-tools"><h3>焊接找位号助手</h3><p>输入位号即可在板上高亮并自动定位。点击表格行也能找器件。极性器件和 IC 请在嘉立创 SMT 预览核对 1 脚/极性。</p><div class="finder-row"><input id="finderInput" placeholder="搜索位号，例如 R37 / U1" autocomplete="off"><button class="btn-ghost" id="finderClear">清除</button></div><div id="finderResults" class="component-results"></div><div id="finderInfo" class="component-info"></div><div class="finder-progress" id="placementProgress"></div><table class="component-table"><thead><tr><th>位号</th><th>值</th><th>封装</th><th>位置</th></tr></thead><tbody>${report.board.components.map(c=>`<tr data-ref="${esc(c.designator)}"><td>${esc(c.designator)} ${polarizedComponent(c)?`<span class="polar">注意方向</span>`:""}</td><td>${esc(c.value||"")}</td><td>${esc(c.footprint||"")}</td><td>${Number(c.x).toFixed(2)}, ${Number(c.y).toFixed(2)}</td></tr>`).join("")}</tbody></table></div>` : ""}
     <div class="panel-tools"><h3>自动拼板生成器</h3><p>矩形板支持 1–10 行列。拼板后免费打样券通常不适用，可能收拼板费，以嘉立创下单页为准。生成后务必在嘉立创预览确认。</p><div class="panel-row"><label>列 <input id="panelCols" type="number" min="1" max="10" value="2"></label><label>行 <input id="panelRows" type="number" min="1" max="10" value="2"></label><label>间距(mm) <input id="panelGap" type="number" min="0" step="0.1" value="2"></label><select id="panelStyle"><option value="mousebite">邮票孔 mouse-bite</option><option value="vcut">V-cut</option></select><button class="btn-primary" id="panelDownload">生成并下载 ZIP</button></div><div class="panel-preview"><canvas id="panelCanvas"></canvas></div><div id="panelNote" class="panel-warning"></div></div>
     ${report.silkPadHits && report.silkPadHits.length ? `<div class="panel-warning"><b>丝印压焊盘检测</b>：发现 ${report.silkPadHits.length} 处同面重叠。新手看这里：丝印油墨盖焊盘会影响焊接/贴片可靠性。移动丝印，或在 EDA 开启丝印避让设置。</div>` : ""}
     ${report.polarized && report.polarized.length ? `<div class="panel-warning"><b>贴片方向风险清单</b><ul>${report.polarized.map(c=>`<li style="display:block;padding:3px 0;border:0"><b>${esc(c.designator)}</b> · ${esc(c.value||c.type||"")} · ${esc(c.footprint||"")}　注意：极性/1脚需在嘉立创 SMT 预览核对</li>`).join("")}</ul></div>` : ""}
@@ -2361,6 +2208,36 @@ function animateScore(score, instant){
   };
   requestAnimationFrame(tick);
 }
+function drawPhotoCanvas(ctx, W, H, view){
+  const p = photoState, img = p && p.bitmap;
+  if (!img) { ctx.fillStyle="#0e1515"; ctx.fillRect(0,0,W,H); ctx.fillStyle="#8b8b94"; ctx.font='500 15px sans-serif'; ctx.textAlign="center"; ctx.fillText("尚未添加板子照片",W/2,H/2); ctx.textAlign="start"; return; }
+  const rot = ((p.rotation % 360) + 360) % 360, swap = rot === 90 || rot === 270;
+  const iw = swap ? img.height : img.width, ih = swap ? img.width : img.height;
+  const scale = view && view.scale ? view.scale : Math.min((W-28)/iw,(H-28)/ih);
+  const cx = view && Number.isFinite(view.ox) ? view.ox : W/2, cy = view && Number.isFinite(view.oy) ? view.oy : H/2;
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot*Math.PI/180); ctx.drawImage(img,-img.width*scale/2,-img.height*scale/2,img.width*scale,img.height*scale); ctx.restore();
+  ctx.strokeStyle="rgba(255,255,255,.14)"; ctx.strokeRect(cx-iw*scale/2,cy-ih*scale/2,iw*scale,ih*scale);
+}
+function setupPhotoControls(){
+  const toggle=document.getElementById("viewToggle"), tools=document.getElementById("photoTools");
+  if(!toggle) return;
+  if(photoState.bitmap && !toggle.querySelector('[data-view="photo"]')) toggle.insertAdjacentHTML("beforeend",'<button data-view="photo">实物图</button>');
+  const redraw=()=>{ if(preview){ preview.redraw(); } };
+  toggle.querySelectorAll("button").forEach(btn=>{ btn.onclick=()=>{ if(!photoState.bitmap && btn.dataset.view === "photo") return; preview.mode=btn.dataset.view; preview.view=null; preview.userView=false; toggle.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b===btn)); const layers=document.getElementById("layerChips"); if(layers) layers.style.display=preview.mode === "photo" ? "none" : "flex"; redraw(); }; });
+  if(tools) {
+    const add=document.getElementById("photoAdd"), rot=document.getElementById("photoRotate"), rep=document.getElementById("photoReplace"), rem=document.getElementById("photoRemove");
+    if(add) add.onclick=()=>document.getElementById("photoPicker").click();
+    if(rot) rot.onclick=()=>{ photoState.rotation=(photoState.rotation+90)%360; if(preview){preview.view=null;preview.userView=false;preview.redraw();} };
+    if(rep) rep.onclick=()=>document.getElementById("photoPicker").click();
+    if(rem) rem.onclick=()=>{
+      clearPhoto();
+      if(add) add.style.display="inline-block";
+      [rot,rep,rem].forEach(b=>{if(b)b.style.display="none";});
+      const b=toggle.querySelector('[data-view="photo"]'); if(b)b.remove();
+      const bare=toggle.querySelector('[data-view="bare"]'); if(bare)bare.click();
+    };
+  }
+}
 function setupPreview(report, instant){
   const stage = document.getElementById("stage");
   const canvas = document.getElementById("boardCanvas");
@@ -2368,7 +2245,7 @@ function setupPreview(report, instant){
   if (preview && preview.raf) cancelAnimationFrame(preview.raf);
   preview = {board: report.board,
              layers: new Set(LAYER_CHIPS.map(([k]) => k)),
-             mode: report.board.hasAssembly ? "assembled" : "bare",
+             mode: "bare",
              view: null, userView: false, raf: null, selected:new Set(),
              scanStart: performance.now(), instant};
   const hasProblems = report.board.holes.some(h => h.d > 0 && h.d < 0.15)
@@ -2389,13 +2266,13 @@ function setupPreview(report, instant){
     const scanT = instant ? 1
       : Math.min((now - preview.scanStart) / scanDur, 1);
     scanChip.classList.toggle("show", scanT < 1);
-    const out = drawBoard(ctx, {x:0, y:0, w:W, h:H}, preview.board,
-                          preview.view,
+    let out;
+    if (preview.mode === "photo" && photoState.bitmap){
+      if (!preview.view){ const rot=((photoState.rotation%360)+360)%360,swap=rot===90||rot===270,iw=swap?photoState.height:photoState.width,ih=swap?photoState.width:photoState.height; preview.view={scale:Math.min((W-28)/iw,(H-28)/ih),ox:W/2,oy:H/2}; }
+      drawPhotoCanvas(ctx,W,H,preview.view); out={view:preview.view,elements:0};
+    } else out = drawBoard(ctx, {x:0, y:0, w:W, h:H}, preview.board, preview.view,
                           {layers: preview.layers, time: now,
-                           assembled: preview.mode === "assembled",
-                           selected: preview.selected,
-                           dfmHits: report.silkPadHits || [],
-                           scan: scanT < 1 ? scanT : null});
+                           selected: preview.selected, dfmHits: report.silkPadHits || [], scan: scanT < 1 ? scanT : null});
     preview.view = out.view;
     preview.elements = out.elements;
     if (typeof window !== "undefined"){
@@ -2419,13 +2296,7 @@ function setupPreview(report, instant){
       preview.redraw();
     };
   });
-  document.querySelectorAll("#viewToggle button").forEach(btn => {
-    btn.onclick = () => {
-      preview.mode = btn.dataset.view;
-      document.querySelectorAll("#viewToggle button").forEach(b => b.classList.toggle("active", b === btn));
-      preview.redraw();
-    };
-  });
+  setupPhotoControls();
   const zoomBy = factor => {
     const rect = stage.getBoundingClientRect();
     const v = preview.view;
@@ -2476,11 +2347,16 @@ function setupPreview(report, instant){
     new ResizeObserver(() => preview.redraw()).observe(stage);
 }
 function setupFinder(report){
-  if(!report.board.hasAssembly) return;
-  const input=document.getElementById("finderInput"), results=document.getElementById("finderResults"), info=document.getElementById("finderInfo"), progress=document.getElementById("assemblyProgress");
-  let checked={}; try{checked=JSON.parse(localStorage.getItem("jlc-preflight-assembly-checks")||"{}")}catch{}
+  if(!report.board.hasPlacements) return;
+  const input=document.getElementById("finderInput"), results=document.getElementById("finderResults"), info=document.getElementById("finderInfo"), progress=document.getElementById("placementProgress");
+  let checked={}; try{checked=JSON.parse(localStorage.getItem("jlc-preflight-placement-checks")||"{}")}catch{}
   const comps=report.board.components||[];
-  const select=c=>{ preview.selected=new Set([String(c.designator).toUpperCase()]); const stage=document.getElementById("stage"), rect=stage.getBoundingClientRect(), bb=boardBBox(report.board), zoom=Math.min(26,Math.max(7,Math.min(rect.width,rect.height)/Math.max(c.w||3,c.h||3)*.72)); preview.view={scale:zoom,ox:rect.width/2-(c.x-bb[0])*zoom,oy:rect.height/2-(bb[3]-c.y)*zoom}; preview.userView=true; preview.redraw(); document.querySelectorAll(".component-table tr").forEach(tr=>tr.classList.toggle("selected",tr.dataset.ref.toUpperCase()===String(c.designator).toUpperCase())); info.style.display="block"; info.innerHTML=`<b>${esc(c.designator)}</b> · ${esc(c.value||"未填型号")} · ${esc(c.footprint||"封装未知")}<br>位置 ${Number(c.x).toFixed(2)}, ${Number(c.y).toFixed(2)} mm · 旋转 ${Number(c.rotation||0).toFixed(1)}° · ${c.layer==="bottom"?"底层":"顶层"}${polarizedComponent(c)?"<br><span class='polar'>注意方向：极性/1脚需在嘉立创 SMT 预览核对</span>":""}`; };
+  const select=c=>{
+    /* Finding a placement always returns to the Gerber view. A photo has no
+       coordinate registration, so highlighting it there would be misleading. */
+    const bare=document.querySelector('#viewToggle button[data-view="bare"]');
+    if (bare && preview.mode !== "bare") bare.click();
+    preview.selected=new Set([String(c.designator).toUpperCase()]); const stage=document.getElementById("stage"), rect=stage.getBoundingClientRect(), bb=boardBBox(report.board), zoom=Math.min(26,Math.max(7,Math.min(rect.width,rect.height)/Math.max(c.w||3,c.h||3)*.72)); preview.view={scale:zoom,ox:rect.width/2-(c.x-bb[0])*zoom,oy:rect.height/2-(bb[3]-c.y)*zoom}; preview.userView=true; preview.redraw(); document.querySelectorAll(".component-table tr").forEach(tr=>tr.classList.toggle("selected",tr.dataset.ref.toUpperCase()===String(c.designator).toUpperCase())); info.style.display="block"; info.innerHTML=`<b>${esc(c.designator)}</b> · ${esc(c.value||"未填型号")} · ${esc(c.footprint||"封装未知")}<br>位置 ${Number(c.x).toFixed(2)}, ${Number(c.y).toFixed(2)} mm · 旋转 ${Number(c.rotation||0).toFixed(1)}° · ${c.layer==="bottom"?"底层":"顶层"}${polarizedComponent(c)?"<br><span class='polar'>注意方向：极性/1脚需在嘉立创 SMT 预览核对</span>":""}`; };
   const renderList=()=>{const q=input.value.trim().toUpperCase(); const found=comps.filter(c=>String(c.designator).toUpperCase().includes(q)).slice(0,30); results.innerHTML=found.map(c=>`<button data-ref="${esc(c.designator)}">${esc(c.designator)}${polarizedComponent(c)?" ":""}</button>`).join(""); results.querySelectorAll("button").forEach(b=>b.onclick=()=>{const c=comps.find(x=>String(x.designator).toUpperCase()===b.dataset.ref.toUpperCase()); if(c)select(c);});};
   const groups=new Map(); comps.forEach(c=>{const k=`${c.value||"未填型号"} · ${c.footprint||"封装未知"}`;(groups.get(k)||groups.set(k,[]).get(k)).push(c);});
   const groupEl=document.createElement("div"); groupEl.className="finding-help"; groupEl.innerHTML="<b>按值+封装分组</b>　"+[...groups].map(([k,v])=>`${esc(k)}（${v.length}：${v.map(c=>esc(c.designator)).join(", ")}）`).join("　"); progress.parentNode.insertBefore(groupEl,progress.nextSibling);
@@ -2488,7 +2364,7 @@ function setupFinder(report){
   input.oninput=renderList; document.getElementById("finderClear").onclick=()=>{input.value=""; preview.selected.clear(); info.style.display="none"; renderList(); preview.redraw();};
   document.querySelectorAll(".component-table tr[data-ref]").forEach(tr=>{tr.onclick=()=>{const c=comps.find(x=>String(x.designator).toUpperCase()===tr.dataset.ref.toUpperCase());if(c)select(c);};});
   /* Add compact persistent checkboxes to table rows without storing design data. */
-  document.querySelectorAll(".component-table tr[data-ref]").forEach(tr=>{const d=tr.dataset.ref; const td=document.createElement("td"); const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!checked[d]; cb.title="已焊接"; cb.onclick=e=>e.stopPropagation(); cb.onchange=()=>{checked[d]=cb.checked;try{localStorage.setItem("jlc-preflight-assembly-checks",JSON.stringify(checked));}catch{} updateProgress();}; td.appendChild(cb); tr.insertBefore(td,tr.firstChild);});
+  document.querySelectorAll(".component-table tr[data-ref]").forEach(tr=>{const d=tr.dataset.ref; const td=document.createElement("td"); const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!checked[d]; cb.title="已焊接"; cb.onclick=e=>e.stopPropagation(); cb.onchange=()=>{checked[d]=cb.checked;try{localStorage.setItem("jlc-preflight-placement-checks",JSON.stringify(checked));}catch{} updateProgress();}; td.appendChild(cb); tr.insertBefore(td,tr.firstChild);});
   const th=document.querySelector(".component-table thead tr"); if(th){const t=document.createElement("th");t.textContent="完成";th.insertBefore(t,th.firstChild);} renderList(); updateProgress();
 }
 function setupPanel(report){
@@ -2502,7 +2378,7 @@ function setupPanel(report){
     for(let y=0;y<v.r;y++)for(let x=0;x<v.c;x++){
       const bx=ox+x*(bw+v.g)*sc, by=oy+(ph-(y*(bh+v.g))-bh)*sc;
       drawBoard(ctx, {x:bx,y:by,w:bw*sc,h:bh*sc}, report.board,
-                {scale:sc, ox:0, oy:0}, {layers:panelLayers, assembled:false});
+                {scale:sc, ox:0, oy:0}, {layers:panelLayers});
     }
     ctx.strokeStyle=v.s==="vcut"?"#d97878":"#a9945a";ctx.fillStyle="#111315";ctx.setLineDash(v.s==="vcut"?[5,4]:[]);
     if(v.s==="vcut"){for(let x=1;x<v.c;x++){const lx=ox+(x*bw+(x-0.5)*v.g)*sc;ctx.beginPath();ctx.moveTo(lx,oy);ctx.lineTo(lx,oy+ph*sc);ctx.stroke();}for(let y=1;y<v.r;y++){const ly=oy+(y*bh+(y-0.5)*v.g)*sc;ctx.beginPath();ctx.moveTo(ox,ly);ctx.lineTo(ox+pw*sc,ly);ctx.stroke();}}
@@ -2530,17 +2406,43 @@ function exportPosterDataUrl(){
   ctx.fillText("嘉立创打板前检查", 64, 92);
   ctx.font = font(600, 27); ctx.fillStyle = "#7dd3b2";
   ctx.fillText("jlc-preflight · 本地检查，文件不上传", 64, 138);
-  /* board */
+  /* User photo when available. Without one, keep the poster clean and avoid synthetic board imagery. */
   const boardRect = {x:54, y:176, w:W-108, h:618};
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(boardRect.x, boardRect.y, boardRect.w, boardRect.h, 26);
-  ctx.fillStyle = "rgba(255,255,255,.025)"; ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = 2; ctx.stroke();
-  ctx.clip();
-  drawBoard(ctx, boardRect, r.board, null,
-            {time: 400, padRatio: 0.055, assembled: !!r.board.hasAssembly});
-  ctx.restore();
+  if (posterImageSource(!!photoState.bitmap) === "photo") {
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(boardRect.x, boardRect.y, boardRect.w, boardRect.h, 26);
+    ctx.fillStyle = "rgba(255,255,255,.025)"; ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = 2; ctx.stroke(); ctx.clip();
+    const p=photoState, rot=((p.rotation%360)+360)%360, swap=rot===90||rot===270;
+    const iw=swap?p.height:p.width, ih=swap?p.width:p.height, sc=Math.min(boardRect.w/iw,boardRect.h/ih);
+    ctx.save(); ctx.translate(boardRect.x+boardRect.w/2,boardRect.y+boardRect.h/2); ctx.rotate(rot*Math.PI/180);
+    ctx.drawImage(p.bitmap,-p.width*sc/2,-p.height*sc/2,p.width*sc,p.height*sc); ctx.restore(); ctx.restore();
+  } else {
+    /* Clean poster mode has no synthetic board or stock image. Keep the
+       upper card as a compact metrics panel so the score and findings carry
+       the shareable summary on their own. */
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(boardRect.x, boardRect.y, boardRect.w, boardRect.h, 26);
+    ctx.fillStyle = "rgba(255,255,255,.025)"; ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#7dd3b2"; ctx.font = font(700, 30);
+    ctx.fillText("Gerber 裸板检查摘要", boardRect.x + 38, boardRect.y + 70);
+    ctx.fillStyle = "#a1a1aa"; ctx.font = font(400, 24);
+    ctx.fillText("无照片 · 仅显示分数、指标和问题清单", boardRect.x + 38, boardRect.y + 112);
+    const metricRows = [
+      ["层数", r.layerCount ? `${r.layerCount} 层` : "未识别"],
+      ["板子尺寸", r.boardSize ? `${r.boardSize[0]}×${r.boardSize[1]} mm` : "未识别"],
+      ["孔数", r.drillSummary ? `${r.drillSummary.holes}` : "未识别"],
+      ["最小线宽", Number.isFinite(r.minTrace) ? `${r.minTrace} mm` : "未识别"]
+    ];
+    metricRows.forEach(([label, value], i) => {
+      const x = boardRect.x + 42 + (i % 2) * 450;
+      const y = boardRect.y + 205 + Math.floor(i / 2) * 150;
+      ctx.fillStyle = "#777780"; ctx.font = font(400, 23); ctx.fillText(label, x, y);
+      ctx.fillStyle = "#e5edfb"; ctx.font = font(700, 39); ctx.fillText(value, x, y + 52);
+    });
+    ctx.restore();
+  }
   /* score + verdict */
   const color = scoreColor(r.score);
   ctx.font = font(800, 150); ctx.fillStyle = color;
@@ -2584,24 +2486,39 @@ function showError(msg){
 function hideError(){ document.getElementById("error").style.display = "none"; }
 async function handleFiles(fileList){
   hideError();
-  const files = [];
-  const rawEntries = [];
-  let originalZip = null;
-  let sourceName = "";
+  const files = [], rawEntries = [], photos = [];
+  let originalZip = null, sourceName = "";
   for (const file of fileList){
+    const looksLikeImage = /^image\//i.test(file.type || "")
+      || /\.(jpe?g|png|webp|gif|bmp|svg)$/i.test(file.name || "");
+    if (looksLikeImage && !isPhotoFile(file))
+      throw new Error("照片格式无效，请选择 JPG、PNG 或 WebP 图片");
+    if (isPhotoFile(file)) { photos.push(file); continue; }
     const buf = await file.arrayBuffer();
     if (file.name.toLowerCase().endsWith(".zip")){
       sourceName = file.name;
       if (!originalZip) originalZip = new Uint8Array(buf);
-      for (const entry of await parseZip(buf))
-        { files.push({name: entry.name, text: decodeText(entry.data)}); rawEntries.push({name:entry.name, data:entry.data}); }
+      for (const entry of await parseZip(buf)) { files.push({name: entry.name, text: decodeText(entry.data)}); rawEntries.push({name:entry.name, data:entry.data}); }
     } else {
       if (!sourceName) sourceName = file.name;
       const data = new Uint8Array(buf);
       files.push({name: file.name, text: decodeText(data)}); rawEntries.push({name:file.name, data});
     }
   }
-  if (!files.length) throw new Error("没有读到任何文件");
+  if (photos.length) { await loadPhotoFile(photos[photos.length - 1]); sourceName = sourceName || photos[photos.length - 1].name; }
+  if (!files.length) {
+    if (photoState.bitmap) {
+      if (lastReport) {
+        render(lastReport, lastName || photoState.name, {instant:true});
+        const photoButton = document.querySelector('#viewToggle button[data-view="photo"]');
+        if (photoButton) photoButton.click();
+        return;
+      }
+      const el=document.getElementById("result"); el.style.display="block"; el.innerHTML=`<div class="privacy-note"><b>照片已保存在本地</b>　${esc(photoState.name)}<br>请再拖入 Gerber 压缩包或文件，完成检查并在 Gerber 预览中找位号。照片不会上传，也不会把问题标记映射到照片。</div>`;
+      return;
+    }
+    throw new Error("没有读到 Gerber、BOM 或坐标文件");
+  }
   lastInput = {entries:rawEntries, originalZip};
   render(runChecks(files), sourceName);
 }
@@ -2612,9 +2529,11 @@ if (typeof document !== "undefined"){
   drop.onclick = pick;
   drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") pick(); };
   document.getElementById("pickBtn").onclick = pick;
+  const photoPicker = document.getElementById("photoPicker");
+  document.getElementById("photoBtn").onclick = () => photoPicker.click();
+  photoPicker.onchange = () => { if (photoPicker.files.length) handleFiles(photoPicker.files).catch(e => showError(e.message)); photoPicker.value=""; };
   picker.onchange = () => {
-    if (picker.files.length)
-      handleFiles(picker.files).catch(e => showError(e.message));
+    if (picker.files.length) handleFiles(picker.files).catch(e => showError(e.message));
     picker.value = "";
   };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
@@ -2626,6 +2545,7 @@ if (typeof document !== "undefined"){
   };
   const demo = (broken, instant=false) => () => {
     hideError();
+    clearPhoto();
     const sample = sampleFiles(broken);
     lastInput = {entries:sample.map(f => ({name:f.name, data:new TextEncoder().encode(f.text)})), originalZip:null};
     render(runChecks(sample),
@@ -2640,35 +2560,44 @@ if (typeof document !== "undefined"){
       document.querySelectorAll(".guide-panel").forEach(p => p.classList.toggle("active", p.id === "guide-" + btn.dataset.guide));
     };
   });
-  /* Headless verification hook: ?autotest=good|bad runs a demo instantly,
-     renders the preview and exports the poster. */
+  /* Headless verification hook: ?autotest=good|bad|photo. */
   const q = new URLSearchParams(location.search).get("autotest");
   const findQ = new URLSearchParams(location.search).get("find");
-  if (q === "good" || q === "bad"){
+  function makeAutotestPhoto(){
+    return new Promise((resolve,reject)=>{
+      const c=document.createElement("canvas"); c.width=640; c.height=420; const x=c.getContext("2d");
+      const g=x.createLinearGradient(0,0,640,420); g.addColorStop(0,"#173c35"); g.addColorStop(1,"#0b1719"); x.fillStyle=g; x.fillRect(0,0,640,420);
+      x.fillStyle="#1d6b58"; x.fillRect(80,55,480,310); x.strokeStyle="#7dd3b2"; x.lineWidth=5; x.strokeRect(80,55,480,310);
+      x.fillStyle="#d9c58f"; for(let i=0;i<8;i++){x.beginPath();x.arc(125+i*58,110+(i%2)*155,10,0,Math.PI*2);x.fill();}
+      c.toBlob(b=>b?resolve(new File([b],"autotest-board.png",{type:"image/png"})):reject(new Error("无法生成测试照片")),"image/png");
+    });
+  }
+  async function runAutotest(){
+    if (q !== "good" && q !== "bad" && q !== "photo") return;
     demo(q === "bad", true)();
-    if (findQ && lastReport && lastReport.board && lastReport.board.hasAssembly){
+    if (q === "photo") {
+      const f=await makeAutotestPhoto(); await loadPhotoFile(f);
+      render(lastReport, lastName, {instant:true});
+      const pb=document.querySelector('#viewToggle button[data-view="photo"]'); if(pb) pb.click();
+    }
+    if (findQ && lastReport && lastReport.board && lastReport.board.components && lastReport.board.components.length){
       const target=lastReport.board.components.find(c=>String(c.designator).toUpperCase().includes(findQ.toUpperCase()));
       if(target){ const input=document.getElementById("finderInput"); if(input){input.value=findQ; input.dispatchEvent(new Event("input"));} const tr=[...document.querySelectorAll(".component-table tr[data-ref]")].find(x=>x.dataset.ref.toUpperCase()===String(target.designator).toUpperCase()); if(tr)tr.click(); }
     }
-    requestAnimationFrame(() => {
-      const url = exportPosterDataUrl();
-      document.body.dataset.autotest =
-        `score=${lastReport.score};png=${url.length};`
-        + `pngok=${url.startsWith("data:image/png")};`
-        + `preview=${window.__previewDrawn === true};`
-        + `elements=${window.__previewElements || 0};`
-        + `assembled=${lastReport.board.hasAssembly === true};`
-        + `components=${(lastReport.board.components || []).length}`;
-      if(findQ) document.body.dataset.autotest += `;find=${findQ};selected=${preview&&preview.selected?preview.selected.size:0}`;
-    });
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const url=exportPosterDataUrl();
+    document.body.dataset.autotest=`score=${lastReport.score};png=${url.length};pngok=${url.startsWith("data:image/png")};preview=${window.__previewDrawn===true};elements=${window.__previewElements||0};photo=${!!photoState.bitmap};poster=${posterImageSource(!!photoState.bitmap)}`;
+    if(findQ) document.body.dataset.autotest += `;find=${findQ};selected=${preview&&preview.selected?preview.selected.size:0}`;
   }
+  runAutotest().catch(e=>{ document.body.dataset.autotest=`error=${String(e.message||e)}`; });
 }
 if (typeof module !== "undefined")
   module.exports = {parseZip, runChecks, identifyLayer, parseGerber, parseDrill,
                     sampleFiles, tableObjects, mapCols, drawBoard,
                     outlineLoop, boardBBox, freePrototypeEligibility,
                     componentClassify, estimateCost, crc32, makeStoreZip,
-                    panelizeBrowser, panelGerber, panelDrill, silkPadOverlaps};
+                    panelizeBrowser, panelGerber, panelDrill, silkPadOverlaps,
+                    isPhotoFile, posterImageSource};
 </script>
 </body>
 </html>

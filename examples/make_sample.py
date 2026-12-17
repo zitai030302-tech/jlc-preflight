@@ -81,8 +81,8 @@ SENSOR_PADS = [(27.0, 8.5), (28.5, 8.5), (27.0, 10.5), (28.5, 10.5)]
 SENSOR_AUX = [(25.0, 8.5), (25.0, 10.5), (30.5, 8.5), (30.5, 10.5)]
 # Three indicator LEDs, a user button, and test pads fill the lower-right IO area.
 LED_ROW = [(37.5, 12.0), (40.5, 12.0), (43.5, 12.0)]
-# Keep the two 6 mm tactile switches visibly separate in the assembled
-# preview. Their 8 mm centre spacing leaves a 2 mm gap between bodies. Each
+# Keep the two 6 mm tactile switches visibly separate in the placement
+# sample. Their 8 mm centre spacing leaves a 2 mm gap between pads. Each
 # package has four corner solder tabs. Keep the centres separate for CPL and
 # silkscreen labels while using the tabs for copper, mask, and paste layers.
 BUTTON_CENTERS = [(33.0, 6.0), (41.0, 6.0)]
@@ -325,7 +325,7 @@ def _top_silk():
     body = []
     for hx, hy in MOUNT:
         # A quiet, thin keepout cue around the M3 bore. The renderer further
-        # reduces its opacity in the assembled view.
+        # reduces its opacity in the bare-board preview.
         body += _circle(hx, hy, 2.25)
     # Keep only the MCU pin-one cue and reference. A full package rectangle
     # overwhelms the routed board at preview scale.
@@ -354,7 +354,7 @@ def _top_silk():
         body += _silk_label_centered(f"D{i + 1}", lx, ly - 1.35, .60)
     for i, (sx, sy) in enumerate(BUTTON_CENTERS, 1):
         # Four short corner marks retain the 6 mm package orientation while
-        # leaving the metal frame visible in the assembled renderer.
+        # leaving the metal frame visible in the bare-board renderer.
         for x0, y0, x1, y1 in (
             (sx - 3.0, sy - 3.0, sx - 2.25, sy - 3.0),
             (sx + 2.25, sy - 3.0, sx + 3.0, sy - 3.0),
@@ -461,7 +461,7 @@ C2,34,12,Bottom,180
 U1,16,20,Top,0
 """
 
-# Rich assembled-view sample used by ``build``.  The compact GOOD_* constants
+# Rich bare-board preview sample used by ``build``.  The compact GOOD_* constants
 # above remain exported for parser/unit tests and backwards compatibility.
 # These rows intentionally mirror the same 50 × 40 mm copper geometry while
 # giving the canvas preview enough real-world component variety to read as a
@@ -539,7 +539,7 @@ C12,28,26,Top,0
 # Same assembly population with the original four intentional defects used by
 # the bad-board demo: missing outline, undersized drill, duplicate BOM refdes,
 # and a CPL-only refdes.  Keeping all other rows makes the broken screenshot
-# useful for comparing the assembled and bare-board views.
+# useful for comparing the placement metadata and bare-board views.
 RICH_BROKEN_BOM = (RICH_GOOD_BOM
                    .replace("R1,1,10k,R0603,C25804", "R1,2,10k,R0603,")
                    + "U1,1,STM32F103C8T6,QFN-48_7x7,C8734\n")

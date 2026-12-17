@@ -173,7 +173,7 @@ class BomInfo:
     # is made by the checker.  Keeping the value/package pair lets the report
     # offer a useful one-click reference for students.
     missing_lcsc_links: list[dict[str, str]] = field(default_factory=list)
-    # Normalised BOM metadata used by assembled-board statistics.
+    # Normalised BOM metadata used by placement statistics.
     components: list[dict[str, str]] = field(default_factory=list)
 
 
@@ -191,7 +191,7 @@ class CplInfo:
     unit_suspect: bool = False
     unit_hint: str = ""
     outside_board: int = 0
-    # Normalised placement rows used by assembled-board statistics/renderers.
+    # Normalised placement rows used by placement statistics/renderers.
     placements: list[dict[str, str]] = field(default_factory=list)
 
 

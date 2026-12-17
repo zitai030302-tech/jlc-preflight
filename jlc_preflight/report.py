@@ -58,7 +58,7 @@ def render_text(report: Report) -> str:
     if report.assembly:
         counts = report.assembly.get("counts", {})
         if counts:
-            lines.append("装配元件统计：" + "、".join(
+            lines.append("贴片元件统计：" + "、".join(
                 f"{_COMPONENT_LABELS.get(k, k)} {v}" for k, v in counts.items()))
             lines.append("")
         risks = report.assembly.get("orientation_risks", [])
@@ -190,7 +190,7 @@ def render_html(report: Report) -> str:
             risk_html = '<h4>贴片方向风险清单（在嘉立创 SMT 预览核对）</h4><ul>' + ''.join(
                 f'<li>⚠ {html.escape(str(x.get("designator", "")))}：{html.escape(str(x.get("reason", "")))}</li>' for x in risks
             ) + '</ul><div class="note">不自动修改旋转角度，极性/1脚方向需以封装和 SMT 预览为准。</div>'
-        assembly_html = f'<div class="checklist"><h3>装配元件统计</h3><div>{bits}</div>{risk_html}</div>'
+        assembly_html = f'<div class="checklist"><h3>贴片元件统计</h3><div>{bits}</div>{risk_html}</div>'
     silk_html = ""
     if report.silkscreen_over_pad and report.silkscreen_over_pad.get("count"):
         silk_html = (f'<div class="checklist"><h3>丝印压焊盘粗检：约 {report.silkscreen_over_pad["count"]} 处</h3>'

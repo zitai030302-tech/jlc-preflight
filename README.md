@@ -2,7 +2,7 @@
 
 面向国内大学生和研究生的 Gerber 下单前检查工具。将课程作业、电赛或毕设的压缩包拖入网页，即可查看板子预览、检查图层与板框、核对钻孔和线宽，并对 BOM 与坐标文件做交叉检查。报告以 0–100 分呈现，区分必改项和警告，并为每条问题说明原因、修改方式和验证步骤。
 
-v0.9.0 保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊盘粗检、贴片方向风险清单和下单包等功能，同时更新网页的视觉设计。网页和 CLI 都在本地运行，仍可切换裸板图与装配图。拼板结果必须在嘉立创预览确认，V-cut 需要满足直线贯穿切割规则，异形板按包围盒处理，装配图为按封装估算的示意渲染。
+v1.0.0 保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊盘粗检、贴片方向风险清单和下单包等功能。网页和 CLI 都在本地运行，报告舞台展示用户数据生成的裸板 Gerber 预览，也支持添加用户自己的板子照片或 EDA 3D 截图作为实物图。照片只在浏览器本地处理，不会上传；找位号和问题位置只在 Gerber 预览中高亮。拼板结果必须在嘉立创预览确认，V-cut 需要满足直线贯穿切割规则，异形板按包围盒处理。
 
 **隐私优先：文件不上传任何服务器。** 网页版是一个单文件 HTML，断网双击就能用；CLI 版使用 Python 标准库，无第三方依赖。
 
@@ -10,10 +10,8 @@ v0.9.0 保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊�
 
 ## 更新记录
 
-- **v0.9.0**：提升装配板渲染真实感，细化器件材质、焊盘、过孔、走线和板材表现；保留原有检查、预览、拼板、找位号和下单包功能。
-
-<!-- 截图占位：把 docs/index.html 的报告卡截图或导出的 PNG 放在这里
-![报告卡](docs/report-card.png) -->
+- **v1.0.0**：移除合成器件渲染，报告舞台改为裸板 Gerber 预览；新增本地用户照片上传、实物图视图、旋转/缩放/平移和带用户照片的海报导出。找位号仍在 Gerber 预览中使用。
+- **v0.9.0**：网页视觉设计与报告层级更新；保留原有检查、预览、拼板、找位号和下单包功能。
 
 ## 它查什么
 
@@ -62,7 +60,7 @@ v0.9.0 保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊�
 
 在线演示（GitHub Pages，`docs/index.html`）：https://zitai030302-tech.github.io/jlc-preflight/
 
-也可以把仓库里的 `docs/index.html` 下载下来双击打开，断网可用。把 Gerber `.zip` 拖进去即可；BOM / 坐标 CSV 可以一起拖。没文件想先看效果，点「试试示例：好板 / 坏板」——示例板是合成的类真 MCU 传感器开发板几何（QFN、LDO、晶振、USB-C、排针、传感器、LED、按键和一组阻容），用于展示检查流程。CPL 存在且有坐标时默认显示「装配图」，可切换「裸板图」。装配图为**按封装估算的示意渲染**，器件体尺寸和朝向可能与实物有差异，不是生产级 3D/DFM。可滚轮缩放、拖拽平移、开关顶层/底层/丝印/钻孔/板框图层；小于 0.15mm 的问题孔会红圈脉冲标出，缺板框时板边是红色虚线。检查完点「导出报告海报 PNG」保存 1080×1350 分享图（板子预览 + 装配图 + 分数 + 主要问题），或点「整理下载下单包」得到本地 zip。
+也可以把仓库里的 `docs/index.html` 下载下来双击打开，断网可用。把 Gerber `.zip` 拖进去即可；BOM / 坐标 CSV 可以一起拖。没文件想先看效果，点「试试示例：好板 / 坏板」——示例板是合成几何数据，用于展示检查流程，不代表任何真实设计。可把 jpg/png/webp 板子照片或 EDA 3D 截图与 Gerber、BOM、CPL 一起拖入，也可在报告舞台点「添加板子照片」单独添加。照片不离开浏览器，可在实物图视图中适配显示、缩放/平移、旋转 90°、移除或更换；问题不会映射到未对齐的照片，找位号请在 Gerber 预览中使用。没有 Gerber 时可先存照片，页面会提示再拖入 Gerber。Gerber 预览支持滚轮缩放、拖拽平移、开关顶层/底层/丝印/钻孔/板框图层；小于 0.15mm 的问题孔会红圈脉冲标出，缺板框时板边是红色虚线。检查完点「导出报告海报 PNG」保存 1080×1350 分享图，有用户照片时使用该照片，没有照片或使用示例时只导出分数、指标和问题清单的干净版式，或点「整理下载下单包」得到本地 zip。
 
 ### 命令行版
 
@@ -91,7 +89,7 @@ python -m jlc_preflight check examples/sample_broken.zip \
     --bom examples/sample_broken_bom.csv --cpl examples/sample_broken_cpl.csv # 25 分，缺板框/孔太小/BOM对不上
 ```
 
-样例是合成数据（`examples/make_sample.py` 生成），不含任何真实设计。装配图仅根据封装名称、BOM 值和 CPL 坐标做近似示意。
+样例是合成数据（`examples/make_sample.py` 生成），不含任何真实设计。示例只用于展示检查、Gerber 裸板预览和报告流程，不代表任何真实板子。
 
 ## 工艺阈值来源
 
@@ -104,7 +102,7 @@ python -m jlc_preflight check examples/sample_broken.zip \
 - 最小板尺寸 3×3mm；最大约 560×460mm（HDI）
 - 丝印线宽 ≥0.15mm、字高 ≥1mm（当前只做丝印压焊盘保守粗检，线宽/字高仍未自动测量）
 
-注意：最细走线是按铜箔层最小圆形光圈的**估算**，区域填充、矩形光圈画的线测不到；板子尺寸按坐标范围推算，含线宽近似；**板子预览和装配图都是近似渲染**（装配图按封装估算示意，器件体尺寸/朝向可能与实物有差异；弧线按端点连线、光圈宏按外形框近似、元素超过约 6 万个时抽样），**铜到边/孔到边按板框包围盒估算**（异形板为近似值），所以这两项只给警告不给必改。费用区间同样是粗略估算，实际价格、SMT 贴装费和优惠券以嘉立创下单页实时报价及工程审核为准。它是下单前的快速体检，不替代 DFM 和工程审核。
+注意：最细走线是按铜箔层最小圆形光圈的**估算**，区域填充、矩形光圈画的线测不到；板子尺寸按坐标范围推算，含线宽近似；**板子预览是近似 Gerber 几何渲染**（弧线按端点连线、光圈宏按外形框近似、元素超过约 6 万个时抽样；照片视图只是用户图片展示，不参与几何对齐），**铜到边/孔到边按板框包围盒估算**（异形板为近似值），所以这两项只给警告不给必改。费用区间同样是粗略估算，实际价格、SMT 贴装费和优惠券以嘉立创下单页实时报价及工程审核为准。它是下单前的快速体检，不替代 DFM 和工程审核。
 
 拼板限制也要提前说清楚：矩形板按板框尺寸阵列，异形板使用包围盒，邮票孔桥和 V-cut 线只是生成建议，嘉立创可能收拼板费且免费打样券通常不适用。V-cut 必须满足板厂的直线贯穿切割规则。生成 ZIP 后务必在嘉立创预览确认。
 
@@ -129,7 +127,7 @@ python -m jlc_preflight check examples/sample_broken.zip \
 
 ## 路线图
 
-- [x] 类真 MCU 传感器板预览、可见铺铜、焊盘/丝印和问题标注（此前版本）
+- [x] 裸板 Gerber 几何预览、可见铺铜、焊盘/丝印和问题标注
 - [x] 铜到边 / 孔到边 / 板框闭合粗检 + 下单参数清单（此前版本）
 - [x] 学生导出指南、新手词汇、免费打样范围和可复制群摘要（此前版本）
 - [x] 本地下单包 zip、缺立创编号搜索参考、CPL 越界提醒、上次报告对比（此前版本）
@@ -151,9 +149,9 @@ python -m unittest discover -s tests -v
 
 ## English
 
-**jlc-preflight v0.9.0** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
+**jlc-preflight v1.0.0** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
 Drop in your Gerber zip (plus optional BOM / pick-and-place CSV) and get a rendered
-bare-board or assembled preview (component bodies estimated from BOM/CPL, problem holes circled in red) plus a 0–100 report card: layer
+a Gerber bare-board preview (with problem holes circled in red) and an optional user-provided board photo plus a 0–100 report card: layer
 completeness, board outline, drill sizes, minimum trace width estimate,
 copper/drill-to-edge clearance estimates, BOM↔CPL designator cross-checks, and a
 copyable JLC order-parameter checklist and rough price ranges with explicit disclaimer, with thresholds from JLC's published
