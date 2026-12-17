@@ -3,205 +3,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>嘉立创打板前检查 · jlc-preflight v0.7.0</title>
-<meta name="description" content="把 Gerber 压缩包拖进来，下单前 10 秒查图层、板框、钻孔、线宽、BOM 与坐标文件，还能预览板子长什么样。全部本地运行，文件不上传。">
+<title>嘉立创打板前检查 · jlc-preflight v0.8.0</title>
+<meta name="description" content="本地解析 Gerber、BOM 与坐标文件，查看板面预览与下单前检查结果。文件不上传。">
 <style>
-  :root{--ink:#17202e;--muted:#667085;--line:#e6eaf0;--green:#16a34a;
-        --amber:#d97706;--red:#dc2626;--blue:#2563eb;--navy:#0f1e3d;--mint:#34f5a5}
-  *{box-sizing:border-box}
-  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-       margin:0;color:var(--ink);-webkit-font-smoothing:antialiased;
-       background:
-         radial-gradient(900px 500px at 85% -5%,rgba(29,91,191,.55),transparent 60%),
-         radial-gradient(700px 420px at 0% 0%,rgba(11,107,69,.45),transparent 55%),
-         linear-gradient(rgba(120,170,255,.07) 1px,transparent 1px),
-         linear-gradient(90deg,rgba(120,170,255,.07) 1px,transparent 1px),
-         #081226;
-       background-size:auto,auto,34px 34px,34px 34px,auto}
-  .hero{color:#fff;padding:46px 20px 92px}
-  .hero .wrap{max-width:1040px;margin:0 auto}
-  .hero h1{font-size:36px;margin:0 0 12px;letter-spacing:.5px;line-height:1.2}
-  .hero h1 .accent{background:linear-gradient(90deg,#34f5a5,#5ec8ff);
-        -webkit-background-clip:text;background-clip:text;color:transparent}
-  .hero p{margin:0;color:#c7d7f5;line-height:1.75;font-size:16px;max-width:660px}
-  .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
-  .badge{border:1px solid rgba(255,255,255,.28);color:#eaf1ff;border-radius:999px;
-         padding:5px 13px;font-size:13px;background:rgba(255,255,255,.07);
-         backdrop-filter:blur(4px)}
-  .badge b{color:var(--mint)}
-  .main{max-width:1040px;margin:-64px auto 0;padding:0 16px 44px}
-  .panel{background:#fff;border-radius:22px;box-shadow:0 24px 60px rgba(2,8,30,.5);
-         padding:26px}
-  #drop{border:2px dashed #a9bede;border-radius:16px;padding:40px 18px;text-align:center;
-        cursor:pointer;transition:.18s;background:linear-gradient(180deg,#fbfcfe,#f2f7ff)}
-  #drop:hover{border-color:var(--blue)}
-  #drop.over{border-color:var(--mint);background:#ecfdf5;transform:scale(1.008);
-        box-shadow:0 0 0 4px rgba(52,245,165,.25),0 12px 34px rgba(11,107,69,.25)}
-  #drop .big{font-size:20px;font-weight:800}
-  #drop .small{color:var(--muted);font-size:13.5px;margin-top:9px;line-height:1.75}
-  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;justify-content:center}
-  button{border:0;border-radius:11px;padding:11px 18px;font-size:15px;font-weight:600;
-         cursor:pointer;transition:.15s;font-family:inherit}
-  button:hover{opacity:.92}
-  button:active{transform:translateY(1px)}
-  .btn-primary{background:linear-gradient(135deg,#2563eb,#1d5bbf);color:#fff;
-        box-shadow:0 6px 18px rgba(37,99,235,.35)}
-  .btn-ghost{background:#eef2f8;color:var(--navy)}
-  .checks{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:18px}
-  .checks span{background:#f1f5fb;color:#3c4c66;border-radius:8px;padding:5px 11px;font-size:13px}
-  #error{display:none;margin-top:16px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;
-         border-radius:12px;padding:13px 16px;font-size:14.5px;line-height:1.6}
-  #result{display:none;margin-top:22px}
-  /* ---- board stage (the hero of the report) ---- */
-  .stage{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:4/3;
-         background:
-           radial-gradient(700px 420px at 50% 38%,rgba(23,90,160,.5),transparent 65%),
-           linear-gradient(rgba(120,170,255,.09) 1px,transparent 1px),
-           linear-gradient(90deg,rgba(120,170,255,.09) 1px,transparent 1px),
-           #050f24;
-         background-size:auto,26px 26px,26px 26px,auto;
-         box-shadow:inset 0 0 0 1px rgba(120,170,255,.22),0 18px 44px rgba(2,8,30,.35)}
-  .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;
-         cursor:grab;touch-action:none}
-  .stage canvas:active{cursor:grabbing}
-  .layer-chips{position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;
-         max-width:78%}
-  .layer-chips button{padding:5px 12px;font-size:12.5px;border-radius:999px;font-weight:700;
-         background:rgba(8,20,44,.62);color:#9fb6d9;border:1px solid rgba(140,180,255,.35);
-         backdrop-filter:blur(6px)}
-  .layer-chips button.on{background:rgba(52,245,165,.18);color:#a7f3d0;
-         border-color:rgba(52,245,165,.65)}
-  .zoom-btns{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
-  .zoom-btns button{width:36px;height:36px;padding:0;border-radius:10px;font-size:16px;
-         background:rgba(8,20,44,.62);color:#dbeafe;border:1px solid rgba(140,180,255,.35);
-         backdrop-filter:blur(6px)}
-  .view-toggle{position:absolute;right:12px;top:12px;display:flex;gap:5px;z-index:2}
-  .view-toggle button{padding:6px 11px;font-size:12px;border-radius:999px;
-         background:rgba(8,20,44,.72);color:#c7d7f5;border:1px solid rgba(140,180,255,.38);
-         backdrop-filter:blur(6px)}
-  .view-toggle button.active{background:rgba(52,245,165,.22);color:#d1fae5;border-color:rgba(52,245,165,.72)}
-  /* The score summary sits below the canvas so it never masks board details. */
-  .score-glass{position:relative;display:flex;gap:14px;align-items:center;
-         background:rgba(6,16,38,.68);border:1px solid rgba(140,180,255,.32);
-         border-radius:16px;padding:12px 16px 12px 12px;backdrop-filter:blur(10px);
-         color:#fff;max-width:100%;margin:12px 0 0}
-  .ring{--p:0;--c:var(--green);width:84px;height:84px;border-radius:50%;flex:none;
-        background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(255,255,255,.14) 0);
-        display:flex;align-items:center;justify-content:center}
-  .ring .inner{width:66px;height:66px;border-radius:50%;background:rgba(6,16,38,.92);
-        display:flex;flex-direction:column;align-items:center;justify-content:center}
-  .ring .num{font-size:30px;font-weight:800;line-height:1}
-  .ring .of{font-size:10.5px;color:#9fb6d9;margin-top:2px}
-  .grade{font-size:19px;font-weight:800;margin:0 0 4px;line-height:1.3}
-  .meta{color:#b9cbe8;font-size:12.5px;line-height:1.6;word-break:break-all}
-  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-  .chip{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
-  .chip.fail{background:rgba(220,38,38,.25);color:#fecaca}
-  .chip.warn{background:rgba(217,119,6,.28);color:#fde68a}
-  .chip.pass{background:rgba(22,163,74,.3);color:#bbf7d0}
-  .chip.info{background:rgba(99,102,241,.3);color:#c7d2fe}
-  .scan-chip{position:absolute;top:12px;right:12px;background:rgba(52,245,165,.16);
-         color:#a7f3d0;border:1px solid rgba(52,245,165,.55);border-radius:999px;
-         padding:5px 13px;font-size:12.5px;font-weight:700;backdrop-filter:blur(6px);
-         opacity:0;transition:opacity .3s;pointer-events:none}
-  .scan-chip.show{opacity:1}
-  .stage-caption{color:var(--muted);font-size:12.5px;margin:9px 2px 0;line-height:1.6}
-  ul{list-style:none;padding:0;margin:14px 0 4px}
-  li{display:flex;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);
-     animation:rise .45s ease both}
-  li:last-child{border-bottom:0}
-  li b{font-size:15px}
-  li p{margin:4px 0 0;color:var(--muted);font-size:13.5px;line-height:1.65}
-  li p.fix{color:#2563eb}
-  @keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-  .tag{flex:none;height:fit-content;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
-  .fail .tag{background:#fee2e2;color:#b91c1c}.warn .tag{background:#fef3c7;color:#92400e}
-  .pass .tag{background:#dcfce7;color:#166534}.info .tag{background:#e0e7ff;color:#3730a3}
-  .checklist-card{margin-top:20px;border-radius:16px;padding:20px 22px;
-         background:linear-gradient(160deg,#eff6ff,#ecfdf5);border:1px solid #bfdbfe}
-  .checklist-card h3{margin:0 0 4px;font-size:17px}
-  .checklist-card .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
-  .checklist-card table{border-collapse:collapse;width:100%;font-size:14px}
-  .checklist-card td{padding:7px 8px;border-bottom:1px solid rgba(37,99,235,.14);
-         vertical-align:top;line-height:1.55}
-  .checklist-card td:first-child{font-weight:800;white-space:nowrap;color:var(--navy)}
-  .checklist-card .note{color:var(--muted);font-size:12.5px}
-  .result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-  .order-pack{margin-top:18px;border:1px solid #c7d8ee;border-radius:16px;padding:16px 18px;background:linear-gradient(145deg,#f5f9ff,#effcf7)}
-  .order-pack h3{margin:0 0 4px;font-size:17px}.order-pack p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
-  .order-pack .pack-meta{margin-top:8px;color:#315276;font-size:12.5px}.order-pack button{margin-top:10px}
-  .compare-box{margin-top:14px;padding:12px 14px;border-radius:12px;background:#f8fafc;border:1px solid #dbe4f0;color:#334155;font-size:13.5px;line-height:1.65}
-  .compare-box strong{color:var(--navy)}.compare-box .delta-up{color:#15803d}.compare-box .delta-down{color:#b91c1c}.compare-box button{padding:4px 9px;font-size:12px;margin-left:8px;background:#e8eef8;color:#29466c}
-  .bom-links{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.bom-links h4{margin:0 0 6px;font-size:14px}.bom-links ul{margin:4px 0}.bom-links li{padding:6px 0;font-size:13px}.bom-links a{color:#2563eb;text-decoration:none}.bom-links a:hover{text-decoration:underline}
-  .student-tools{margin-top:18px;display:grid;gap:12px}
-  .student-tools details{border:1px solid #dbe4f0;border-radius:14px;background:#f8fbff;overflow:hidden}
-  .student-tools summary{cursor:pointer;padding:14px 16px;font-weight:800;color:var(--navy);list-style:none}
-  .student-tools summary::-webkit-details-marker{display:none}
-  .student-tools summary:before{content:'＋';display:inline-block;margin-right:8px;color:var(--blue);font-weight:800}
-  .student-tools details[open] summary:before{content:'−'}
-  .student-tools .detail-body{padding:0 16px 16px;color:#53647d;font-size:13.5px;line-height:1.75}
-  .student-tools .detail-body h4{margin:10px 0 4px;color:var(--navy);font-size:14px}
-  .student-tools .detail-body ul{margin:6px 0 0;padding-left:18px;list-style:disc}
-  .student-tools .detail-body li{display:list-item;padding:2px 0;border:0;animation:none}
-  .student-tools .guide-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 8px}
-  .student-tools .guide-tabs button{padding:7px 11px;font-size:13px;background:#e8eef8;color:#29466c}
-  .student-tools .guide-tabs button.active{background:#2563eb;color:#fff}
-  .guide-panel{display:none}.guide-panel.active{display:block}
-  .eligibility{border-radius:12px;padding:11px 13px;background:#ecfdf5;border:1px solid #a7f3d0;color:#14532d;margin-top:8px}
-  .eligibility.bad{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
-  .estimate-card{margin-top:12px;border:1px solid #dbe4f0;border-radius:14px;padding:14px 16px;background:linear-gradient(145deg,#fffaf0,#f8fbff);color:#334155}
-  .estimate-card h3{margin:0 0 5px;color:var(--navy);font-size:16px}.estimate-card p{margin:4px 0;font-size:13px;line-height:1.65}.estimate-card strong{color:#92400e}
-  .privacy-note{color:#315276;background:#eef6ff;border-radius:10px;padding:9px 12px;margin-top:10px}
-  .finding-help{margin-top:7px;border-left:3px solid #bfdbfe;padding-left:10px;color:#53647d;font-size:12.5px}
-  .assembly-tools,.panel-tools{margin-top:18px;border:1px solid #c7d8ee;border-radius:16px;padding:16px 18px;background:linear-gradient(145deg,#f7fbff,#effcf7)}
-  .assembly-tools h3,.panel-tools h3{margin:0 0 5px;color:var(--navy);font-size:17px}
-  .assembly-tools p,.panel-tools p{margin:4px 0;color:#53647d;font-size:13px;line-height:1.6}
-  .finder-row,.panel-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
-  .finder-row input,.panel-row input,.panel-row select{border:1px solid #b9cbe0;border-radius:8px;padding:8px 10px;font:inherit;background:#fff;min-width:90px}
-  .finder-row input{flex:1;min-width:180px}
-  .component-results{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
-  .component-results button{padding:6px 9px;font-size:12px;background:#e8eef8;color:#29466c}
-  .component-results button.selected{background:#2563eb;color:#fff}
-  .component-info{margin-top:9px;padding:9px 11px;border-radius:10px;background:#fff;border:1px solid #dbe4f0;color:#334155;font-size:13px;line-height:1.6;display:none}
-  .component-table{width:100%;border-collapse:collapse;margin-top:9px;font-size:12.5px;background:#fff;border-radius:9px;overflow:hidden}
-  .component-table th,.component-table td{padding:6px 7px;border-bottom:1px solid #e5edf6;text-align:left}
-  .component-table th{color:#315276;background:#f1f6fc}
-  .component-table tr{cursor:pointer}.component-table tr:hover,.component-table tr.selected{background:#dbeafe}
-  .component-table .polar{color:#b45309;font-weight:800}
-  .assembly-progress{margin-top:8px;font-weight:700;color:#315276;font-size:13px}
-  .panel-preview{margin-top:10px;border-radius:10px;overflow:hidden;background:#06142c;height:190px;position:relative}
-  .panel-preview canvas{width:100%;height:100%;display:block}
-  .panel-warning{margin-top:8px;padding:9px 11px;border-radius:9px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:12.5px;line-height:1.55}
-  .foot{color:#8ea6c9;font-size:12.5px;margin-top:26px;line-height:1.8;text-align:center}
-  .foot a{color:#b9cbe8}
-  @media (max-width:560px){
-    .hero{padding:34px 18px 84px}.hero h1{font-size:27px}
-    .panel{padding:18px}#drop{padding:30px 12px}
-    .stage{aspect-ratio:4/4.35}
-    .score-glass{max-width:100%;padding:10px 12px 10px 10px;gap:10px}
-    .ring{width:62px;height:62px}.ring .inner{width:49px;height:49px}
-    .meta{font-size:11.5px}.layer-chips button{padding:4px 9px;font-size:11.5px}
-    .ring .num{font-size:24px}.grade{font-size:16px}
-    .zoom-btns{bottom:auto;top:52px}
-    .actions button{flex:1 1 auto;white-space:nowrap;padding:11px 10px;font-size:14px}
-    .checklist-card{padding:16px}.checklist-card td{font-size:13px}
-    .student-tools summary{padding:13px 12px}.student-tools .detail-body{padding:0 12px 13px}
-    .student-tools .guide-tabs button{flex:1 1 30%;padding:8px 6px}
-  }
-  @media print{
-    body{background:#fff;color:#17202e}.hero,.student-tools,.foot,#drop,.actions,.checks{display:none!important}
-    .main{margin:0;max-width:none;padding:0}.panel{box-shadow:none;padding:0}.stage{break-inside:avoid}
-    .result-actions,.layer-chips,.zoom-btns,.scan-chip{display:none!important}.score-glass{color:#17202e}
-  }
+:root{
+  --bg:#0a0a0b;--surface:#111113;--surface-2:#151517;--surface-3:#1a1a1d;
+  --text:#f4f4f5;--text-2:#d4d4d8;--muted:#8b8b94;--dim:#66666f;
+  --line:rgba(255,255,255,.09);--line-soft:rgba(255,255,255,.06);
+  --accent:#7dd3b2;--accent-strong:#9ae6c8;--accent-ink:#0c241d;
+  --red:#f87171;--amber:#f2b66d;--green:#7dd3a7;--blue:#9bb8ff;
+  --radius:14px;--radius-sm:10px;--shadow:0 18px 50px rgba(0,0,0,.24)
+}
+*{box-sizing:border-box}
+html{background:var(--bg);color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",Inter,sans-serif;-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.55}
+a{color:var(--accent);text-underline-offset:3px}button,input,select{font:inherit}button{cursor:pointer}
+.hero{padding:0 20px 88px;background:var(--bg);color:var(--text)}
+.hero .wrap{max-width:1120px;margin:0 auto}
+.topbar{height:68px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line-soft);color:var(--text-2)}
+.brand-mark{width:24px;height:24px;display:grid;place-items:center;color:var(--accent)}
+.brand-mark svg{display:block;width:22px;height:22px}
+.brand-name{font-weight:650;letter-spacing:-.01em}.brand-version{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}.topbar .github{margin-left:auto;color:var(--muted);font-size:13px;text-decoration:none}.topbar .github:hover{color:var(--text)}
+.hero h1{font-size:clamp(32px,5vw,40px);line-height:1.15;letter-spacing:-.045em;margin:80px 0 14px;font-weight:700;max-width:740px}.hero h1 .accent{color:var(--text)}
+.hero p{max-width:680px;color:var(--muted);font-size:15px;line-height:1.75;margin:0}.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px}.badge{border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--muted);font-size:12px;background:transparent}.badge b{color:var(--accent);font-weight:600}
+.main{max-width:1120px;margin:-46px auto 0;padding:0 20px 56px}.panel,.student-tools details{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}.panel{padding:28px}
+#drop{border:1px dashed rgba(255,255,255,.23);border-radius:var(--radius);padding:46px 18px;text-align:center;cursor:pointer;transition:border-color .2s ease,background .2s ease,transform .2s ease;background:rgba(255,255,255,.015)}#drop:hover,#drop:focus-visible{border-color:var(--accent);outline:none;background:rgba(125,211,178,.035)}#drop.over{border-color:var(--accent);background:rgba(125,211,178,.07);transform:translateY(-1px);box-shadow:0 0 0 3px rgba(125,211,178,.1)}#drop .big{font-size:17px;font-weight:620;letter-spacing:-.01em}#drop .small{color:var(--muted);font-size:13px;margin-top:8px;line-height:1.75}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;justify-content:center}.actions button{min-height:38px}.checks{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:18px}.checks span{color:var(--muted);font-size:12px;padding:3px 8px}.checks span+span{border-left:1px solid var(--line)}
+button{border-radius:var(--radius-sm);padding:9px 14px;border:1px solid transparent;font-weight:580;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease}.btn-primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.btn-primary:hover{background:var(--accent-strong)}.btn-ghost{background:transparent;color:var(--text-2);border-color:var(--line)}.btn-ghost:hover{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.04);color:var(--text)}button:active{transform:translateY(1px)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid rgba(125,211,178,.6);outline-offset:2px}
+#error{display:none;margin-top:16px;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.28);color:#fca5a5;border-radius:var(--radius-sm);padding:13px 16px;font-size:14px;line-height:1.6}
+#result{display:none;margin-top:22px}.stage{position:relative;border-radius:var(--radius);overflow:hidden;aspect-ratio:4/3;background:#111718;box-shadow:inset 0 0 0 1px var(--line),0 18px 44px rgba(0,0,0,.3)}.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}.stage canvas:active{cursor:grabbing}.layer-chips{position:absolute;top:14px;left:14px;display:flex;gap:6px;flex-wrap:wrap;max-width:78%;z-index:3}.layer-chips button,.zoom-btns button,.view-toggle button{padding:6px 10px;font-size:12px;border-radius:8px;font-weight:560;background:rgba(10,10,11,.72);color:var(--muted);border:1px solid var(--line);backdrop-filter:blur(8px)}.layer-chips button.on,.view-toggle button.active{background:rgba(125,211,178,.13);color:var(--accent-strong);border-color:rgba(125,211,178,.45)}.zoom-btns{position:absolute;right:14px;bottom:14px;display:flex;gap:6px;z-index:3}.zoom-btns button{width:34px;height:34px;padding:0;font-size:16px}.view-toggle{position:absolute;right:14px;top:14px;display:flex;gap:4px;z-index:3}
+.score-glass{position:relative;display:flex;gap:16px;align-items:center;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;color:var(--text);max-width:100%;margin:12px 0 0}.ring{--p:0;--c:var(--accent);width:80px;height:80px;border-radius:50%;flex:none;background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(255,255,255,.07) 0);display:flex;align-items:center;justify-content:center}.ring .inner{width:74px;height:74px;border-radius:50%;background:var(--surface-2);display:flex;flex-direction:column;align-items:center;justify-content:center}.ring .num{font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.ring .of{font-size:10.5px;color:var(--muted);margin-top:2px}.grade{font-size:18px;font-weight:650;margin:0 0 4px;line-height:1.3}.meta{color:var(--muted);font-size:12.5px;line-height:1.6;word-break:break-all}.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.chip{border:0;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:600;background:transparent}.chip.fail{color:var(--red)}.chip.warn{color:var(--amber)}.chip.pass{color:var(--green)}.chip.info{color:var(--muted)}.scan-chip{display:none!important;position:absolute;top:14px;right:14px}.stage-caption{color:var(--muted);font-size:12.5px;margin:9px 2px 0;line-height:1.65}.summary-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}.summary-stat{border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:10px 11px;background:var(--surface-2);min-width:0}.summary-stat span{display:block;color:var(--muted);font-size:11px;margin-bottom:3px}.summary-stat b{display:block;color:var(--text-2);font-size:14px;font-weight:620;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.summary-stat b.ok{color:var(--accent-strong)}
+ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:13px 2px;border-bottom:1px solid var(--line-soft);animation:rise .22s ease both}li:last-child{border-bottom:0}li b{font-size:14px}li p{margin:4px 0 0;color:var(--muted);font-size:13.5px;line-height:1.65}li p.fix{color:var(--accent)}.finding{width:100%}.finding summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:flex-start}.finding summary::-webkit-details-marker{display:none}.finding summary:after{content:'＋';margin-left:auto;color:var(--dim);font-size:16px;line-height:1}.finding[open] summary:after{content:'−'}.finding-body{padding:7px 26px 0 30px}.finding-body p{margin:4px 0}@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}.tag{flex:none;height:fit-content;padding:2px 0;border-radius:0;font-size:12px;font-weight:650}.fail .tag{color:var(--red)}.warn .tag{color:var(--amber)}.pass .tag{color:var(--green)}.info .tag{color:var(--muted)}
+.checklist-card,.order-pack,.assembly-tools,.panel-tools,.estimate-card{margin-top:20px;border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;background:var(--surface-2);color:var(--text-2)}.checklist-card h3,.order-pack h3,.assembly-tools h3,.panel-tools h3,.estimate-card h3{margin:0 0 5px;font-size:16px;color:var(--text);font-weight:620}.checklist-card .sub,.order-pack p,.assembly-tools p,.panel-tools p{color:var(--muted);font-size:13px;margin:0 0 12px;line-height:1.65}.checklist-card table{border-collapse:collapse;width:100%;font-size:13.5px}.checklist-card td{padding:8px;border-bottom:1px solid var(--line-soft);vertical-align:top;line-height:1.55}.checklist-card td:first-child{font-weight:600;white-space:nowrap;color:var(--text-2)}.checklist-card .note{color:var(--muted);font-size:12.5px}.result-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.order-pack .pack-meta{margin-top:8px;color:var(--muted);font-size:12.5px}.order-pack button{margin-top:10px}
+.compare-box{margin-top:14px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:13.5px;line-height:1.65}.compare-box strong{color:var(--text)}.compare-box .delta-up{color:var(--green)}.compare-box .delta-down{color:var(--red)}.compare-box button{padding:4px 9px;font-size:12px;margin-left:8px;background:transparent;color:var(--muted);border-color:var(--line)}.bom-links{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.bom-links h4{margin:0 0 6px;font-size:14px}.bom-links ul{margin:4px 0}.bom-links li{padding:7px 0;font-size:13px}.bom-links a{color:var(--accent);text-decoration:none}.bom-links a:hover{text-decoration:underline}
+.student-tools{margin-top:24px;display:grid;gap:10px}.student-tools details{overflow:hidden;box-shadow:none}.student-tools summary{cursor:pointer;padding:16px 18px;font-weight:620;color:var(--text-2);list-style:none}.student-tools summary::-webkit-details-marker{display:none}.student-tools summary:after{content:'＋';float:right;color:var(--muted);font-weight:400}.student-tools details[open] summary:after{content:'−'}.student-tools .detail-body{padding:0 18px 18px;color:var(--muted);font-size:13.5px;line-height:1.75}.student-tools .detail-body h4{margin:10px 0 4px;color:var(--text-2);font-size:14px}.student-tools .detail-body ul{margin:6px 0 0;padding-left:18px;list-style:disc}.student-tools .detail-body li{display:list-item;padding:2px 0;border:0;animation:none}.student-tools .guide-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.student-tools .guide-tabs button{padding:7px 11px;font-size:13px;background:transparent;color:var(--muted);border-color:var(--line)}.student-tools .guide-tabs button.active{background:rgba(125,211,178,.12);color:var(--accent-strong);border-color:rgba(125,211,178,.4)}.guide-panel{display:none}.guide-panel.active{display:block}.eligibility{position:relative;border-radius:var(--radius-sm);padding:11px 13px 11px 29px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);margin-top:8px}.eligibility:before{content:"";position:absolute;left:14px;top:16px;width:6px;height:6px;border-radius:50%;background:var(--accent)}.eligibility.bad{background:var(--surface-2);border-color:var(--line);color:var(--text-2)}.eligibility.bad:before{background:var(--amber)}.estimate-card{margin-top:12px;color:var(--muted);position:relative}.estimate-card h3:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 8px 2px 0}.estimate-card p{margin:4px 0;font-size:13px;line-height:1.65}.estimate-card strong{color:var(--text-2);font-weight:620}.privacy-note{color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:9px 12px;margin-top:10px}.finding-help{margin-top:7px;border-left:2px solid rgba(125,211,178,.45);padding-left:10px;color:var(--muted);font-size:12.5px}.finder-row,.panel-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.finder-row input,.panel-row input,.panel-row select{border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px;color:var(--text);font:inherit;background:var(--surface-3);min-width:90px}.finder-row input{flex:1;min-width:180px}.component-results{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}.component-results button{padding:6px 9px;font-size:12px;background:transparent;color:var(--muted);border-color:var(--line)}.component-results button.selected{background:rgba(125,211,178,.12);color:var(--accent-strong);border-color:rgba(125,211,178,.4)}.component-info{margin-top:9px;padding:9px 11px;border-radius:var(--radius-sm);background:var(--surface-3);border:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.6;display:none}.component-table{width:100%;border-collapse:collapse;margin-top:9px;font-size:12.5px;background:var(--surface-3);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}.component-table th,.component-table td{padding:7px;border-bottom:1px solid var(--line-soft);text-align:left}.component-table th{color:var(--muted);background:rgba(255,255,255,.025);font-weight:560}.component-table tr{cursor:pointer}.component-table tr:hover,.component-table tr.selected{background:rgba(125,211,178,.07)}.component-table .polar{color:var(--amber);font-weight:600}.assembly-progress{margin-top:8px;font-weight:600;color:var(--muted);font-size:13px}.panel-preview{margin-top:10px;border-radius:var(--radius-sm);overflow:hidden;background:#101617;height:320px;position:relative;border:1px solid var(--line)}.panel-preview canvas{width:100%;height:100%;display:block}.panel-warning{margin-top:8px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.55}.panel-warning b{color:var(--text)}.foot{color:var(--dim);font-size:12.5px;margin-top:28px;line-height:1.8;text-align:center}.foot a{color:var(--muted)}
+@media (max-width:640px){.summary-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-stat:last-child{grid-column:span 2}}
+@media (max-width:640px){.hero{padding:0 16px 80px}.hero h1{font-size:30px;margin-top:58px}.main{margin:-42px auto 0;padding:0 14px 42px}.panel{padding:18px}.topbar{height:58px}.stage{aspect-ratio:4/4.35}.score-glass{padding:11px 12px;gap:10px}.ring{width:64px;height:64px}.ring .inner{width:56px;height:56px}.ring .num{font-size:24px}.grade{font-size:16px}.meta{font-size:11.5px}.layer-chips button{padding:5px 8px;font-size:11.5px}.actions button{flex:1 1 auto;white-space:nowrap;padding:10px;font-size:13.5px}.checklist-card{padding:16px}.checklist-card td{font-size:13px}.student-tools summary{padding:14px}.student-tools .detail-body{padding:0 14px 14px}}
+/* Keep the toolbar in the stage on wide screens. On narrow screens it becomes
+   normal flow content below the canvas, so the board always keeps a clear view. */
+.stage-shell{position:relative}
+.stage-toolbar{position:absolute;inset:0;z-index:3;pointer-events:none}
+.stage-toolbar>*{pointer-events:auto}
+@media (max-width:640px){
+  .stage:before,.stage:after{display:none}
+  .stage-shell{display:flex;flex-direction:column;gap:8px}
+  .stage-toolbar{position:static;inset:auto;display:grid;grid-template-columns:1fr auto;grid-template-areas:"view view" "layers layers" "zoom zoom";gap:7px;padding:9px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);pointer-events:auto}
+  .stage-toolbar>*{pointer-events:auto}
+  .stage-toolbar .view-toggle{position:static;grid-area:view;justify-self:end}
+  .stage-toolbar .layer-chips{position:static;grid-area:layers;max-width:none;display:flex;gap:5px;flex-wrap:wrap}
+  .stage-toolbar .zoom-btns{position:static;grid-area:zoom;justify-self:end;gap:6px}
+  .stage-toolbar .scan-chip{display:none!important}
+}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+@media print{body{background:#fff;color:#17202e}.hero,.student-tools,.foot,#drop,.actions,.checks{display:none!important}.main{margin:0;max-width:none;padding:0}.panel{box-shadow:none;padding:0;background:#fff;border:0}.stage{break-inside:avoid}.result-actions,.layer-chips,.zoom-btns,.scan-chip{display:none!important}.score-glass{color:#17202e;background:#fff}}
 </style>
 </head>
 <body>
 <header class="hero"><div class="wrap">
-  <h1>嘉立创打板前检查<br><span class="accent">先看一眼你的板子，再下单</span></h1>
-  <p>把 Gerber 压缩包拖进来，10 秒渲染出板子预览并查一遍：图层齐不齐、板框有没有、
+  <nav class="topbar" aria-label="主导航">
+    <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5h6v6H5zM13 13h6v6h-6zM13 5h6v6h-6zM5 13h6v6H5z" stroke="currentColor" stroke-width="1.6"/><path d="M11 8h2M8 11v2M16 11v2M11 16h2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+    <span class="brand-name">jlc-preflight</span><span class="brand-version">v0.8.0</span>
+    <a class="github" href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a>
+  </nav>
+  <h1>下单前，先确认这块板子</h1>
+  <p>把 Gerber 压缩包拖进来，快速渲染板子预览并查一遍：图层齐不齐、板框有没有、
      钻孔合不合规、线宽够不够、BOM 和坐标文件对不对得上，还附一份照着选的下单参数清单。</p>
   <div class="badges">
-    <span class="badge"><b>●</b> 全部本地运行，文件不上传</span>
+    <span class="badge"><b>本地</b> 文件不上传</span>
     <span class="badge">板子预览 · 问题标红</span>
     <span class="badge">零安装 · 断网可用</span>
     <span class="badge">开源 MIT</span>
@@ -219,8 +87,8 @@
            accept=".zip,.csv,.txt,.pos,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gtp,.gbp,.gko,.gm1,.drl,.gbr" hidden>
     <div class="actions">
       <button class="btn-primary" id="pickBtn">选择文件</button>
-      <button class="btn-ghost" id="demoGood">试试示例：好板</button>
-      <button class="btn-ghost" id="demoBad">试试示例：坏板</button>
+      <button class="btn-ghost" id="demoGood">好板示例</button>
+      <button class="btn-ghost" id="demoBad">坏板示例</button>
     </div>
     <div class="checks">
       <span>板子预览</span><span>图层完整性</span><span>板框与尺寸</span><span>钻孔孔径</span>
@@ -276,10 +144,10 @@
     </details>
     <details>
       <summary>反馈、版本与隐私</summary>
-      <div class="detail-body"><p>当前版本 <b>v0.7.0</b>。本版加入自动拼板（邮票孔/V-cut）、焊接找位号、焊接清单、丝印压焊盘粗检和贴片方向风险提示。拼板需在嘉立创预览确认，V-cut 规则以嘉立创下单页为准，异形板按包围盒处理；装配图为按封装估算的示意渲染，器件体尺寸和朝向可能与实物有差异。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9E%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。本地只保存分数、问题标题和时间，不保存设计文件。</p></div>
+      <div class="detail-body"><p>当前版本 <b>v0.8.0</b>。本版重做网页设计系统与板面渲染：克制的深色界面、统一间距、更清晰的报告层级与海报导出；自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊盘粗检等功能保留。拼板需在嘉立创预览确认，V-cut 规则以嘉立创下单页为准，异形板按包围盒处理；装配图为按封装估算的示意渲染，器件体尺寸和朝向可能与实物有差异。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9E%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。本地只保存分数、问题标题和时间，不保存设计文件。</p></div>
     </details>
   </section>
-  <p class="foot">jlc-preflight v0.7.0 · 开源本地工具 ·
+  <p class="foot">jlc-preflight v0.8.0 · 开源本地工具 ·
     <a href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a><br>
     非嘉立创官方工具，最终以嘉立创工程审核为准 ·
     工艺阈值来源：<a href="https://www.jlc.com/portal/vtechnology.html">嘉立创工艺能力页</a></p>
@@ -416,7 +284,7 @@ function panelGerber(kind, geoms, apertures){
   body.splice(3,0,...apLines); body.push("M02*",""); return body.join("\n");
 }
 function panelDrill(holes){
-  const ds=[...new Set(holes.map(h=>Number(h.d).toFixed(4)))].sort((a,b)=>+a-+b), body=["M48",";DRILL file generated by jlc-preflight v0.7.0",";METRIC,TZ","%"];
+  const ds=[...new Set(holes.map(h=>Number(h.d).toFixed(4)))].sort((a,b)=>+a-+b), body=["M48",";DRILL file generated by jlc-preflight v0.8.0",";METRIC,TZ","%"];
   ds.forEach((d,i)=>body.push(`T${String(i+1).padStart(2,"0")}C${d}`)); body.push("%");
   const by=new Map(ds.map((d,i)=>[d,i+1])); let last=""; for(const h of holes){const t=String(by.get(Number(h.d).toFixed(4))); if(t!==last){body.push(`T${String(t).padStart(2,"0")}`);last=t;} body.push(`X${Number(h.x).toFixed(3)}Y${Number(h.y).toFixed(3)}`);} body.push("M30",""); return body.join("\n");
 }
@@ -1596,17 +1464,23 @@ function componentColor(c){
     const v = String(c.value || "").toLowerCase();
     return [v.includes("green") || v.includes("绿") ? "#47d67a" : v.includes("blue") || v.includes("蓝") ? "#55aaff" : v.includes("red") || v.includes("红") ? "#f05a5a" : "#f2a35b", "#7d392e"];
   }
-  if (c.type === "crystal" || c.type === "usb") return ["#b9c4c9", "#68747b"];
+  if (c.type === "crystal") return ["#9ea7a9", "#626c70"];
+  if (c.type === "usb") return ["#747d80", "#3e484b"];
   if (c.type === "header") return ["#151a1e", "#080b0e"];
   if (c.type === "sot") return ["#2b3035", "#14181b"];
   if (c.type === "electrolytic") return ["#242a33", "#10151b"];
-  if (c.type === "inductor") return ["#3b4248", "#20262a"];
-  if (c.type === "button") return ["#30383d", "#171d20"];
+  if (c.type === "inductor") return ["#30383b", "#1d2427"];
+  if (c.type === "button") return ["#283136", "#151b1e"];
   return ["#272d36", "#11151d"];
 }
 function drawAssembledComponent(ctx, c, X, Y, S){
   if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) return;
-  const w = Math.max(.35, Math.min(38, c.w || 3.8)), h = Math.max(.35, Math.min(38, c.h || 3));
+  let w = Math.max(.35, Math.min(38, c.w || 3.8)), h = Math.max(.35, Math.min(38, c.h || 3));
+  /* Keep connector and switch bodies close to their physical footprint. The
+     CPL envelope often includes the full courtyard, which made these parts
+     read as oversized stickers at screenshot scale. */
+  if (c.type === "usb"){ w *= .74; h *= .74; }
+  if (c.type === "button"){ w *= .76; h *= .76; }
   const px = X(c.x), py = Y(c.y), ww = Math.max(2, S(w)), hh = Math.max(2, S(h));
   const rot = (Number(c.rotation) || 0) * Math.PI / 180;
   const [top, side] = componentColor(c);
@@ -1648,19 +1522,19 @@ function drawAssembledComponent(ctx, c, X, Y, S){
   } else if (c.type === "resistor"){
     ctx.fillStyle = "#bfc5c9"; ctx.fillRect(-ww/2, -hh/2, Math.max(1, ww*.13), hh);
     ctx.fillRect(ww/2-Math.max(1,ww*.13), -hh/2, Math.max(1,ww*.13), hh);
-    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.strokeRect(-ww*.16,-hh*.2,ww*.32,hh*.4);
+    ctx.strokeStyle = "rgba(236,240,237,.32)"; ctx.strokeRect(-ww*.16,-hh*.2,ww*.32,hh*.4);
   } else if (c.type === "capacitor"){
     ctx.fillStyle = "#c9cdd0"; ctx.fillRect(-ww/2, -hh/2, Math.max(1,ww*.14), hh); ctx.fillRect(ww/2-Math.max(1,ww*.14),-hh/2,Math.max(1,ww*.14),hh);
   } else if (c.type === "led"){
     ctx.globalAlpha = .84; ctx.fillStyle = top; ctx.fill(); ctx.globalAlpha = 1;
-    ctx.shadowColor = top; ctx.shadowBlur = Math.max(2, ww*.24);
-    ctx.beginPath(); ctx.arc(0,0,Math.max(1.2,Math.min(ww,hh)*.16),0,Math.PI*2); ctx.fillStyle="#fff6cf"; ctx.fill(); ctx.shadowBlur=0;
+    ctx.beginPath(); ctx.arc(0,0,Math.max(1.2,Math.min(ww,hh)*.16),0,Math.PI*2); ctx.fillStyle="#d9d3b7"; ctx.fill();
   } else if (c.type === "crystal"){
-    /* Brushed metal can with restrained diagonal highlight. */
-    ctx.strokeStyle = "rgba(255,255,255,.38)"; ctx.lineWidth = Math.max(1, ww*.06);
-    ctx.beginPath(); ctx.moveTo(-ww*.22,-hh*.27); ctx.lineTo(ww*.22,hh*.27); ctx.stroke();
-    ctx.strokeStyle = "rgba(43,54,59,.44)"; ctx.lineWidth = Math.max(.7, ww*.035);
-    ctx.beginPath(); ctx.moveTo(-ww*.22,hh*.27); ctx.lineTo(ww*.22,-hh*.27); ctx.stroke();
+    /* Plain brushed-silver can. Keep the finish nearly featureless at this
+       scale so it does not look like a marked cartoon package. */
+    ctx.strokeStyle = "rgba(238,243,242,.22)"; ctx.lineWidth = Math.max(.55, ww*.035);
+    ctx.beginPath(); ctx.moveTo(-ww*.30,-hh*.30); ctx.lineTo(ww*.30,-hh*.30); ctx.stroke();
+    ctx.strokeStyle = "rgba(37,47,50,.34)"; ctx.lineWidth = Math.max(.55, ww*.03);
+    ctx.beginPath(); ctx.moveTo(-ww*.30,hh*.30); ctx.lineTo(ww*.30,hh*.30); ctx.stroke();
   } else if (c.type === "header"){
     /* Continuous black plastic carrier with gold square pins emerging from
        its top. Keep the carrier visible even when the package is narrow. */
@@ -1670,20 +1544,20 @@ function drawAssembledComponent(ctx, c, X, Y, S){
     const n = Math.max(1, Math.round(w/2.54));
     const step = ww/Math.max(1,n);
     for(let i=0;i<n;i++){
-      ctx.fillStyle="#c99836";
+      ctx.fillStyle="#a9844c";
       ctx.fillRect(-ww/2+i*step+step*.28,-hh*.48,step*.44,hh*.96);
-      ctx.fillStyle="rgba(255,224,133,.54)";
+      ctx.fillStyle="rgba(216,187,126,.36)";
       ctx.fillRect(-ww/2+i*step+step*.35,-hh*.43,step*.13,hh*.72);
     }
   } else if (c.type === "button"){
     /* Standard 6 x 6 mm tactile switch with a compact ~3 mm plunger. */
-    ctx.beginPath(); ctx.arc(0,0,Math.min(ww,hh)*.17,0,Math.PI*2); ctx.fillStyle="#8b96a1"; ctx.fill();
-    ctx.strokeStyle="rgba(228,235,238,.5)"; ctx.lineWidth=Math.max(.7,Math.min(ww,hh)*.035); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0,0,Math.min(ww,hh)*.14,0,Math.PI*2); ctx.fillStyle="#69757b"; ctx.fill();
+    ctx.strokeStyle="rgba(211,220,221,.32)"; ctx.lineWidth=Math.max(.6,Math.min(ww,hh)*.03); ctx.stroke();
   } else if (c.type === "inductor"){
     /* Moulded power inductor. Avoid the striped cartoon coil treatment. */
-    ctx.fillStyle = "rgba(175,184,188,.5)";
+    ctx.fillStyle = "rgba(145,154,157,.30)";
     ctx.fillRect(-ww*.27, -hh*.07, ww*.54, Math.max(1, hh*.055));
-    ctx.fillStyle = "rgba(215,221,221,.48)";
+    ctx.fillStyle = "rgba(191,199,200,.24)";
     ctx.fillRect(-ww*.13, -hh*.20, ww*.26, Math.max(1, hh*.035));
   } else if (c.type === "usb"){
     /* Receptacle opening faces the board edge after CPL rotation. */
@@ -1694,9 +1568,9 @@ function drawAssembledComponent(ctx, c, X, Y, S){
        board edge for the sample's 270° placement. */
     ctx.fillStyle = "#11191d";
     ctx.beginPath(); ctx.roundRect(-ww*.31, hh*.26, ww*.62, Math.max(1, hh*.14), Math.min(ww,hh)*.06); ctx.fill();
-    ctx.strokeStyle = "rgba(237,243,243,.48)"; ctx.lineWidth = Math.max(.7, ww*.035);
+    ctx.strokeStyle = "rgba(220,228,228,.34)"; ctx.lineWidth = Math.max(.6, ww*.03);
     ctx.beginPath(); ctx.moveTo(-ww*.30, hh*.25); ctx.lineTo(ww*.30, hh*.25); ctx.stroke();
-    ctx.strokeStyle = "rgba(237,243,243,.46)"; ctx.lineWidth = Math.max(.7, ww*.035); ctx.stroke();
+    ctx.strokeStyle = "rgba(220,228,228,.34)"; ctx.lineWidth = Math.max(.6, ww*.03); ctx.stroke();
   } else if (c.type === "electrolytic"){
     ctx.beginPath(); ctx.arc(0,0,Math.min(ww,hh)*.42,0,Math.PI*2); ctx.fillStyle=top; ctx.fill();
     ctx.strokeStyle="rgba(255,255,255,.32)"; ctx.lineWidth=1; ctx.beginPath();ctx.moveTo(-ww*.13,-hh*.33);ctx.lineTo(-ww*.13,hh*.33);ctx.stroke();
@@ -1742,14 +1616,8 @@ function drawBoard(ctx, rect, board, view, opts={}){
   ctx.shadowOffsetY = Math.min(20, rect.h * 0.035);
   boardPath();
   const cx = X((bb[0]+bb[2])/2), cy = Y((bb[1]+bb[3])/2);
-  const maskGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy,
-                                            Math.max(rect.w, rect.h) * 0.62);
-  /* Deep matte solder mask. The old saturated emerald read like a toy
-     illustration at screenshot scale. */
-  maskGrad.addColorStop(0, "#174f3b");
-  maskGrad.addColorStop(0.52, "#123f30");
-  maskGrad.addColorStop(1, "#082c23");
-  ctx.fillStyle = maskGrad;
+  /* Matte, desaturated solder mask for a photographic product-stage grade. */
+  ctx.fillStyle = "#19302c";
   ctx.fill();
   ctx.restore();
 
@@ -1766,18 +1634,6 @@ function drawBoard(ctx, rect, board, view, opts={}){
   ctx.save();
   boardPath();
   ctx.clip();
-  /* very restrained laminate texture */
-  ctx.strokeStyle = "rgba(213,255,227,.035)";
-  ctx.lineWidth = 1;
-  const gridStep = Math.max(S(2.54), 9);
-  ctx.beginPath();
-  for (let gx = X(bb[0]); gx < X(bb[2]); gx += gridStep){
-    ctx.moveTo(gx, Y(bb[3])); ctx.lineTo(gx, Y(bb[1]));
-  }
-  for (let gy = Y(bb[3]); gy < Y(bb[1]); gy += gridStep){
-    ctx.moveTo(X(bb[0]), gy); ctx.lineTo(X(bb[2]), gy);
-  }
-  ctx.stroke();
 
   const byLayer = kind => board.gerbers.filter(g => g.layer === kind);
   const totalGeom = board.gerbers.reduce((s,g) => s + g.geometry.length, 0);
@@ -1826,23 +1682,6 @@ function drawBoard(ctx, rect, board, view, opts={}){
            depth cue as a real masked copper plane. */
         ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(S(0.14), 1.15);
         ctx.stroke();
-        /* A faint diagonal hatch makes a large plane read as copper under
-           solder mask instead of a flat change in board colour. It is clipped
-           to each actual region, so the cue follows arbitrary board shapes. */
-        ctx.save();
-        ctx.clip();
-        const step = Math.max(S(2.2), 8);
-        const span = Math.max(rect.w, rect.h) * 1.8;
-        ctx.strokeStyle = kind === "top_copper"
-          ? "rgba(173,236,182,.11)" : "rgba(144,216,168,.075)";
-        ctx.lineWidth = Math.max(0.55, S(0.075));
-        ctx.beginPath();
-        for (let q = -span; q < span * 2; q += step){
-          ctx.moveTo(X(bb[0]) + q, Y(bb[1]) + span);
-          ctx.lineTo(X(bb[0]) + q + span, Y(bb[1]) - span);
-        }
-        ctx.stroke();
-        ctx.restore();
       }
   };
   const drawFlashes = (kinds, fill, stroke) => {
@@ -1865,17 +1704,17 @@ function drawBoard(ctx, rect, board, view, opts={}){
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   if (layers.has("bottom")){
     /* A ground plane is mostly dark green copper visible through mask. */
-    drawRegions(["bottom_copper"], "rgba(39,108,73,.45)", "rgba(103,170,125,.36)");
-    drawSegs(["bottom_copper"], "rgba(3,35,22,.62)", null, 1.65);
-    drawSegs(["bottom_copper"], "rgba(69,128,94,.60)", null);
-    drawFlashes(["bottom_copper"], "rgba(156,116,49,.64)", null);
+    drawRegions(["bottom_copper"], "rgba(50,75,64,.52)", "rgba(102,126,111,.24)");
+    drawSegs(["bottom_copper"], "rgba(13,31,25,.68)", null, 1.65);
+    drawSegs(["bottom_copper"], "rgba(71,95,83,.54)", null);
+    drawFlashes(["bottom_copper"], "rgba(135,109,64,.56)", null);
   }
   if (layers.has("top")){
-    drawRegions(["top_copper"], "rgba(70,126,86,.52)", "rgba(126,182,139,.52)");
+    drawRegions(["top_copper"], "rgba(63,84,74,.56)", "rgba(116,138,124,.28)");
     /* A real pour pulls back around routed copper. Paint a restrained mask
        clearance first, then the exposed copper trace over it. */
     drawSegs(["top_copper"], "rgba(3,35,22,.82)", null, 1.65);
-    drawSegs(["top_copper"], "#438360", "rgba(86,145,108,.14)", 1.08);
+    drawSegs(["top_copper"], "#52695e", "rgba(112,138,123,.08)", 1.08);
     /* Mask clearances under exposed ENIG pads. The small dark halo is a
        useful cue for real solder-mask openings around copper. */
     for (const g of byLayer("top_copper")) for (const it of g.geometry){
@@ -1931,14 +1770,14 @@ function drawBoard(ctx, rect, board, view, opts={}){
       }
       const grad = ctx.createLinearGradient(X(it.x)-w/2, Y(it.y)-h/2,
                                             X(it.x)+w/2, Y(it.y)+h/2);
-      grad.addColorStop(0, "#ffe09a"); grad.addColorStop(.42, "#dca844");
-      grad.addColorStop(1, "#8d5a1b");
+      grad.addColorStop(0, "#d8bd7b"); grad.addColorStop(.42, "#ae8b4d");
+      grad.addColorStop(1, "#6c542d");
       ctx.beginPath();
       if (it.shape === "R" || it.shape === "O")
         ctx.roundRect(X(it.x)-w/2, Y(it.y)-h/2, w, h, Math.min(w,h)*.2);
       else ctx.arc(X(it.x), Y(it.y), w/2, 0, Math.PI*2);
       ctx.fillStyle = grad; ctx.fill();
-      ctx.strokeStyle = "rgba(93,55,12,.8)"; ctx.lineWidth = Math.max(0.55, S(.06)); ctx.stroke();
+      ctx.strokeStyle = "rgba(73,58,31,.72)"; ctx.lineWidth = Math.max(0.55, S(.06)); ctx.stroke();
       /* Exposed-pad via arrays are shown as nine small tented dimples. Real
          via flashes, when present in the Gerber, reinforce these positions.
          The fallback keeps the QFN thermal pad legible with sparse source
@@ -1955,36 +1794,38 @@ function drawBoard(ctx, rect, board, view, opts={}){
     }
   }
   if (layers.has("silk")){
-    drawSegs(["top_silk"], "rgba(255,255,255,.90)", null, 0.9);
-    drawFlashes(["top_silk"], "rgba(255,255,255,.90)", null);
+    drawSegs(["top_silk"], "rgba(236,240,237,.75)", null, 0.9);
+    drawFlashes(["top_silk"], "rgba(236,240,237,.75)", null);
     if (layers.has("bottom"))
-      drawSegs(["bottom_silk"], "rgba(255,255,255,.35)", null, 0.9);
+      drawSegs(["bottom_silk"], "rgba(236,240,237,.32)", null, 0.9);
   }
   if (layers.has("drill")){
     for (const h of board.holes){
       elements++;
       /* Keep the parsed 3.2mm M3 drill visible with a compact, muted annulus.
-         The maximum finished pad envelope is 5.5mm, leaving the hole legible
+         The compact finished pad envelope stays near 4.4mm, leaving the hole legible
          while keeping it subordinate to the MCU and connectors. */
-      const r = Math.max(S(h.d) / 2, 1.1);
+      const r = h.d >= 2.2
+        ? Math.max(Math.min(S(h.d) * .43, S(1.45)), 1.05)
+        : Math.max(S(h.d) / 2, 1.05);
       if (h.d >= 2.2){           /* plated mounting hole */
-        const outer = Math.min(r + Math.max(S(.62), .9), S(2.75));
+        const outer = Math.min(r + Math.max(S(.22), .45), S(2.20));
         ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), outer,
                                  0, Math.PI*2);
         const ring = ctx.createRadialGradient(X(h.x)-r*.5, Y(h.y)-r*.5, r*.8,
                                              X(h.x), Y(h.y), outer);
-        ring.addColorStop(0,"#8a6a34"); ring.addColorStop(.68,"#66501f"); ring.addColorStop(1,"#3a2f1a");
+        ring.addColorStop(0,"#66542f"); ring.addColorStop(.68,"#4a3d25"); ring.addColorStop(1,"#2d2920");
         ctx.fillStyle = ring; ctx.fill();
         /* Trim the broad fill down to the compact 5.2–5.5mm pad envelope. */
         ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), outer, 0, Math.PI*2);
-        ctx.strokeStyle = "rgba(203,163,79,.56)"; ctx.lineWidth = Math.max(S(.12), .7); ctx.stroke();
+        ctx.strokeStyle = "rgba(153,124,69,.38)"; ctx.lineWidth = Math.max(S(.08), .55); ctx.stroke();
         /* Silkscreen keepout cue around the compact M3 ring. The dashed
            circle reserves visual breathing room without enlarging the copper
            geometry itself. */
-        ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), outer + Math.max(S(.48), 1.5), 0, Math.PI*2);
-        ctx.strokeStyle = "rgba(233,255,232,.18)";
-        ctx.lineWidth = Math.max(S(.08), .55);
-        ctx.setLineDash([Math.max(S(.42), 2.5), Math.max(S(.36), 2.2)]);
+        ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), outer + Math.max(S(.34), 1.1), 0, Math.PI*2);
+        ctx.strokeStyle = "rgba(214,235,218,.13)";
+        ctx.lineWidth = Math.max(S(.06), .45);
+        ctx.setLineDash([Math.max(S(.32), 2.1), Math.max(S(.28), 1.9)]);
         ctx.stroke();
         ctx.setLineDash([]);
       } else if (h.d >= 0.5){
@@ -2007,11 +1848,11 @@ function drawBoard(ctx, rect, board, view, opts={}){
     const pulse = 0.5 + 0.5 * Math.sin(time / 260);
     for (const h of board.holes){
       if (!(h.d > 0 && h.d < 0.15)) continue;
-      const r = Math.max(S(h.d)/2, 2) + 4 + pulse * 5;
+      const r = Math.max(S(h.d)/2, 1.4) + 2.4 + pulse * 1.3;
       ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), r, 0, Math.PI*2);
-      ctx.strokeStyle = `rgba(248,76,76,${0.65 + pulse*0.3})`;
-      ctx.lineWidth = 1.5;
-      ctx.shadowColor = "rgba(248,76,76,.25)"; ctx.shadowBlur = 4;
+      ctx.strokeStyle = `rgba(221,88,88,${0.48 + pulse*0.16})`;
+      ctx.lineWidth = 1.2;
+      ctx.shadowBlur = 0;
       ctx.stroke(); ctx.shadowBlur = 0;
     }
     /* Keep one explicit dimensional callout on the worst cluster so a
@@ -2020,33 +1861,19 @@ function drawBoard(ctx, rect, board, view, opts={}){
     if (bad){
       const bx = X(bad.x), by = Y(bad.y);
       const lx = Math.min(X(bb[2]) - 42, bx + 30), ly = Math.max(Y(bb[1]) + 18, by - 22);
-      ctx.strokeStyle = "rgba(255,107,107,.95)"; ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "rgba(230,101,101,.72)"; ctx.lineWidth = 1.05;
       ctx.beginPath(); ctx.moveTo(bx + 7, by - 7); ctx.lineTo(lx, ly); ctx.stroke();
-      ctx.font = "600 11px ui-sans-serif,system-ui,sans-serif";
-      ctx.fillStyle = "rgba(255,226,226,.98)"; ctx.fillText("0.1mm", lx + 4, ly - 3);
+      ctx.font = "600 10px ui-sans-serif,system-ui,sans-serif";
+      const label = "0.1mm", labelW = ctx.measureText(label).width + 10;
+      ctx.beginPath(); ctx.roundRect(lx, ly - 15, labelW, 17, 5);
+      ctx.fillStyle = "rgba(75,31,35,.88)"; ctx.fill();
+      ctx.strokeStyle = "rgba(224,111,111,.48)"; ctx.lineWidth = .8; ctx.stroke();
+      ctx.fillStyle = "rgba(255,226,226,.92)"; ctx.fillText(label, lx + 5, ly - 4);
     }
   }
-  /* diagonal sheen, kept below silk and callouts */
-  const sheen = ctx.createLinearGradient(X(bb[0]), Y(bb[3]), X(bb[2]), Y(bb[1]));
-  sheen.addColorStop(0, "rgba(255,255,255,.10)");
-  sheen.addColorStop(0.35, "rgba(255,255,255,0)");
-  sheen.addColorStop(1, "rgba(0,0,0,.14)");
-  ctx.fillStyle = sheen;
+  /* A nearly imperceptible tonal lift keeps the board matte without a graphic overlay. */
+  ctx.fillStyle = "rgba(255,255,255,.018)";
   ctx.fillRect(X(bb[0]), Y(bb[3]), S(bb[2]-bb[0]), S(bb[3]-bb[1]));
-  /* scanning light sweep */
-  if (opts.scan !== null && opts.scan !== undefined && opts.scan < 1){
-    const sx = X(bb[0]) + S(bb[2]-bb[0]) * opts.scan;
-    const band = ctx.createLinearGradient(sx - rect.w*0.16, 0, sx + rect.w*0.05, 0);
-    band.addColorStop(0, "rgba(94,234,212,0)");
-    band.addColorStop(0.8, "rgba(94,234,212,.09)");
-    band.addColorStop(1, "rgba(167,243,208,.18)");
-    ctx.fillStyle = band;
-    ctx.fillRect(sx - rect.w*0.16, Y(bb[3]), rect.w*0.21, S(bb[3]-bb[1]));
-    ctx.fillStyle = "rgba(190,255,225,.95)";
-    ctx.shadowColor = "rgba(52,180,125,.35)"; ctx.shadowBlur = 5;
-    ctx.fillRect(sx - 1.2, Y(bb[3]), 2.4, S(bb[3]-bb[1]));
-    ctx.shadowBlur = 0;
-  }
   ctx.restore();
 
   /* The assembly layer sits above solder mask, copper and silk.  CPL entries
@@ -2056,11 +1883,11 @@ function drawBoard(ctx, rect, board, view, opts={}){
   if (opts.selected){
     const chosen=(board.components||[]).filter(c=>opts.selected.has(String(c.designator).toUpperCase()));
     const pulse=.5+.5*Math.sin(time/180);
-    for(const c of chosen){ if(!Number.isFinite(c.x)||!Number.isFinite(c.y)) continue; const rr=Math.max(S(Math.max(c.w||3,c.h||3)/2+1.2),8)+pulse*4; ctx.save(); ctx.beginPath(); ctx.arc(X(c.x),Y(c.y),rr,0,Math.PI*2); ctx.strokeStyle=`rgba(255,214,74,${.75+.2*pulse})`; ctx.lineWidth=2.4; ctx.shadowColor="#ffd54a"; ctx.shadowBlur=10; ctx.stroke(); ctx.restore(); }
+    for(const c of chosen){ if(!Number.isFinite(c.x)||!Number.isFinite(c.y)) continue; const rr=Math.max(S(Math.max(c.w||3,c.h||3)/2+1.2),8)+pulse*4; ctx.save(); ctx.beginPath(); ctx.arc(X(c.x),Y(c.y),rr,0,Math.PI*2); ctx.strokeStyle=`rgba(125,211,178,${.55+.2*pulse})`; ctx.lineWidth=2; ctx.shadowColor="transparent"; ctx.shadowBlur=0; ctx.stroke(); ctx.restore(); }
   }
   if (opts.dfmHits && opts.dfmHits.length){
-    const pulse=.5+.5*Math.sin(time/220); ctx.save();
-    for(const h of opts.dfmHits){ const rr=Math.max(S(.7),4)+pulse*3; ctx.beginPath(); ctx.arc(X(h.x),Y(h.y),rr,0,Math.PI*2); ctx.strokeStyle=`rgba(255,133,51,${.7+.2*pulse})`; ctx.lineWidth=1.8; ctx.setLineDash([4,3]); ctx.stroke(); }
+      const pulse=.5+.5*Math.sin(time/220); ctx.save();
+    for(const h of opts.dfmHits){ const rr=Math.max(S(.55),2.8)+pulse*1.2; ctx.beginPath(); ctx.arc(X(h.x),Y(h.y),rr,0,Math.PI*2); ctx.strokeStyle=`rgba(218,91,91,${.46+.14*pulse})`; ctx.lineWidth=1.25; ctx.setLineDash([3,2]); ctx.stroke(); }
     ctx.setLineDash([]); ctx.restore();
   }
 
@@ -2068,15 +1895,15 @@ function drawBoard(ctx, rect, board, view, opts={}){
   if (layers.has("outline")){
     boardPath();
     if (loop){
-      ctx.strokeStyle = "rgba(214,255,235,.75)";
+      ctx.strokeStyle = "rgba(224,235,228,.58)";
       ctx.lineWidth = Math.max(S(0.14), 1.4);
       ctx.stroke();
     } else {
       const pulse = 0.55 + 0.45 * Math.sin(time / 300);
-      ctx.strokeStyle = `rgba(248,60,60,${pulse})`;
-      ctx.lineWidth = 3.2;
-      ctx.setLineDash([12, 8]);
-      ctx.shadowColor = "rgba(248,60,60,.8)"; ctx.shadowBlur = 10;
+      ctx.strokeStyle = `rgba(214,93,93,${.52 + .12*pulse})`;
+      ctx.lineWidth = 1.35;
+      ctx.setLineDash([8, 7]);
+      ctx.shadowBlur = 0;
       ctx.stroke();
       ctx.setLineDash([]); ctx.shadowBlur = 0;
     }
@@ -2091,8 +1918,8 @@ let preview = null;   /* {board, layers:Set, view, userView, raf} */
 const esc = s => String(s).replace(/[&<>"']/g,
   ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function scoreColor(score){
-  return score >= 90 ? "#22c55e" : score >= 75 ? "#eab308"
-       : score >= 60 ? "#f97316" : "#ef4444";
+  return score >= 90 ? "#7dd3b2" : score >= 75 ? "#a99672"
+       : score >= 60 ? "#ad8069" : "#b9656d";
 }
 function freePrototypeEligibility(report){
   if (!report || !report.boardSize || !report.layerCount)
@@ -2195,7 +2022,7 @@ function buildOrderPackage(report){
   const eligibility = freePrototypeEligibility(report);
   const issues = report.findings.filter(f => f.level === "fail" || f.level === "warn").map(f => `- [${f.level === "fail" ? "必改" : "警告"}] ${f.title}`).join("\n") || "- 未发现必改或警告";
   const direction = report.polarized && report.polarized.length ? report.polarized.map(c=>`- ${c.designator} · ${c.value||c.type||""} · 极性/1脚方向需在嘉立创SMT预览核对`).join("\n") : "- 未识别到极性/IC器件（仍请在SMT预览抽查）";
-  const note = `jlc-preflight v0.7.0 下单包说明\n\n文件仅在本地整理，未上传服务器。\n\n检查结果\n分数：${report.score}/100 · ${report.grade}\n${issues}\n\n免费打样范围\n${eligibility.text}\n\n贴片方向风险清单\n${direction}\n\n下单前清单\n- 核对层数、板框闭合、尺寸与数量\n- 确认钻孔文件与最小孔径\n- SMT 时核对 BOM、CPL 位号和旋转角度\n- 缺立创编号的物料先按 BOM 中的搜索参考补齐\n- 拼板后免费券通常不适用，可能收拼板费，务必在嘉立创预览确认\n- 最终以嘉立创下单页和工程审核为准\n`;
+  const note = `jlc-preflight v0.8.0 下单包说明\n\n文件仅在本地整理，未上传服务器。\n\n检查结果\n分数：${report.score}/100 · ${report.grade}\n${issues}\n\n免费打样范围\n${eligibility.text}\n\n贴片方向风险清单\n${direction}\n\n下单前清单\n- 核对层数、板框闭合、尺寸与数量\n- 确认钻孔文件与最小孔径\n- SMT 时核对 BOM、CPL 位号和旋转角度\n- 缺立创编号的物料先按 BOM 中的搜索参考补齐\n- 拼板后免费券通常不适用，可能收拼板费，务必在嘉立创预览确认\n- 最终以嘉立创下单页和工程审核为准\n`;
   entries.push({name:"下单说明.txt", data:new TextEncoder().encode(note)});
   return makeStoreZip(entries);
 }
@@ -2208,12 +2035,12 @@ function render(report, sourceName, opts={}){
   const counts = {fail:0, warn:0, pass:0, info:0};
   report.findings.forEach(f => counts[f.level]++);
   const items = [...report.findings].sort((a,b) => order[a.level]-order[b.level])
-    .map((f, i) => `<li class="${f.level}" style="animation-delay:${instant ? 0 : 120 + i*45}ms">
-      <span class="tag">${tag[f.level]}</span>
-      <div><b>[${esc(f.cat)}] ${esc(f.title)}</b>
+    .map((f, i) => `<li class="${f.level}" style="animation-delay:${instant ? 0 : 120 + i*45}ms"><details class="finding">
+      <summary><span class="tag">${tag[f.level]}</span><b>[${esc(f.cat)}] ${esc(f.title)}</b></summary>
+      <div class="finding-body">
       ${f.detail ? `<p>${esc(f.detail)}</p>` : ""}
       <p class="fix">怎么改：${esc(noviceFixText(f))}</p>
-      <div class="finding-help"><b>新手看这里</b>　${esc(noviceWhyText(f))}<br>${esc(noviceVerifyText(f))}</div></div></li>`)
+      <div class="finding-help"><b>新手看这里</b>　${esc(noviceWhyText(f))}<br>${esc(noviceVerifyText(f))}</div></div></details></li>`)
     .join("");
   const meta = [sourceName,
     report.layerCount ? report.layerCount + " 层" : "",
@@ -2225,20 +2052,27 @@ function render(report, sourceName, opts={}){
     `<tr><td>${esc(it.item)}</td><td>${esc(it.value)}
      ${it.note ? `<span class="note">（${esc(it.note)}）</span>` : ""}</td></tr>`
   ).join("");
+  const statFree = freePrototypeEligibility(report);
+  const statHole = report.drillSummary && Number.isFinite(report.drillSummary.minD) ? `${report.drillSummary.minD} mm` : "未识别";
+  const statTrace = Number.isFinite(report.minTrace) ? `${report.minTrace} mm` : "未识别";
   const el = document.getElementById("result");
   el.innerHTML = `
-    <div class="stage" id="stage">
-      <canvas id="boardCanvas"></canvas>
-      ${report.board.hasAssembly ? `<div class="view-toggle" id="viewToggle"><button data-view="assembled" class="active">装配图</button><button data-view="bare">裸板图</button></div>` : ""}
-      <div class="layer-chips" id="layerChips">
-        ${LAYER_CHIPS.map(([k, label]) =>
-          `<button data-layer="${k}" class="on">${label}</button>`).join("")}
+    <div class="stage-shell">
+      <div class="stage" id="stage">
+        <canvas id="boardCanvas"></canvas>
       </div>
-      <div class="scan-chip" id="scanChip">正在扫描板子…</div>
-      <div class="zoom-btns">
-        <button id="zoomIn" title="放大">＋</button>
-        <button id="zoomOut" title="缩小">－</button>
-        <button id="zoomFit" title="适配">⛶</button>
+      <div class="stage-toolbar" aria-label="预览控制">
+        ${report.board.hasAssembly ? `<div class="view-toggle" id="viewToggle"><button data-view="assembled" class="active">装配图</button><button data-view="bare">裸板图</button></div>` : ""}
+        <div class="layer-chips" id="layerChips">
+          ${LAYER_CHIPS.map(([k, label]) =>
+            `<button data-layer="${k}" class="on">${label}</button>`).join("")}
+        </div>
+        <div class="scan-chip" id="scanChip">正在扫描板子…</div>
+        <div class="zoom-btns">
+          <button id="zoomIn" title="放大">＋</button>
+          <button id="zoomOut" title="缩小">－</button>
+          <button id="zoomFit" title="适配">适配</button>
+        </div>
       </div>
     </div>
     <div class="score-glass">
@@ -2256,6 +2090,13 @@ function render(report, sourceName, opts={}){
           <span class="chip info">信息 ${counts.info}</span>
         </div>
       </div>
+    </div>
+    <div class="summary-stats" aria-label="关键指标">
+      <div class="summary-stat"><span>层数</span><b>${report.layerCount ? `${report.layerCount} 层` : "未识别"}</b></div>
+      <div class="summary-stat"><span>板子尺寸</span><b>${report.boardSize ? `${report.boardSize[0]}×${report.boardSize[1]} mm` : "未识别"}</b></div>
+      <div class="summary-stat"><span>最小孔径</span><b>${statHole}</b></div>
+      <div class="summary-stat"><span>最小线宽</span><b>${statTrace}</b></div>
+      <div class="summary-stat"><span>免费打样范围</span><b class="${statFree.ok ? "ok" : ""}">${statFree.known ? (statFree.ok ? "范围内" : "需确认") : "无法判断"}</b></div>
     </div>
     ${comparisonMarkup(report)}
     <div id="freeResult" class="eligibility"></div>
@@ -2275,10 +2116,10 @@ function render(report, sourceName, opts={}){
       </div>
     </div>
     ${report.bomSearchRows && report.bomSearchRows.length ? `<div class="bom-links"><h4>BOM 缺立创编号 · 搜索参考</h4><ul>${report.bomSearchRows.slice(0,30).map(row => `<li><span>${esc(row.designator)} · ${esc(row.value || "未填型号")} ${row.footprint ? `· ${esc(row.footprint)}` : ""}</span> <a href="https://so.szlcsc.com/global.html?k=${encodeURIComponent(row.query)}" target="_blank" rel="noreferrer">搜索参考 ↗</a></li>`).join("")}</ul>${report.bomSearchRows.length > 30 ? `<p class="meta">其余 ${report.bomSearchRows.length - 30} 行请在 BOM 中搜索。</p>` : ""}</div>` : ""}
-    ${report.board.hasAssembly ? `<div class="assembly-tools"><h3>焊接找位号助手</h3><p>输入位号即可在板上高亮并自动定位。点击表格行也能找器件。极性器件和 IC 请在嘉立创 SMT 预览核对 1 脚/极性。</p><div class="finder-row"><input id="finderInput" placeholder="搜索位号，例如 R37 / U1" autocomplete="off"><button class="btn-ghost" id="finderClear">清除</button></div><div id="finderResults" class="component-results"></div><div id="finderInfo" class="component-info"></div><div class="assembly-progress" id="assemblyProgress"></div><table class="component-table"><thead><tr><th>位号</th><th>值</th><th>封装</th><th>位置</th></tr></thead><tbody>${report.board.components.map(c=>`<tr data-ref="${esc(c.designator)}"><td>${esc(c.designator)} ${polarizedComponent(c)?`<span class="polar">⚠注意方向</span>`:""}</td><td>${esc(c.value||"")}</td><td>${esc(c.footprint||"")}</td><td>${Number(c.x).toFixed(2)}, ${Number(c.y).toFixed(2)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${report.board.hasAssembly ? `<div class="assembly-tools"><h3>焊接找位号助手</h3><p>输入位号即可在板上高亮并自动定位。点击表格行也能找器件。极性器件和 IC 请在嘉立创 SMT 预览核对 1 脚/极性。</p><div class="finder-row"><input id="finderInput" placeholder="搜索位号，例如 R37 / U1" autocomplete="off"><button class="btn-ghost" id="finderClear">清除</button></div><div id="finderResults" class="component-results"></div><div id="finderInfo" class="component-info"></div><div class="assembly-progress" id="assemblyProgress"></div><table class="component-table"><thead><tr><th>位号</th><th>值</th><th>封装</th><th>位置</th></tr></thead><tbody>${report.board.components.map(c=>`<tr data-ref="${esc(c.designator)}"><td>${esc(c.designator)} ${polarizedComponent(c)?`<span class="polar">注意方向</span>`:""}</td><td>${esc(c.value||"")}</td><td>${esc(c.footprint||"")}</td><td>${Number(c.x).toFixed(2)}, ${Number(c.y).toFixed(2)}</td></tr>`).join("")}</tbody></table></div>` : ""}
     <div class="panel-tools"><h3>自动拼板生成器</h3><p>矩形板支持 1–10 行列。拼板后免费打样券通常不适用，可能收拼板费，以嘉立创下单页为准。生成后务必在嘉立创预览确认。</p><div class="panel-row"><label>列 <input id="panelCols" type="number" min="1" max="10" value="2"></label><label>行 <input id="panelRows" type="number" min="1" max="10" value="2"></label><label>间距(mm) <input id="panelGap" type="number" min="0" step="0.1" value="2"></label><select id="panelStyle"><option value="mousebite">邮票孔 mouse-bite</option><option value="vcut">V-cut</option></select><button class="btn-primary" id="panelDownload">生成并下载 ZIP</button></div><div class="panel-preview"><canvas id="panelCanvas"></canvas></div><div id="panelNote" class="panel-warning"></div></div>
     ${report.silkPadHits && report.silkPadHits.length ? `<div class="panel-warning"><b>丝印压焊盘检测</b>：发现 ${report.silkPadHits.length} 处同面重叠。新手看这里：丝印油墨盖焊盘会影响焊接/贴片可靠性。移动丝印，或在 EDA 开启丝印避让设置。</div>` : ""}
-    ${report.polarized && report.polarized.length ? `<div class="panel-warning"><b>贴片方向风险清单</b><ul>${report.polarized.map(c=>`<li style="display:block;padding:3px 0;border:0"><b>${esc(c.designator)}</b> · ${esc(c.value||c.type||"")} · ${esc(c.footprint||"")}　⚠ 极性/1脚方向需在嘉立创 SMT 预览核对</li>`).join("")}</ul></div>` : ""}
+    ${report.polarized && report.polarized.length ? `<div class="panel-warning"><b>贴片方向风险清单</b><ul>${report.polarized.map(c=>`<li style="display:block;padding:3px 0;border:0"><b>${esc(c.designator)}</b> · ${esc(c.value||c.type||"")} · ${esc(c.footprint||"")}　注意：极性/1脚需在嘉立创 SMT 预览核对</li>`).join("")}</ul></div>` : ""}
     <div class="order-pack"><h3>下单包整理下载</h3><p>本地生成一个易读的 ZIP。Gerber 原包会原样保留并改成清晰文件名，BOM/CPL 单独列出，附带下单说明和问题摘要。</p><div class="pack-meta">隐私提示：只在浏览器内打包，文件不会上传。</div><button class="btn-primary" id="packBtn">下载下单包 ZIP</button></div>
     <div id="smtHint" class="privacy-note"></div>
     <div class="result-actions">
@@ -2336,14 +2177,14 @@ function render(report, sourceName, opts={}){
      `费用仅为粗略区间，估算，以嘉立创下单页实时报价为准。`,
      "下单前：确认层数/尺寸、板框闭合、钻孔文件、BOM+CPL（贴片）、数量留出备件",
      "jlc-preflight 本地检查 · 文件未上传",
-     "https://zitai030302-tech.github.io/jlc-preflight/"].join("\n"), "已复制 ✓");
+     "https://zitai030302-tech.github.io/jlc-preflight/"].join("\n"), "已复制");
   const clBtn = document.getElementById("copyChecklistBtn");
   clBtn.dataset.label = clBtn.textContent;
   clBtn.onclick = () => copyText(clBtn,
     ["嘉立创下单参数清单（jlc-preflight 推算）",
      ...report.checklist.map(it =>
        `- ${it.item}：${it.value}${it.note ? `（${it.note}）` : ""}`)].join("\n"),
-    "已复制 ✓");
+    "已复制");
   document.getElementById("printChecklistBtn").onclick = () => window.print();
   const packBtn = document.getElementById("packBtn");
   if (packBtn) packBtn.onclick = () => triggerDownload(buildOrderPackage(report), "jlc-preflight-下单包.zip");
@@ -2494,8 +2335,8 @@ function setupFinder(report){
   const input=document.getElementById("finderInput"), results=document.getElementById("finderResults"), info=document.getElementById("finderInfo"), progress=document.getElementById("assemblyProgress");
   let checked={}; try{checked=JSON.parse(localStorage.getItem("jlc-preflight-assembly-checks")||"{}")}catch{}
   const comps=report.board.components||[];
-  const select=c=>{ preview.selected=new Set([String(c.designator).toUpperCase()]); const stage=document.getElementById("stage"), rect=stage.getBoundingClientRect(), bb=boardBBox(report.board), zoom=Math.min(26,Math.max(7,Math.min(rect.width,rect.height)/Math.max(c.w||3,c.h||3)*.72)); preview.view={scale:zoom,ox:rect.width/2-(c.x-bb[0])*zoom,oy:rect.height/2-(bb[3]-c.y)*zoom}; preview.userView=true; preview.redraw(); document.querySelectorAll(".component-table tr").forEach(tr=>tr.classList.toggle("selected",tr.dataset.ref.toUpperCase()===String(c.designator).toUpperCase())); info.style.display="block"; info.innerHTML=`<b>${esc(c.designator)}</b> · ${esc(c.value||"未填型号")} · ${esc(c.footprint||"封装未知")}<br>位置 ${Number(c.x).toFixed(2)}, ${Number(c.y).toFixed(2)} mm · 旋转 ${Number(c.rotation||0).toFixed(1)}° · ${c.layer==="bottom"?"底层":"顶层"}${polarizedComponent(c)?"<br><span class='polar'>⚠ 注意方向：极性/1脚需在嘉立创 SMT 预览核对</span>":""}`; };
-  const renderList=()=>{const q=input.value.trim().toUpperCase(); const found=comps.filter(c=>String(c.designator).toUpperCase().includes(q)).slice(0,30); results.innerHTML=found.map(c=>`<button data-ref="${esc(c.designator)}">${esc(c.designator)}${polarizedComponent(c)?" ⚠":""}</button>`).join(""); results.querySelectorAll("button").forEach(b=>b.onclick=()=>{const c=comps.find(x=>String(x.designator).toUpperCase()===b.dataset.ref.toUpperCase()); if(c)select(c);});};
+  const select=c=>{ preview.selected=new Set([String(c.designator).toUpperCase()]); const stage=document.getElementById("stage"), rect=stage.getBoundingClientRect(), bb=boardBBox(report.board), zoom=Math.min(26,Math.max(7,Math.min(rect.width,rect.height)/Math.max(c.w||3,c.h||3)*.72)); preview.view={scale:zoom,ox:rect.width/2-(c.x-bb[0])*zoom,oy:rect.height/2-(bb[3]-c.y)*zoom}; preview.userView=true; preview.redraw(); document.querySelectorAll(".component-table tr").forEach(tr=>tr.classList.toggle("selected",tr.dataset.ref.toUpperCase()===String(c.designator).toUpperCase())); info.style.display="block"; info.innerHTML=`<b>${esc(c.designator)}</b> · ${esc(c.value||"未填型号")} · ${esc(c.footprint||"封装未知")}<br>位置 ${Number(c.x).toFixed(2)}, ${Number(c.y).toFixed(2)} mm · 旋转 ${Number(c.rotation||0).toFixed(1)}° · ${c.layer==="bottom"?"底层":"顶层"}${polarizedComponent(c)?"<br><span class='polar'>注意方向：极性/1脚需在嘉立创 SMT 预览核对</span>":""}`; };
+  const renderList=()=>{const q=input.value.trim().toUpperCase(); const found=comps.filter(c=>String(c.designator).toUpperCase().includes(q)).slice(0,30); results.innerHTML=found.map(c=>`<button data-ref="${esc(c.designator)}">${esc(c.designator)}${polarizedComponent(c)?" ":""}</button>`).join(""); results.querySelectorAll("button").forEach(b=>b.onclick=()=>{const c=comps.find(x=>String(x.designator).toUpperCase()===b.dataset.ref.toUpperCase()); if(c)select(c);});};
   const groups=new Map(); comps.forEach(c=>{const k=`${c.value||"未填型号"} · ${c.footprint||"封装未知"}`;(groups.get(k)||groups.set(k,[]).get(k)).push(c);});
   const groupEl=document.createElement("div"); groupEl.className="finding-help"; groupEl.innerHTML="<b>按值+封装分组</b>　"+[...groups].map(([k,v])=>`${esc(k)}（${v.length}：${v.map(c=>esc(c.designator)).join(", ")}）`).join("　"); progress.parentNode.insertBefore(groupEl,progress.nextSibling);
   const updateProgress=()=>{const n=Object.values(checked).filter(Boolean).length; progress.textContent=`焊接清单：${n}/${comps.length} 已完成（勾选状态只保存在本机）`;};
@@ -2511,13 +2352,13 @@ function setupPanel(report){
   const draw=()=>{const v=vals(),ctx=cv.getContext("2d"),w=cv.clientWidth||600,h=cv.clientHeight||190,d=devicePixelRatio||1;cv.width=w*d;cv.height=h*d;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);const bb=boardBBox(report.board),bw=bb[2]-bb[0],bh=bb[3]-bb[1],pw=v.c*bw+(v.c-1)*v.g,ph=v.r*bh+(v.r-1)*v.g,sc=Math.min((w-24)/pw,(h-24)/ph),ox=(w-pw*sc)/2,oy=(h-ph*sc)/2;
     const top=(report.board.gerbers||[]).filter(g=>g.layer==="top_copper"||g.layer==="top_silk");
     for(let y=0;y<v.r;y++)for(let x=0;x<v.c;x++){const bx=ox+x*(bw+v.g)*sc,by=oy+(ph-(y*(bh+v.g))-bh)*sc;
-      ctx.fillStyle="#175c3e";ctx.fillRect(bx,by,bw*sc,bh*sc);ctx.strokeStyle="#9de7bd";ctx.lineWidth=1;ctx.strokeRect(bx,by,bw*sc,bh*sc);
+      ctx.fillStyle="#2b433a";ctx.fillRect(bx,by,bw*sc,bh*sc);ctx.strokeStyle="rgba(180,201,190,.38)";ctx.lineWidth=1;ctx.strokeRect(bx,by,bw*sc,bh*sc);
       ctx.save();ctx.beginPath();ctx.rect(bx,by,bw*sc,bh*sc);ctx.clip();
-      for(const g of top){ctx.strokeStyle=g.layer==="top_silk"?"rgba(255,255,255,.55)":"rgba(94,234,168,.5)";ctx.fillStyle=g.layer==="top_silk"?"rgba(255,255,255,.6)":"rgba(251,191,36,.85)";
+      for(const g of top){ctx.strokeStyle=g.layer==="top_silk"?"rgba(255,255,255,.48)":"rgba(139,164,148,.48)";ctx.fillStyle=g.layer==="top_silk"?"rgba(255,255,255,.52)":"rgba(161,137,80,.68)";
         for(const it of (g.geometry||[])){if(it.t==="seg"){ctx.lineWidth=Math.max(.5,(it.w||.15)*sc);ctx.beginPath();ctx.moveTo(bx+(it.x1-bb[0])*sc,by+(bb[3]-it.y1)*sc);ctx.lineTo(bx+(it.x2-bb[0])*sc,by+(bb[3]-it.y2)*sc);ctx.stroke();}
           else if(it.t==="flash"){ctx.fillRect(bx+(it.x-bb[0]-it.w/2)*sc,by+(bb[3]-it.y-it.h/2)*sc,Math.max(1,it.w*sc),Math.max(1,it.h*sc));}}}
       ctx.restore();}
-    ctx.strokeStyle=v.s==="vcut"?"#f87171":"#fbbf24";ctx.fillStyle="#0b1220";ctx.setLineDash(v.s==="vcut"?[5,4]:[]);
+    ctx.strokeStyle=v.s==="vcut"?"#d97878":"#a9945a";ctx.fillStyle="#111315";ctx.setLineDash(v.s==="vcut"?[5,4]:[]);
     if(v.s==="vcut"){for(let x=1;x<v.c;x++){const lx=ox+(x*bw+(x-0.5)*v.g)*sc;ctx.beginPath();ctx.moveTo(lx,oy);ctx.lineTo(lx,oy+ph*sc);ctx.stroke();}for(let y=1;y<v.r;y++){const ly=oy+(y*bh+(y-0.5)*v.g)*sc;ctx.beginPath();ctx.moveTo(ox,ly);ctx.lineTo(ox+pw*sc,ly);ctx.stroke();}}
     else{for(let x=1;x<v.c;x++)for(let y=0;y<v.r;y++){const cx=ox+(x*bw+(x-0.5)*v.g)*sc,cy=oy+(ph-(y*(bh+v.g))-bh/2)*sc;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.arc(cx,cy+i*2.2*sc,Math.max(1,.25*sc),0,7);ctx.fill();ctx.stroke();}}
       for(let y=1;y<v.r;y++)for(let x=0;x<v.c;x++){const cx=ox+(x*(bw+v.g)+bw/2)*sc,cy=oy+(ph-(y*bh+(y-0.5)*v.g))*sc;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.arc(cx+i*2.2*sc,cy,Math.max(1,.25*sc),0,7);ctx.fill();ctx.stroke();}}}
@@ -2538,26 +2379,18 @@ function exportPosterDataUrl(){
   cv.width = W; cv.height = H;
   const ctx = cv.getContext("2d");
   const font = (w, s) => `${w} ${s}px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif`;
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, "#0a1a3d"); bg.addColorStop(0.6, "#071230");
-  bg.addColorStop(1, "#04101f");
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "rgba(120,170,255,.10)"; ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let x = 0; x < W; x += 36){ ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-  for (let y = 0; y < H; y += 36){ ctx.moveTo(0, y); ctx.lineTo(W, y); }
-  ctx.stroke();
+  ctx.fillStyle = "#0a0a0b"; ctx.fillRect(0, 0, W, H);
   ctx.font = font(800, 46); ctx.fillStyle = "#ffffff";
   ctx.fillText("嘉立创打板前检查", 64, 92);
-  ctx.font = font(600, 27); ctx.fillStyle = "#7ee2a8";
+  ctx.font = font(600, 27); ctx.fillStyle = "#7dd3b2";
   ctx.fillText("jlc-preflight · 本地检查，文件不上传", 64, 138);
   /* board */
   const boardRect = {x:54, y:176, w:W-108, h:618};
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(boardRect.x, boardRect.y, boardRect.w, boardRect.h, 26);
-  ctx.fillStyle = "rgba(5,15,36,.72)"; ctx.fill();
-  ctx.strokeStyle = "rgba(120,170,255,.35)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.025)"; ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = 2; ctx.stroke();
   ctx.clip();
   drawBoard(ctx, boardRect, r.board, null,
             {time: 400, padRatio: 0.055, assembled: !!r.board.hasAssembly});
@@ -2568,30 +2401,31 @@ function exportPosterDataUrl(){
   const scoreText = String(r.score);
   ctx.fillText(scoreText, 64, 938);
   const scoreW = ctx.measureText(scoreText).width;
-  ctx.font = font(600, 42); ctx.fillStyle = "#8ea6c9";
+  ctx.font = font(600, 42); ctx.fillStyle = "#8b8b94";
   ctx.fillText("/100", 64 + scoreW + 16, 938);
   ctx.font = font(800, 46); ctx.fillStyle = "#ffffff";
   ctx.fillText(truncate(ctx, r.grade, W - 128), 64, 1002);
-  ctx.font = font(400, 29); ctx.fillStyle = "#b9cbe8";
+  ctx.font = font(400, 29); ctx.fillStyle = "#a1a1aa";
   const meta = [lastName, r.layerCount ? r.layerCount + " 层" : "",
     r.boardSize ? `约 ${r.boardSize[0]}×${r.boardSize[1]} mm` : "",
     r.drillSummary ? r.drillSummary.holes + " 个孔" : ""]
     .filter(Boolean).join(" · ");
   ctx.fillText(truncate(ctx, meta, W - 128), 64, 1050);
   /* top issues */
-  const shown = r.findings.filter(f => f.level !== "info").slice(0, 4);
-  const icon = {fail:"✕", warn:"!", pass:"✓"};
-  const iconColor = {fail:"#f87171", warn:"#fbbf24", pass:"#4ade80"};
+  const sevOrder = {fail:0, warn:1, pass:2};
+  const shown = r.findings.filter(f => f.level !== "info")
+    .slice().sort((a,b) => sevOrder[a.level] - sevOrder[b.level]).slice(0, 3);
+  const iconColor = {fail:"#d97878", warn:"#b49a61", pass:"#7dd3b2"};
   let y = 1114;
   ctx.font = font(400, 30);
   for (const f of shown){
     ctx.fillStyle = iconColor[f.level];
-    ctx.fillText(icon[f.level], 64, y);
+    ctx.beginPath(); ctx.arc(75, y - 9, 6, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#e5edfb";
     ctx.fillText(truncate(ctx, `[${f.cat}] ${f.title}`, W - 128 - 48), 112, y);
     y += 44;
   }
-  ctx.font = font(400, 24); ctx.fillStyle = "#8ea6c9";
+  ctx.font = font(400, 24); ctx.fillStyle = "#8b8b94";
   ctx.fillText("演示：zitai030302-tech.github.io/jlc-preflight", 64, H - 58);
   ctx.fillText("开源 MIT · 非嘉立创官方工具，最终以工程审核为准", 64, H - 24);
   return cv.toDataURL("image/png");
