@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jlc-preflight"
-version = "0.6.0"
+version = "0.7.0"
 description = "Local-first JLCPCB （嘉立创） pre-order checker for Gerber/BOM/CPL files"
 readme = "README.md"
 license = { text = "MIT" }

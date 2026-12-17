@@ -192,12 +192,39 @@ def component_statistics(bom: Any = None, cpl: Any = None) -> dict[str, Any]:
                 b.get("footprint", ""), b.get("value", ""), des),
                 "footprint": b.get("footprint", ""), "value": b.get("value", ""),
                 "layer": ""})
+    # Orientation is deliberately a review list. A Gerber/CPL export does
+    # not contain enough information to rotate a part safely, so only flag
+    # references that should be checked in the SMT preview.
+    orientation_risks: list[dict[str, str]] = []
+    for r in records:
+        des = str(r.get("designator", ""))
+        blob = " ".join(str(r.get(k, "")) for k in ("type", "value", "footprint", "designator"))
+        kind = str(r.get("type", ""))
+        reason = ""
+        if re.match(r"^[dD]\d", des) or kind == "led" or re.search(
+                r"(?:diode|二极管|稳压|zener|led|发光|指示|tvs|esd)", blob, re.I):
+            reason = "二极管/LED 极性方向（阴极/阳极）需核对"
+        elif kind == "electrolytic" or re.search(
+                r"(?:electrolytic|电解|钽|tantalum|polar)", blob, re.I):
+            reason = "电解/钽电容有极性，正负方向需核对"
+        elif re.match(r"^[uU]\d", des) or kind in ("qfn", "qfp", "soic", "sot", "usb", "sensor"):
+            reason = "IC/模块 1 脚方向需核对"
+        if reason:
+            orientation_risks.append({"designator": des, "reason": reason,
+                                      "value": str(r.get("value", "")),
+                                      "footprint": str(r.get("footprint", "")),
+                                      "layer": str(r.get("layer", ""))})
+            r["orientation_risk"] = True
+            r["orientation_reason"] = reason
+        else:
+            r["orientation_risk"] = False
     counts = Counter(r["type"] for r in records)
     bottom = sum(1 for r in records if str(r.get("layer", "")).lower() in
                  ("b", "bot", "bottom", "底层", "反面") or "bottom" in str(r.get("layer", "")).lower())
     return {"total": len(records), "placed": len(placements), "bottom": bottom,
             "counts": {k: counts.get(k, 0) for k in COMPONENT_TYPES if counts.get(k, 0)},
-            "records": records}
+            "records": records, "orientation_risks": orientation_risks,
+            "polarized": orientation_risks}
 
 
 def estimate_price(board_size_mm: tuple[float, float] | list[float] | None,

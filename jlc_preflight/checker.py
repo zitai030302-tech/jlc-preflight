@@ -159,6 +159,9 @@ class Report:
     free_prototype: dict = field(default_factory=dict)
     assembly: dict = field(default_factory=dict)
     price_estimate: dict = field(default_factory=dict)
+    # Conservative geometry check for silkscreen ink crossing copper pads.
+    # Kept separately so the web renderer can draw toggleable markers.
+    silkscreen_over_pad: dict = field(default_factory=dict)
 
     def add(self, level: str, category: str, title: str, detail: str = "",
             fix: str = ""):
@@ -166,7 +169,12 @@ class Report:
 
     @property
     def score(self) -> int:
-        return max(0, 100 - sum(DEDUCTIONS[f.level] for f in self.findings))
+        # Silkscreen-over-pad is advisory. The lightweight geometry model
+        # cannot reliably distinguish a reference label from every artwork
+        # annotation, so it is reported without changing the headline score.
+        return max(0, 100 - sum(
+            DEDUCTIONS[f.level] for f in self.findings
+            if f.category != "DFM"))
 
     @property
     def grade(self) -> str:
@@ -208,6 +216,11 @@ class Report:
             "order_checklist": self.order_checklist,
             "free_prototype": self.free_prototype,
             "assembly": self.assembly,
+            "orientation_risks": (self.assembly.get("orientation_risks", [])
+                                  if self.assembly else []),
+            "polarized": (self.assembly.get("polarized", [])
+                           if self.assembly else []),
+            "silkscreen_over_pad": self.silkscreen_over_pad,
             "price_estimate": self.price_estimate,
             "bom": None if not self.bom else {
                 "filename": self.bom.filename,
@@ -374,6 +387,7 @@ def run_check(path: str, bom_path: str | None = None,
     if report.bom and report.cpl:
         _check_bom_cpl_cross(report)
     _check_edge_clearance(report, gerbers)
+    _check_silkscreen_over_pad(report, gerbers)
     report.free_prototype = free_prototype_eligibility(
         report.board_size_mm, report.layer_count)
     report.assembly = component_statistics(report.bom, report.cpl)
@@ -423,6 +437,11 @@ def write_order_package(output_path: str, source_path: str,
                      (("（" + item["note"] + "）") if item.get("note") else "")
                      for item in report.order_checklist)
     lines.extend(["", "下单前必改：" + ("、".join(report.summary()["下单前必改"]) or "无")])
+    risks = report.assembly.get("orientation_risks", []) if report.assembly else []
+    if risks:
+        lines.extend(["", "贴片方向风险清单（不做自动旋转纠正，请在嘉立创 SMT 预览核对）："])
+        lines.extend(f"- ⚠ {x.get('designator', '')}：{x.get('reason', '')}" for x in risks)
+        lines.append("极性/1脚方向以封装和 SMT 预览为准。")
     fp = report.free_prototype
     lines.extend(["", "免费打样资格（范围提示）：" +
                   {True: "在尺寸/层数范围内", False: "超出范围", None: "无法判断"}.get(fp.get("eligible"), "无法判断"),
@@ -849,6 +868,144 @@ def _check_edge_clearance(report: Report, gerbers: list[G.GerberInfo]):
                    fix="在 EDA 里检查板框线条首尾相连（立创EDA：板框层逐段看端点；KiCad：Edge.Cuts 闭合轮廓）。")
     elif seg_count >= 3:
         report.add(PASS, "板框", "板框轮廓闭合（粗检）")
+
+
+def _segment_intersects_rect(x1: float, y1: float, x2: float, y2: float,
+                             rect: tuple[float, float, float, float]) -> bool:
+    """Liang-Barsky segment/axis-aligned rectangle intersection."""
+    xmin, ymin, xmax, ymax = rect
+    dx, dy = x2 - x1, y2 - y1
+    p = (-dx, dx, -dy, dy)
+    q = (x1 - xmin, xmax - x1, y1 - ymin, ymax - y1)
+    u0, u1 = 0.0, 1.0
+    for pi, qi in zip(p, q):
+        if abs(pi) < 1e-12:
+            if qi < 0:
+                return False
+            continue
+        t = qi / pi
+        if pi < 0:
+            if t > u1:
+                return False
+            u0 = max(u0, t)
+        else:
+            if t < u0:
+                return False
+            u1 = min(u1, t)
+    return u0 <= u1
+
+
+def _segment_point_distance(x1: float, y1: float, x2: float, y2: float,
+                            px: float, py: float) -> float:
+    dx, dy = x2 - x1, y2 - y1
+    if abs(dx) < 1e-12 and abs(dy) < 1e-12:
+        return ((px - x1) ** 2 + (py - y1) ** 2) ** 0.5
+    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) /
+                     (dx * dx + dy * dy)))
+    qx, qy = x1 + t * dx, y1 + t * dy
+    return ((px - qx) ** 2 + (py - qy) ** 2) ** 0.5
+
+
+def detect_silkscreen_over_pad(gerbers: list[G.GerberInfo]) -> dict:
+    """Find conservative top/bottom silkscreen ink/copper-pad crossings.
+
+    Copper traces are intentionally excluded. Only pad flashes are checked,
+    which avoids flagging labels that cross a routed track.  A line is
+    expanded by half its parsed aperture width and a flash by its nominal
+    rectangle. Geometry is approximate because Gerber macros and arcs are
+    represented by the shared lightweight parser.
+    """
+    by_layer: dict[str, list[G.GerberInfo]] = {}
+    for g in gerbers:
+        by_layer.setdefault(g.layer, []).append(g)
+    found: list[dict[str, float | str]] = []
+    pairs = ((G.TOP_SILK, G.TOP_CU, "top"), (G.BOT_SILK, G.BOT_CU, "bottom"))
+    # Require a visible 0.10 mm penetration. This keeps deliberate outlines
+    # around mounting holes from becoming false positives while still catching
+    # text/strokes that actually sit on a pad.
+    tol = 0.10
+    for silk_kind, cu_kind, side in pairs:
+        silks = by_layer.get(silk_kind, [])
+        coppers = by_layer.get(cu_kind, [])
+        if not silks or not coppers:
+            continue
+        pads: list[tuple[float, float, float, float, str]] = []
+        for cu in coppers:
+            for item in cu.geometry:
+                if item and item[0] == "flash":
+                    _, x, y, w, h, _shape = item
+                    # Keep a minimum parsed size for old Gerbers that omit
+                    # aperture dimensions, but do not invent a large pad.
+                    w, h = max(float(w), 0.01), max(float(h), 0.01)
+                    pads.append((float(x) - w / 2, float(y) - h / 2,
+                                 float(x) + w / 2, float(y) + h / 2,
+                                 str(_shape).upper()))
+        for silk in silks:
+            for item in silk.geometry:
+                if not item:
+                    continue
+                if item[0] == "flash":
+                    _, x, y, w, h, _shape = item
+                    ink = (float(x) - float(w) / 2, float(y) - float(h) / 2,
+                           float(x) + float(w) / 2, float(y) + float(h) / 2)
+                    for p in pads:
+                        if (min(ink[2], p[2]) - max(ink[0], p[0]) >= tol and
+                                min(ink[3], p[3]) - max(ink[1], p[1]) >= tol):
+                            found.append({"side": side, "x": float(x), "y": float(y)})
+                            break
+                elif item[0] == "seg":
+                    _, x1, y1, x2, y2, width = item
+                    half = max(float(width) / 2, 0.01) + tol
+                    for p in pads:
+                        cx, cy = (p[0] + p[2]) / 2, (p[1] + p[3]) / 2
+                        # Flag only a clear crossing near the pad centre.
+                        # This intentionally misses grazing strokes and keeps
+                        # decorative component outlines from false positives.
+                        centre_limit = min(0.05, max(0.01, 0.25 * min(p[2] - p[0], p[3] - p[1]) - half))
+                        crossed = _segment_point_distance(
+                            float(x1), float(y1), float(x2), float(y2), cx, cy) <= centre_limit
+                        if crossed:
+                            found.append({"side": side,
+                                          "x": round((float(x1) + float(x2)) / 2, 4),
+                                          "y": round((float(y1) + float(y2)) / 2, 4)})
+                            break
+                elif item[0] == "region":
+                    pts = item[1]
+                    if not pts:
+                        continue
+                    ink = (min(p[0] for p in pts), min(p[1] for p in pts),
+                           max(p[0] for p in pts), max(p[1] for p in pts))
+                    for p in pads:
+                        if (min(ink[2], p[2]) - max(ink[0], p[0]) >= tol and
+                                min(ink[3], p[3]) - max(ink[1], p[1]) >= tol):
+                            found.append({"side": side,
+                                          "x": round((ink[0] + ink[2]) / 2, 4),
+                                          "y": round((ink[1] + ink[3]) / 2, 4)})
+                            break
+    # Multiple silk strokes commonly form one character. Keep markers useful
+    # by de-duplicating nearby hits while preserving the count of locations.
+    unique: list[dict] = []
+    for hit in found:
+        if not any(hit["side"] == old["side"] and
+                   abs(float(hit["x"]) - float(old["x"])) < 0.1 and
+                   abs(float(hit["y"]) - float(old["y"])) < 0.1 for old in unique):
+            unique.append(hit)
+    return {"count": len(unique), "locations": unique,
+            "threshold_mm": tol, "sides": sorted({str(x["side"]) for x in unique})}
+
+
+def _check_silkscreen_over_pad(report: Report, gerbers: list[G.GerberInfo]):
+    result = detect_silkscreen_over_pad(gerbers)
+    report.silkscreen_over_pad = result
+    if not result.get("count"):
+        return
+    count = int(result["count"])
+    shown = "、".join(f"{x['side']}({x['x']:g},{x['y']:g})"
+                      for x in result.get("locations", [])[:6])
+    report.add(WARN, "DFM", f"丝印压到焊盘：约 {count} 处",
+               f"位置示例：{shown}。丝印油墨盖住焊盘会影响焊接/贴片可靠性；"
+               "这是保守的几何粗检，仍需在 EDA 和嘉立创预览确认。",
+               fix="移动丝印文字/外框，或在 EDA 开启丝印避让焊盘（silkscreen clearance）后重新导出。")
 
 
 def _build_order_checklist(report: Report,

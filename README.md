@@ -2,7 +2,9 @@
 
 面向国内大学生和研究生的 Gerber 下单前检查工具。把课程作业、电赛或毕设的压缩包拖进来，**下单前 10 秒**看懂板子预览，再查图层、板框、钻孔、线宽、BOM 和坐标文件。生成 0–100 分报告卡（必改/警告分开列、每条用新手能看懂的话说明「这是什么、为什么会被打回、怎么改、改完怎么验证」），外加照着嘉立创下单页选的**下单参数清单**。
 
-v0.6.0 将预览升级为「装配图」：根据 CPL 坐标与 BOM 封装在 PCB 上绘制 MCU、阻容、晶振、USB-C、排针、按键等估算器件体，带阴影、边缘高光和丝印标记，更适合课程群或小红书截图。仍可切换「裸板图」，检查后可在浏览器本地整理下载 Gerber、BOM、CPL 下单包。报告会给缺少立创编号的 BOM 行生成搜索参考链接，并提示 CPL 坐标是否跑出板框。海报式报告 PNG（1080×1350）优先导出装配图。
+v0.7.0 重点解决学生最容易卡住的麻烦事：自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊盘粗检、贴片方向风险清单和下单包说明。仍可切换「裸板图/装配图」，文件只在本地处理。拼板结果必须在嘉立创预览确认，V-cut 需要直线贯穿切割规则，异形板按包围盒处理，装配图只是示意。
+
+**解决麻烦事**：拼板生成、焊接找位号、丝印压焊盘、下单包和免费打样范围提醒。
 
 **隐私优先：全部本地运行，文件不上传任何服务器。** 网页版是一个单文件 HTML，断网双击就能用；CLI 版纯 Python 标准库，零依赖。
 
@@ -25,6 +27,8 @@ v0.6.0 将预览升级为「装配图」：根据 CPL 坐标与 BOM 封装在 PC
 | BOM | 位号/数量/封装/立创编号列；缺编号清单、数量与位号个数不一致、位号重复（CSV/XLSX，中英文表头） |
 | CPL 坐标 | 位号/坐标/角度/层四要素；顶底层分布；缺角度；坐标跑出板框提醒（常见原点/单位错误） |
 | BOM×CPL | 两边位号互查：坐标有 BOM 没有（必改）、BOM 有坐标没有（警告） |
+| DFM 粗检 | 顶/底层丝印与铜箔焊盘的保守几何重叠提示，位置在预览标记 |
+| 实用工具 | 自动拼板、焊接找位号、按值+封装分组的焊接清单、极性/IC 方向风险 |
 | 学生下单提示 | 免费打样尺寸/层数范围、优惠券提醒、SMT/手焊建议、5 片打样备件提示；缺立创编号给出立创商城搜索参考 |
 
 评分：100 分起，必改项每项 −15，警告每项 −5。≥90 优秀可直接下单，75–89 基本可下单，60–74 建议修改，<60 先修问题。
@@ -66,6 +70,7 @@ v0.6.0 将预览升级为「装配图」：根据 CPL 坐标与 BOM 封装在 PC
 python -m jlc_preflight check your-board.zip
 python -m jlc_preflight check your-board.zip --bom bom.csv --cpl cpl.csv
 python -m jlc_preflight check ./gerber-folder --html report.html
+python -m jlc_preflight panel your-board.zip --panel 2x2 --panel-gap 2 --panel-style mousebite -o panel.zip
 python -m jlc_preflight check your-board.zip --json   # 适合脚本/CI，有必改项时退出码为 1
 python -m jlc_preflight check your-board.zip --bom bom.csv --cpl cpl.csv --pack order-package.zip
 ```
@@ -95,9 +100,13 @@ python -m jlc_preflight check examples/sample_broken.zip \
 - 钻孔 0.15–6.3mm（2 层/多层）；0.1mm 微孔仅限 2–12 层且板厚 ≤1mm
 - 最小过孔 0.15mm 内径 / 0.25mm 外径
 - 最小板尺寸 3×3mm；最大约 560×460mm（HDI）
-- 丝印线宽 ≥0.15mm、字高 ≥1mm（v1 未自动测量丝印，见路线图）
+- 丝印线宽 ≥0.15mm、字高 ≥1mm（v0.7 只做丝印压焊盘保守粗检，线宽/字高仍未自动测量）
 
 注意：最细走线是按铜箔层最小圆形光圈的**估算**，区域填充、矩形光圈画的线测不到；板子尺寸按坐标范围推算，含线宽近似；**板子预览和装配图都是近似渲染**（装配图按封装估算示意，器件体尺寸/朝向可能与实物有差异；弧线按端点连线、光圈宏按外形框近似、元素超过约 6 万个时抽样），**铜到边/孔到边按板框包围盒估算**（异形板为近似值），所以这两项只给警告不给必改。费用区间同样是粗略估算，实际价格、SMT 贴装费和优惠券以嘉立创下单页实时报价及工程审核为准。它是下单前的快速体检，不替代 DFM 和工程审核。
+
+拼板限制也要提前说清楚：矩形板按板框尺寸阵列，异形板使用包围盒，邮票孔桥和 V-cut 线只是生成建议，嘉立创可能收拼板费且免费打样券通常不适用。V-cut 必须满足板厂的直线贯穿切割规则。生成 ZIP 后务必在嘉立创预览确认。
+
+阻焊开窗没有纳入自动结论。不同 EDA 导出的阻焊扩展和宏差异很大，当前版本选择不输出容易误报的“通过/失败”，请在 EDA 与嘉立创预览确认焊盘开窗。
 
 ## 常见问题
 
@@ -123,7 +132,9 @@ python -m jlc_preflight check examples/sample_broken.zip \
 - [x] 学生导出指南、新手词汇、免费打样范围和可复制群摘要（此前版本）
 - [x] 本地下单包 zip、缺立创编号搜索参考、CPL 越界提醒、上次报告对比（此前版本）
 - [ ] 丝印线宽/字高估算、阻焊开窗与焊盘对齐抽查
-- [ ] 拼板（panel）识别、邮票孔/V-CUT 提示
+- [x] 自动拼板 Gerber/钻孔生成（矩形板；异形板按包围盒）
+- [x] 焊接找位号、焊接清单与极性/IC 方向风险提示
+- [x] 丝印压焊盘保守粗检（不参与 v0.7 评分扣分）
 - [ ] 过孔内径/外径配对检查（钻孔 × 铜箔焊盘）
 - [ ] KiCad / Altium 插件式一键导出+检查
 - [ ] 英文 UI
@@ -138,7 +149,7 @@ python -m unittest discover -s tests -v
 
 ## English
 
-**jlc-preflight v0.6.0** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
+**jlc-preflight v0.7.0** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
 Drop in your Gerber zip (plus optional BOM / pick-and-place CSV) and get a rendered
 bare-board or assembled preview (component bodies estimated from BOM/CPL, problem holes circled in red) plus a 0–100 report card: layer
 completeness, board outline, drill sizes, minimum trace width estimate,

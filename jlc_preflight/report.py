@@ -61,6 +61,18 @@ def render_text(report: Report) -> str:
             lines.append("装配元件统计：" + "、".join(
                 f"{_COMPONENT_LABELS.get(k, k)} {v}" for k, v in counts.items()))
             lines.append("")
+        risks = report.assembly.get("orientation_risks", [])
+        if risks:
+            lines.append("贴片方向风险清单（请在嘉立创 SMT 预览逐项核对）")
+            for item in risks:
+                lines.append(f"    ⚠ {item.get('designator', '')}：{item.get('reason', '')}")
+            lines.append("    不自动修改旋转角度；极性/1脚方向需以封装和 SMT 预览为准。")
+            lines.append("")
+    if report.silkscreen_over_pad and report.silkscreen_over_pad.get("count"):
+        n = report.silkscreen_over_pad["count"]
+        lines.append(f"丝印压焊盘粗检：约 {n} 处（保守提示）")
+        lines.append("    新手看这里：丝印油墨盖焊盘会影响焊接/贴片可靠性。移动丝印，或在 EDA 开启丝印避让焊盘后重导出。")
+        lines.append("")
     if report.price_estimate:
         pe = report.price_estimate
         lines.append("费用估算（粗略区间）")
@@ -172,7 +184,17 @@ def render_html(report: Report) -> str:
     if report.assembly and report.assembly.get("counts"):
         bits = "、".join(f"{html.escape(_COMPONENT_LABELS.get(k, str(k)))} {v}"
                          for k, v in report.assembly["counts"].items())
-        assembly_html = f'<div class="checklist"><h3>装配元件统计</h3><div>{bits}</div></div>'
+        risk_html = ""
+        risks = report.assembly.get("orientation_risks", [])
+        if risks:
+            risk_html = '<h4>贴片方向风险清单（在嘉立创 SMT 预览核对）</h4><ul>' + ''.join(
+                f'<li>⚠ {html.escape(str(x.get("designator", "")))}：{html.escape(str(x.get("reason", "")))}</li>' for x in risks
+            ) + '</ul><div class="note">不自动修改旋转角度，极性/1脚方向需以封装和 SMT 预览为准。</div>'
+        assembly_html = f'<div class="checklist"><h3>装配元件统计</h3><div>{bits}</div>{risk_html}</div>'
+    silk_html = ""
+    if report.silkscreen_over_pad and report.silkscreen_over_pad.get("count"):
+        silk_html = (f'<div class="checklist"><h3>丝印压焊盘粗检：约 {report.silkscreen_over_pad["count"]} 处</h3>'
+                     '<div>新手看这里：丝印油墨盖焊盘会影响焊接/贴片可靠性。移动丝印，或在 EDA 开启丝印避让焊盘后重导出。</div></div>')
     price_html = ""
     if report.price_estimate:
         pe = report.price_estimate
@@ -203,7 +225,7 @@ def render_html(report: Report) -> str:
         f'<div class="meta">{html.escape(report.source)} · '
         f"{' · '.join(meta)}</div>\n"
         f"<ul>{''.join(rows)}</ul>\n"
-        f"{checklist_html}{bom_html}{free_html}{assembly_html}{price_html}\n"
+        f"{checklist_html}{bom_html}{free_html}{assembly_html}{silk_html}{price_html}\n"
         '<div class="foot">jlc-preflight 本地生成 · 文件未上传任何服务器 · '
         "非嘉立创官方工具，最终以嘉立创工程审核为准。</div>\n"
         "</div></body></html>"

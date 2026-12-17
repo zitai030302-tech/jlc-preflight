@@ -305,8 +305,8 @@ def _top_silk():
         body += _rect(10.7, cy - .7, 14.5, cy + .7)
         body += _silk_label_centered(f"CC{i}", 12.6, cy + .9, .52)
     # Receptacle body, contact marker and crystal can outline real parts.
-    body += _rect(1.0, 6.0, 8.0, 15.0)
-    body += _silk_label_centered("USB-C", 4.5, 5.2, .58)
+    body += _rect(1.6, 4.6, 12.0, 14.4)
+    body += _silk_label_centered("USB-C", 4.5, 3.6, .58)
     body += _rect(21.8, 29.1, 23.8, 30.9)
     body += _rect(26.2, 29.1, 28.2, 30.9)
     body += _rect(6.8, 34.15, 27.2, 37.8)

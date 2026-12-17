@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>嘉立创打板前检查 · jlc-preflight v0.6.0</title>
+<title>嘉立创打板前检查 · jlc-preflight v0.7.0</title>
 <meta name="description" content="把 Gerber 压缩包拖进来，下单前 10 秒查图层、板框、钻孔、线宽、BOM 与坐标文件，还能预览板子长什么样。全部本地运行，文件不上传。">
 <style>
   :root{--ink:#17202e;--muted:#667085;--line:#e6eaf0;--green:#16a34a;
@@ -153,6 +153,25 @@
   .estimate-card h3{margin:0 0 5px;color:var(--navy);font-size:16px}.estimate-card p{margin:4px 0;font-size:13px;line-height:1.65}.estimate-card strong{color:#92400e}
   .privacy-note{color:#315276;background:#eef6ff;border-radius:10px;padding:9px 12px;margin-top:10px}
   .finding-help{margin-top:7px;border-left:3px solid #bfdbfe;padding-left:10px;color:#53647d;font-size:12.5px}
+  .assembly-tools,.panel-tools{margin-top:18px;border:1px solid #c7d8ee;border-radius:16px;padding:16px 18px;background:linear-gradient(145deg,#f7fbff,#effcf7)}
+  .assembly-tools h3,.panel-tools h3{margin:0 0 5px;color:var(--navy);font-size:17px}
+  .assembly-tools p,.panel-tools p{margin:4px 0;color:#53647d;font-size:13px;line-height:1.6}
+  .finder-row,.panel-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .finder-row input,.panel-row input,.panel-row select{border:1px solid #b9cbe0;border-radius:8px;padding:8px 10px;font:inherit;background:#fff;min-width:90px}
+  .finder-row input{flex:1;min-width:180px}
+  .component-results{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+  .component-results button{padding:6px 9px;font-size:12px;background:#e8eef8;color:#29466c}
+  .component-results button.selected{background:#2563eb;color:#fff}
+  .component-info{margin-top:9px;padding:9px 11px;border-radius:10px;background:#fff;border:1px solid #dbe4f0;color:#334155;font-size:13px;line-height:1.6;display:none}
+  .component-table{width:100%;border-collapse:collapse;margin-top:9px;font-size:12.5px;background:#fff;border-radius:9px;overflow:hidden}
+  .component-table th,.component-table td{padding:6px 7px;border-bottom:1px solid #e5edf6;text-align:left}
+  .component-table th{color:#315276;background:#f1f6fc}
+  .component-table tr{cursor:pointer}.component-table tr:hover,.component-table tr.selected{background:#dbeafe}
+  .component-table .polar{color:#b45309;font-weight:800}
+  .assembly-progress{margin-top:8px;font-weight:700;color:#315276;font-size:13px}
+  .panel-preview{margin-top:10px;border-radius:10px;overflow:hidden;background:#06142c;height:190px;position:relative}
+  .panel-preview canvas{width:100%;height:100%;display:block}
+  .panel-warning{margin-top:8px;padding:9px 11px;border-radius:9px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:12.5px;line-height:1.55}
   .foot{color:#8ea6c9;font-size:12.5px;margin-top:26px;line-height:1.8;text-align:center}
   .foot a{color:#b9cbe8}
   @media (max-width:560px){
@@ -257,10 +276,10 @@
     </details>
     <details>
       <summary>反馈、版本与隐私</summary>
-      <div class="detail-body"><p>当前版本 <b>v0.6.0</b>。本版加入按 BOM/CPL 的装配图、费用估算区间、下单包整理下载、BOM 缺编号搜索参考、CPL 坐标越界提醒和本地改版对比。装配图为按封装估算的示意渲染，器件体尺寸和朝向可能与实物有差异。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9E%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。本地只保存分数、问题标题和时间，不保存设计文件。</p></div>
+      <div class="detail-body"><p>当前版本 <b>v0.7.0</b>。本版加入自动拼板（邮票孔/V-cut）、焊接找位号、焊接清单、丝印压焊盘粗检和贴片方向风险提示。拼板需在嘉立创预览确认，V-cut 规则以嘉立创下单页为准，异形板按包围盒处理；装配图为按封装估算的示意渲染，器件体尺寸和朝向可能与实物有差异。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9E%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。本地只保存分数、问题标题和时间，不保存设计文件。</p></div>
     </details>
   </section>
-  <p class="foot">jlc-preflight v0.6.0 · 开源本地工具 ·
+  <p class="foot">jlc-preflight v0.7.0 · 开源本地工具 ·
     <a href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a><br>
     非嘉立创官方工具，最终以嘉立创工程审核为准 ·
     工艺阈值来源：<a href="https://www.jlc.com/portal/vtechnology.html">嘉立创工艺能力页</a></p>
@@ -375,6 +394,49 @@ function triggerDownload(blob, filename){
   const a = document.createElement("a"), url = URL.createObjectURL(blob);
   a.href = url; a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/* ================= browser panelization helper =================
+   The browser writer intentionally uses the same small geometry model as the
+   preview. It emits conservative RS-274X/Excellon files for rectangular
+   boards, keeping all work in memory. Factory CAM remains the final check. */
+function panelCoord(v){ return Math.round(v * 1e6).toString().padStart(10,"0"); }
+function panelGerber(kind, geoms, apertures){
+  const apLines=[], apMap=new Map(); let n=10;
+  const apertureFor = (shape,w,h) => { const key=`${shape}:${w.toFixed(6)}:${h.toFixed(6)}`;
+    if(apMap.has(key)) return apMap.get(key); const id=n++; apMap.set(key,id);
+    const sh=(shape||"C").toUpperCase();
+    apLines.push(sh==="R"||sh==="O" ? `%ADD${id}${sh},${w.toFixed(6)}X${h.toFixed(6)}*%` : `%ADD${id}C,${Math.max(w,h).toFixed(6)}*%`); return id; };
+  const body=["%FSLAX46Y46*%","%MOMM*%",`%TF.FileFunction,${kind}*%`];
+  for(const g of geoms){
+    if(g.t==="seg"){ const id=apertureFor("C",g.w||.1,g.w||.1); body.push(`D${id}*`,`X${panelCoord(g.x1)}Y${panelCoord(g.y1)}D02*`,`X${panelCoord(g.x2)}Y${panelCoord(g.y2)}D01*`); }
+    else if(g.t==="flash"){ const id=apertureFor(g.shape||"C",g.w||.5,g.h||g.w||.5); body.push(`D${id}*`,`X${panelCoord(g.x)}Y${panelCoord(g.y)}D03*`); }
+    else if(g.t==="region"&&g.pts&&g.pts.length>2){ const id=apertureFor("C",.1,.1); body.push("G36*",`D${id}*`,`X${panelCoord(g.pts[0][0])}Y${panelCoord(g.pts[0][1])}D02*`,...g.pts.slice(1).map(p=>`X${panelCoord(p[0])}Y${panelCoord(p[1])}D01*`),`X${panelCoord(g.pts[0][0])}Y${panelCoord(g.pts[0][1])}D01*`,"G37*"); }
+  }
+  body.splice(3,0,...apLines); body.push("M02*",""); return body.join("\n");
+}
+function panelDrill(holes){
+  const ds=[...new Set(holes.map(h=>Number(h.d).toFixed(4)))].sort((a,b)=>+a-+b), body=["M48",";DRILL file generated by jlc-preflight v0.7.0",";METRIC,TZ","%"];
+  ds.forEach((d,i)=>body.push(`T${String(i+1).padStart(2,"0")}C${d}`)); body.push("%");
+  const by=new Map(ds.map((d,i)=>[d,i+1])); let last=""; for(const h of holes){const t=String(by.get(Number(h.d).toFixed(4))); if(t!==last){body.push(`T${String(t).padStart(2,"0")}`);last=t;} body.push(`X${Number(h.x).toFixed(3)}Y${Number(h.y).toFixed(3)}`);} body.push("M30",""); return body.join("\n");
+}
+function panelizeBrowser(report, cols, rows, gap, style){
+  cols=Math.max(1,Math.floor(cols)); rows=Math.max(1,Math.floor(rows)); gap=Math.max(0,Number(gap)||0); style=style||"mousebite";
+  const bb=boardBBox(report.board), w=bb[2]-bb[0], h=bb[3]-bb[1], geomsBy={};
+  const copy=(g,dx,dy)=>g.geometry.map(it=>it.t==="seg"?({...it,x1:it.x1+dx,y1:it.y1+dy,x2:it.x2+dx,y2:it.y2+dy}):it.t==="flash"?({...it,x:it.x+dx,y:it.y+dy}):it.t==="region"?({...it,pts:it.pts.map(p=>[p[0]+dx,p[1]+dy])}):it);
+  const entries=[]; report.board.gerbers.forEach(g=>{ const arr=[]; for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)arr.push(...copy(g,c*(w+gap)-bb[0],r*(h+gap)-bb[1])); geomsBy[g.layer]=arr; });
+  const panelW=cols*w+(cols-1)*gap, panelH=rows*h+(rows-1)*gap;
+  const outline=[]; const rect=(x0,y0,x1,y1)=>[[x0,y0,x1,y0],[x1,y0,x1,y1],[x1,y1,x0,y1],[x0,y1,x0,y0]].map(p=>({t:"seg",x1:p[0],y1:p[1],x2:p[2],y2:p[3],w:.1}));
+  if(style==="vcut"){ outline.push(...rect(0,0,panelW,panelH)); for(let c=1;c<cols;c++) outline.push({t:"seg",x1:c*w+(c-1)*gap+gap/2,y1:0,x2:c*w+(c-1)*gap+gap/2,y2:panelH,w:.1}); for(let r=1;r<rows;r++) outline.push({t:"seg",x1:0,y1:r*h+(r-1)*gap+gap/2,x2:panelW,y2:r*h+(r-1)*gap+gap/2,w:.1}); }
+  else { outline.push(...rect(0,0,panelW,panelH)); for(let r=0;r<rows;r++)for(let c=0;c<cols-1;c++){const x=(c+1)*w+c*gap,y=r*(h+gap)+h/2,lo=y-.05,hi=y+.05; outline.push({t:"seg",x1:x,y1:lo,x2:x+gap,y2:lo,w:.1},{t:"seg",x1:x+gap,y1:lo,x2:x+gap,y2:hi,w:.1},{t:"seg",x1:x+gap,y1:hi,x2:x,y2:hi,w:.1},{t:"seg",x1:x,y1:hi,x2:x,y2:lo,w:.1});} for(let r=0;r<rows-1;r++)for(let c=0;c<cols;c++){const y=(r+1)*h+r*gap,x=c*(w+gap)+w/2,lo=x-.05,hi=x+.05; outline.push({t:"seg",x1:lo,y1:y,x2:lo,y2:y+gap,w:.1},{t:"seg",x1:lo,y1:y+gap,x2:hi,y2:y+gap,w:.1},{t:"seg",x1:hi,y1:y+gap,x2:hi,y2:y,w:.1},{t:"seg",x1:hi,y1:y,x2:lo,y2:y,w:.1});} }
+  const ext={top_copper:"gtl",bottom_copper:"gbl",top_mask:"gts",bottom_mask:"gbs",top_silk:"gto",bottom_silk:"gbo",top_paste:"gtp",bottom_paste:"gbp"};
+  const ff={top_copper:"Copper,L1,Top",bottom_copper:"Copper,L2,Bot",top_mask:"Soldermask,Top",bottom_mask:"Soldermask,Bot",top_silk:"Legend,Top",bottom_silk:"Legend,Bot",top_paste:"Paste,Top",bottom_paste:"Paste,Bot"};
+  const out=[]; for(const [layer,gs] of Object.entries(geomsBy)){ if(layer==="outline") continue; const e=ext[layer]||"gbr"; out.push({name:`panel_${cols}x${rows}_${e}.${e}`,data:panelGerber(ff[layer]||"Other",gs,[])}) }
+  out.push({name:`panel_${cols}x${rows}_${style==="vcut"?"vcut":"outline"}.gko`,data:panelGerber("Profile",outline,[])});
+  const holes=[]; (report.board.holes||[]).forEach(hh=>{for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)holes.push({...hh,x:hh.x-bb[0]+c*(w+gap),y:hh.y-bb[1]+r*(h+gap)});});
+  if(style==="mousebite"){ const d=.5, n=Math.max(1,Math.round(Math.max(gap-.5,.5)/.5)); for(let r=0;r<rows;r++)for(let c=0;c<cols-1;c++){const x=(c+1)*w+c*gap,y=r*(h+gap)+h/2; for(let i=0;i<n;i++) holes.push({x:x+gap*(i+1)/(n+1),y,d});} for(let r=0;r<rows-1;r++)for(let c=0;c<cols;c++){const y=(r+1)*h+r*gap,x=c*(w+gap)+w/2; for(let i=0;i<n;i++) holes.push({x,y:y+gap*(i+1)/(n+1),d});} }
+  out.push({name:`panel_${cols}x${rows}.drl`,data:panelDrill(holes)});
+  return {blob:makeStoreZip(out.map(e=>({name:e.name,data:e.data}))),width:panelW,height:panelH,holes,style,cols,rows,gap};
 }
 
 /* ================= layer identification ================= */
@@ -713,6 +775,19 @@ function parseDrill(name, text){
   info.maxD = diams.length ? diams[diams.length-1] : null;
   return info;
 }
+function geomBox(it){
+  if(it.t==="flash") return [it.x-(it.w||0)/2,it.y-(it.h||it.w||0)/2,it.x+(it.w||0)/2,it.y+(it.h||it.w||0)/2];
+  if(it.t==="seg") return [Math.min(it.x1,it.x2)-(it.w||0)/2,Math.min(it.y1,it.y2)-(it.w||0)/2,Math.max(it.x1,it.x2)+(it.w||0)/2,Math.max(it.y1,it.y2)+(it.w||0)/2];
+  if(it.t==="region"&&it.pts&&it.pts.length) return [Math.min(...it.pts.map(p=>p[0])),Math.min(...it.pts.map(p=>p[1])),Math.max(...it.pts.map(p=>p[0])),Math.max(...it.pts.map(p=>p[1]))];
+  return null;
+}
+function silkPadOverlaps(gerbers){
+  const out=[];
+  for(const side of ["top","bottom"]){ const silk=gerbers.filter(g=>g.layer===side+"_silk").flatMap(g=>g.geometry||[]), pads=gerbers.filter(g=>g.layer===side+"_copper").flatMap(g=>g.geometry||[]).filter(g=>g.t==="flash");
+    for(const s of silk){ const sb=geomBox(s); if(!sb) continue; const sw=(s.w||0); if(s.t!=="flash" && sw<.24) continue; for(const p of pads){const pb=geomBox(p); if(!pb) continue; const ix=Math.min(sb[2],pb[2])-Math.max(sb[0],pb[0]), iy=Math.min(sb[3],pb[3])-Math.max(sb[1],pb[1]); const ia=Math.max(0,ix)*Math.max(0,iy), pa=Math.max(.01,(pb[2]-pb[0])*(pb[3]-pb[1])); if(ix>.12&&iy>.12&&ia/pa>.15){out.push({side,x:p.x,y:p.y}); if(out.length>=200) return out;} } }
+  } return out;
+}
+function polarizedComponent(c){ const d=String(c.designator||"").toUpperCase(), v=String(c.value||"").toLowerCase(), fp=String(c.footprint||"").toLowerCase(); return /^D|^LED|^U|^IC/.test(d)||c.type==="electrolytic"||/electrolytic|tantal|钽|极性|diode|二极管|led/.test(v+" "+fp); }
 /* ============ checks (mirrors the Python CLI) ============ */
 function runChecks(files){ /* files: [{name, text}] */
   const F = [];
@@ -978,6 +1053,18 @@ function runChecks(files){ /* files: [{name, text}] */
       add("pass","BOM×CPL","BOM 与坐标文件位号完全对齐");
   }
 
+  /* Conservative DFM check. A warning requires a measurable bounding-box
+     overlap (>0.08 mm in both axes) between a silk primitive and a copper
+     pad flash on the same side. Tiny text anti-aliasing and nearby traces are
+     intentionally ignored to keep false positives low. */
+  const silkPadHits = silkPadOverlaps(gerbers);
+  if (silkPadHits.length){
+    const bySide = silkPadHits.reduce((m,h)=>(m[h.side]=(m[h.side]||0)+1,m),{});
+    add("warn","DFM",`丝印压焊盘 ${silkPadHits.length} 处`,
+      `${bySide.top?`顶层 ${bySide.top} 处`:``}${bySide.top&&bySide.bottom?"，":""}${bySide.bottom?`底层 ${bySide.bottom} 处`:``}。丝印油墨盖住焊盘会影响焊接/贴片可靠性。`,
+      "把丝印文字/边框移开焊盘，或在 EDA 打开丝印避让/清除重叠设置后重新导出。");
+  }
+
   /* CPL coordinates beyond the board outline usually mean the wrong origin
      or a mil/mm unit selection. Keep this as a warning because panelized and
      intentionally offset CPL files are valid in some production flows. */
@@ -1115,13 +1202,15 @@ function runChecks(files){ /* files: [{name, text}] */
                  hasAssembly: components.length > 0};
 
   const score = Math.max(0, 100 - F.reduce((s,f) =>
-    s + (f.level === "fail" ? 15 : f.level === "warn" ? 5 : 0), 0));
+    s + (f.level === "fail" ? 15 : f.level === "warn" && f.cat !== "DFM" ? 5 : 0), 0));
   const grade = score >= 90 ? "优秀，可直接下单" : score >= 75 ? "基本可下单"
               : score >= 60 ? "建议修改后再下单" : "不建议下单，先修问题";
+  const polarized = components.filter(polarizedComponent);
   return {findings:F, score, grade, layerCount, boardSize, drillSummary,
           fileCount: files.length, checklist, board, minTrace,
           hasBom, hasCpl, bomMissingLcsc, bomCount: bomDes ? bomDes.length : 0,
-          cplCount: cplDes ? cplDes.length : 0, bomSearchRows, cplCoords, cplUnitSuspect};
+          cplCount: cplDes ? cplDes.length : 0, bomSearchRows, cplCoords, cplUnitSuspect,
+          silkPadHits, polarized};
 }
 
 
@@ -1315,7 +1404,7 @@ function sampleFiles(broken){
     [7,12].forEach((cy,i) => b.push(...rect(10.7,cy-.7,14.5,cy+.7), ...silkLabelCentered(`CC${i+1}`,12.6,cy+.9,.52)));
     /* USB-C receptacle body, contact marker and local crystal/load-cap
        outlines make the functional blocks legible in the preview. */
-    b.push(...rect(1.0,6.0,8.0,15.0), ...silkLabelCentered("USB-C",4.5,5.2,.58));
+    b.push(...rect(1.6,4.6,12.0,14.4), ...silkLabelCentered("USB-C",4.5,3.6,.58));
     b.push(...rect(21.8,29.1,23.8,30.9), ...rect(26.2,29.1,28.2,30.9));
     /* Header context, pin-one marker and labels.  Keep the text below the
        connector body so it does not collide with the board title row. */
@@ -1964,6 +2053,16 @@ function drawBoard(ctx, rect, board, view, opts={}){
      are approximate physical bodies, with bottom-side parts dimmed to make
      the top view read naturally while retaining the layer toggle. */
   if (opts.assembled && board.hasAssembly) drawAssembled(ctx, board, X, Y, S, layers);
+  if (opts.selected){
+    const chosen=(board.components||[]).filter(c=>opts.selected.has(String(c.designator).toUpperCase()));
+    const pulse=.5+.5*Math.sin(time/180);
+    for(const c of chosen){ if(!Number.isFinite(c.x)||!Number.isFinite(c.y)) continue; const rr=Math.max(S(Math.max(c.w||3,c.h||3)/2+1.2),8)+pulse*4; ctx.save(); ctx.beginPath(); ctx.arc(X(c.x),Y(c.y),rr,0,Math.PI*2); ctx.strokeStyle=`rgba(255,214,74,${.75+.2*pulse})`; ctx.lineWidth=2.4; ctx.shadowColor="#ffd54a"; ctx.shadowBlur=10; ctx.stroke(); ctx.restore(); }
+  }
+  if (opts.dfmHits && opts.dfmHits.length){
+    const pulse=.5+.5*Math.sin(time/220); ctx.save();
+    for(const h of opts.dfmHits){ const rr=Math.max(S(.7),4)+pulse*3; ctx.beginPath(); ctx.arc(X(h.x),Y(h.y),rr,0,Math.PI*2); ctx.strokeStyle=`rgba(255,133,51,${.7+.2*pulse})`; ctx.lineWidth=1.8; ctx.setLineDash([4,3]); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.restore();
+  }
 
   /* board edge */
   if (layers.has("outline")){
@@ -2095,7 +2194,8 @@ function buildOrderPackage(report){
   if (cpl) entries.push({name:"CPL_贴片坐标.csv", data:cpl.data});
   const eligibility = freePrototypeEligibility(report);
   const issues = report.findings.filter(f => f.level === "fail" || f.level === "warn").map(f => `- [${f.level === "fail" ? "必改" : "警告"}] ${f.title}`).join("\n") || "- 未发现必改或警告";
-  const note = `jlc-preflight v0.6.0 下单包说明\n\n文件仅在本地整理，未上传服务器。\n\n检查结果\n分数：${report.score}/100 · ${report.grade}\n${issues}\n\n免费打样范围\n${eligibility.text}\n\n下单前清单\n- 核对层数、板框闭合、尺寸与数量\n- 确认钻孔文件与最小孔径\n- SMT 时核对 BOM、CPL 位号和旋转角度\n- 缺立创编号的物料先按 BOM 中的搜索参考补齐\n- 最终以嘉立创下单页和工程审核为准\n`;
+  const direction = report.polarized && report.polarized.length ? report.polarized.map(c=>`- ${c.designator} · ${c.value||c.type||""} · 极性/1脚方向需在嘉立创SMT预览核对`).join("\n") : "- 未识别到极性/IC器件（仍请在SMT预览抽查）";
+  const note = `jlc-preflight v0.7.0 下单包说明\n\n文件仅在本地整理，未上传服务器。\n\n检查结果\n分数：${report.score}/100 · ${report.grade}\n${issues}\n\n免费打样范围\n${eligibility.text}\n\n贴片方向风险清单\n${direction}\n\n下单前清单\n- 核对层数、板框闭合、尺寸与数量\n- 确认钻孔文件与最小孔径\n- SMT 时核对 BOM、CPL 位号和旋转角度\n- 缺立创编号的物料先按 BOM 中的搜索参考补齐\n- 拼板后免费券通常不适用，可能收拼板费，务必在嘉立创预览确认\n- 最终以嘉立创下单页和工程审核为准\n`;
   entries.push({name:"下单说明.txt", data:new TextEncoder().encode(note)});
   return makeStoreZip(entries);
 }
@@ -2175,6 +2275,10 @@ function render(report, sourceName, opts={}){
       </div>
     </div>
     ${report.bomSearchRows && report.bomSearchRows.length ? `<div class="bom-links"><h4>BOM 缺立创编号 · 搜索参考</h4><ul>${report.bomSearchRows.slice(0,30).map(row => `<li><span>${esc(row.designator)} · ${esc(row.value || "未填型号")} ${row.footprint ? `· ${esc(row.footprint)}` : ""}</span> <a href="https://so.szlcsc.com/global.html?k=${encodeURIComponent(row.query)}" target="_blank" rel="noreferrer">搜索参考 ↗</a></li>`).join("")}</ul>${report.bomSearchRows.length > 30 ? `<p class="meta">其余 ${report.bomSearchRows.length - 30} 行请在 BOM 中搜索。</p>` : ""}</div>` : ""}
+    ${report.board.hasAssembly ? `<div class="assembly-tools"><h3>焊接找位号助手</h3><p>输入位号即可在板上高亮并自动定位。点击表格行也能找器件。极性器件和 IC 请在嘉立创 SMT 预览核对 1 脚/极性。</p><div class="finder-row"><input id="finderInput" placeholder="搜索位号，例如 R37 / U1" autocomplete="off"><button class="btn-ghost" id="finderClear">清除</button></div><div id="finderResults" class="component-results"></div><div id="finderInfo" class="component-info"></div><div class="assembly-progress" id="assemblyProgress"></div><table class="component-table"><thead><tr><th>位号</th><th>值</th><th>封装</th><th>位置</th></tr></thead><tbody>${report.board.components.map(c=>`<tr data-ref="${esc(c.designator)}"><td>${esc(c.designator)} ${polarizedComponent(c)?`<span class="polar">⚠注意方向</span>`:""}</td><td>${esc(c.value||"")}</td><td>${esc(c.footprint||"")}</td><td>${Number(c.x).toFixed(2)}, ${Number(c.y).toFixed(2)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    <div class="panel-tools"><h3>自动拼板生成器</h3><p>矩形板支持 1–10 行列。拼板后免费打样券通常不适用，可能收拼板费，以嘉立创下单页为准。生成后务必在嘉立创预览确认。</p><div class="panel-row"><label>列 <input id="panelCols" type="number" min="1" max="10" value="2"></label><label>行 <input id="panelRows" type="number" min="1" max="10" value="2"></label><label>间距(mm) <input id="panelGap" type="number" min="0" step="0.1" value="2"></label><select id="panelStyle"><option value="mousebite">邮票孔 mouse-bite</option><option value="vcut">V-cut</option></select><button class="btn-primary" id="panelDownload">生成并下载 ZIP</button></div><div class="panel-preview"><canvas id="panelCanvas"></canvas></div><div id="panelNote" class="panel-warning"></div></div>
+    ${report.silkPadHits && report.silkPadHits.length ? `<div class="panel-warning"><b>丝印压焊盘检测</b>：发现 ${report.silkPadHits.length} 处同面重叠。新手看这里：丝印油墨盖焊盘会影响焊接/贴片可靠性。移动丝印，或在 EDA 开启丝印避让设置。</div>` : ""}
+    ${report.polarized && report.polarized.length ? `<div class="panel-warning"><b>贴片方向风险清单</b><ul>${report.polarized.map(c=>`<li style="display:block;padding:3px 0;border:0"><b>${esc(c.designator)}</b> · ${esc(c.value||c.type||"")} · ${esc(c.footprint||"")}　⚠ 极性/1脚方向需在嘉立创 SMT 预览核对</li>`).join("")}</ul></div>` : ""}
     <div class="order-pack"><h3>下单包整理下载</h3><p>本地生成一个易读的 ZIP。Gerber 原包会原样保留并改成清晰文件名，BOM/CPL 单独列出，附带下单说明和问题摘要。</p><div class="pack-meta">隐私提示：只在浏览器内打包，文件不会上传。</div><button class="btn-primary" id="packBtn">下载下单包 ZIP</button></div>
     <div id="smtHint" class="privacy-note"></div>
     <div class="result-actions">
@@ -2183,6 +2287,8 @@ function render(report, sourceName, opts={}){
     </div>`;
   el.style.display = "block";
   setupPreview(report, instant);
+  setupFinder(report);
+  setupPanel(report);
   animateScore(report.score, instant);
   const eligibility = freePrototypeEligibility(report);
   const freeEl = document.getElementById("freeResult");
@@ -2277,7 +2383,7 @@ function setupPreview(report, instant){
   preview = {board: report.board,
              layers: new Set(LAYER_CHIPS.map(([k]) => k)),
              mode: report.board.hasAssembly ? "assembled" : "bare",
-             view: null, userView: false, raf: null,
+             view: null, userView: false, raf: null, selected:new Set(),
              scanStart: performance.now(), instant};
   const hasProblems = report.board.holes.some(h => h.d > 0 && h.d < 0.15)
                       || !report.board.outline;
@@ -2301,6 +2407,8 @@ function setupPreview(report, instant){
                           preview.view,
                           {layers: preview.layers, time: now,
                            assembled: preview.mode === "assembled",
+                           selected: preview.selected,
+                           dfmHits: report.silkPadHits || [],
                            scan: scanT < 1 ? scanT : null});
     preview.view = out.view;
     preview.elements = out.elements;
@@ -2380,6 +2488,42 @@ function setupPreview(report, instant){
   });
   if (typeof ResizeObserver !== "undefined")
     new ResizeObserver(() => preview.redraw()).observe(stage);
+}
+function setupFinder(report){
+  if(!report.board.hasAssembly) return;
+  const input=document.getElementById("finderInput"), results=document.getElementById("finderResults"), info=document.getElementById("finderInfo"), progress=document.getElementById("assemblyProgress");
+  let checked={}; try{checked=JSON.parse(localStorage.getItem("jlc-preflight-assembly-checks")||"{}")}catch{}
+  const comps=report.board.components||[];
+  const select=c=>{ preview.selected=new Set([String(c.designator).toUpperCase()]); const stage=document.getElementById("stage"), rect=stage.getBoundingClientRect(), bb=boardBBox(report.board), zoom=Math.min(26,Math.max(7,Math.min(rect.width,rect.height)/Math.max(c.w||3,c.h||3)*.72)); preview.view={scale:zoom,ox:rect.width/2-(c.x-bb[0])*zoom,oy:rect.height/2-(bb[3]-c.y)*zoom}; preview.userView=true; preview.redraw(); document.querySelectorAll(".component-table tr").forEach(tr=>tr.classList.toggle("selected",tr.dataset.ref.toUpperCase()===String(c.designator).toUpperCase())); info.style.display="block"; info.innerHTML=`<b>${esc(c.designator)}</b> · ${esc(c.value||"未填型号")} · ${esc(c.footprint||"封装未知")}<br>位置 ${Number(c.x).toFixed(2)}, ${Number(c.y).toFixed(2)} mm · 旋转 ${Number(c.rotation||0).toFixed(1)}° · ${c.layer==="bottom"?"底层":"顶层"}${polarizedComponent(c)?"<br><span class='polar'>⚠ 注意方向：极性/1脚需在嘉立创 SMT 预览核对</span>":""}`; };
+  const renderList=()=>{const q=input.value.trim().toUpperCase(); const found=comps.filter(c=>String(c.designator).toUpperCase().includes(q)).slice(0,30); results.innerHTML=found.map(c=>`<button data-ref="${esc(c.designator)}">${esc(c.designator)}${polarizedComponent(c)?" ⚠":""}</button>`).join(""); results.querySelectorAll("button").forEach(b=>b.onclick=()=>{const c=comps.find(x=>String(x.designator).toUpperCase()===b.dataset.ref.toUpperCase()); if(c)select(c);});};
+  const groups=new Map(); comps.forEach(c=>{const k=`${c.value||"未填型号"} · ${c.footprint||"封装未知"}`;(groups.get(k)||groups.set(k,[]).get(k)).push(c);});
+  const groupEl=document.createElement("div"); groupEl.className="finding-help"; groupEl.innerHTML="<b>按值+封装分组</b>　"+[...groups].map(([k,v])=>`${esc(k)}（${v.length}：${v.map(c=>esc(c.designator)).join(", ")}）`).join("　"); progress.parentNode.insertBefore(groupEl,progress.nextSibling);
+  const updateProgress=()=>{const n=Object.values(checked).filter(Boolean).length; progress.textContent=`焊接清单：${n}/${comps.length} 已完成（勾选状态只保存在本机）`;};
+  input.oninput=renderList; document.getElementById("finderClear").onclick=()=>{input.value=""; preview.selected.clear(); info.style.display="none"; renderList(); preview.redraw();};
+  document.querySelectorAll(".component-table tr[data-ref]").forEach(tr=>{tr.onclick=()=>{const c=comps.find(x=>String(x.designator).toUpperCase()===tr.dataset.ref.toUpperCase());if(c)select(c);};});
+  /* Add compact persistent checkboxes to table rows without storing design data. */
+  document.querySelectorAll(".component-table tr[data-ref]").forEach(tr=>{const d=tr.dataset.ref; const td=document.createElement("td"); const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!checked[d]; cb.title="已焊接"; cb.onclick=e=>e.stopPropagation(); cb.onchange=()=>{checked[d]=cb.checked;try{localStorage.setItem("jlc-preflight-assembly-checks",JSON.stringify(checked));}catch{} updateProgress();}; td.appendChild(cb); tr.insertBefore(td,tr.firstChild);});
+  const th=document.querySelector(".component-table thead tr"); if(th){const t=document.createElement("th");t.textContent="完成";th.insertBefore(t,th.firstChild);} renderList(); updateProgress();
+}
+function setupPanel(report){
+  const cv=document.getElementById("panelCanvas"), note=document.getElementById("panelNote"), dl=document.getElementById("panelDownload"); if(!cv||!dl)return;
+  const vals=()=>({c:Math.max(1,+document.getElementById("panelCols").value||1),r:Math.max(1,+document.getElementById("panelRows").value||1),g:Math.max(0,+document.getElementById("panelGap").value||0),s:document.getElementById("panelStyle").value});
+  const draw=()=>{const v=vals(),ctx=cv.getContext("2d"),w=cv.clientWidth||600,h=cv.clientHeight||190,d=devicePixelRatio||1;cv.width=w*d;cv.height=h*d;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);const bb=boardBBox(report.board),bw=bb[2]-bb[0],bh=bb[3]-bb[1],pw=v.c*bw+(v.c-1)*v.g,ph=v.r*bh+(v.r-1)*v.g,sc=Math.min((w-24)/pw,(h-24)/ph),ox=(w-pw*sc)/2,oy=(h-ph*sc)/2;
+    const top=(report.board.gerbers||[]).filter(g=>g.layer==="top_copper"||g.layer==="top_silk");
+    for(let y=0;y<v.r;y++)for(let x=0;x<v.c;x++){const bx=ox+x*(bw+v.g)*sc,by=oy+(ph-(y*(bh+v.g))-bh)*sc;
+      ctx.fillStyle="#175c3e";ctx.fillRect(bx,by,bw*sc,bh*sc);ctx.strokeStyle="#9de7bd";ctx.lineWidth=1;ctx.strokeRect(bx,by,bw*sc,bh*sc);
+      ctx.save();ctx.beginPath();ctx.rect(bx,by,bw*sc,bh*sc);ctx.clip();
+      for(const g of top){ctx.strokeStyle=g.layer==="top_silk"?"rgba(255,255,255,.55)":"rgba(94,234,168,.5)";ctx.fillStyle=g.layer==="top_silk"?"rgba(255,255,255,.6)":"rgba(251,191,36,.85)";
+        for(const it of (g.geometry||[])){if(it.t==="seg"){ctx.lineWidth=Math.max(.5,(it.w||.15)*sc);ctx.beginPath();ctx.moveTo(bx+(it.x1-bb[0])*sc,by+(bb[3]-it.y1)*sc);ctx.lineTo(bx+(it.x2-bb[0])*sc,by+(bb[3]-it.y2)*sc);ctx.stroke();}
+          else if(it.t==="flash"){ctx.fillRect(bx+(it.x-bb[0]-it.w/2)*sc,by+(bb[3]-it.y-it.h/2)*sc,Math.max(1,it.w*sc),Math.max(1,it.h*sc));}}}
+      ctx.restore();}
+    ctx.strokeStyle=v.s==="vcut"?"#f87171":"#fbbf24";ctx.fillStyle="#0b1220";ctx.setLineDash(v.s==="vcut"?[5,4]:[]);
+    if(v.s==="vcut"){for(let x=1;x<v.c;x++){const lx=ox+(x*bw+(x-0.5)*v.g)*sc;ctx.beginPath();ctx.moveTo(lx,oy);ctx.lineTo(lx,oy+ph*sc);ctx.stroke();}for(let y=1;y<v.r;y++){const ly=oy+(y*bh+(y-0.5)*v.g)*sc;ctx.beginPath();ctx.moveTo(ox,ly);ctx.lineTo(ox+pw*sc,ly);ctx.stroke();}}
+    else{for(let x=1;x<v.c;x++)for(let y=0;y<v.r;y++){const cx=ox+(x*bw+(x-0.5)*v.g)*sc,cy=oy+(ph-(y*(bh+v.g))-bh/2)*sc;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.arc(cx,cy+i*2.2*sc,Math.max(1,.25*sc),0,7);ctx.fill();ctx.stroke();}}
+      for(let y=1;y<v.r;y++)for(let x=0;x<v.c;x++){const cx=ox+(x*(bw+v.g)+bw/2)*sc,cy=oy+(ph-(y*bh+(y-0.5)*v.g))*sc;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.arc(cx+i*2.2*sc,cy,Math.max(1,.25*sc),0,7);ctx.fill();ctx.stroke();}}}
+    ctx.setLineDash([]);
+    const nonRect=report.board.outline&&report.board.outline.geometry&&report.board.outline.geometry.filter(g=>g.t==="seg").length!==4; note.textContent=(nonRect?"原板框为异形，已按包围盒拼板。":"")+`预览尺寸约 ${pw.toFixed(2)} × ${ph.toFixed(2)} mm · ${v.s==="vcut"?"V-cut 会生成直线切割层，需确认嘉立创规则":"邮票孔桥连接各板，生成 0.5mm 钻孔"}`;};
+  ["panelCols","panelRows","panelGap","panelStyle"].forEach(id=>document.getElementById(id).oninput=draw); dl.onclick=()=>{try{const v=vals(),p=panelizeBrowser(report,v.c,v.r,v.g,v.s);triggerDownload(p.blob,`jlc-preflight-panel_${v.c}x${v.r}.zip`);}catch(e){showError("拼板生成失败："+e.message);}}; draw();
 }
 /* ---- shareable poster PNG (1080x1350, Xiaohongshu-friendly 4:5) ---- */
 function truncate(ctx, text, maxWidth){
@@ -2519,8 +2663,13 @@ if (typeof document !== "undefined"){
   /* Headless verification hook: ?autotest=good|bad runs a demo instantly,
      renders the preview and exports the poster. */
   const q = new URLSearchParams(location.search).get("autotest");
+  const findQ = new URLSearchParams(location.search).get("find");
   if (q === "good" || q === "bad"){
     demo(q === "bad", true)();
+    if (findQ && lastReport && lastReport.board && lastReport.board.hasAssembly){
+      const target=lastReport.board.components.find(c=>String(c.designator).toUpperCase().includes(findQ.toUpperCase()));
+      if(target){ const input=document.getElementById("finderInput"); if(input){input.value=findQ; input.dispatchEvent(new Event("input"));} const tr=[...document.querySelectorAll(".component-table tr[data-ref]")].find(x=>x.dataset.ref.toUpperCase()===String(target.designator).toUpperCase()); if(tr)tr.click(); }
+    }
     requestAnimationFrame(() => {
       const url = exportPosterDataUrl();
       document.body.dataset.autotest =
@@ -2530,6 +2679,7 @@ if (typeof document !== "undefined"){
         + `elements=${window.__previewElements || 0};`
         + `assembled=${lastReport.board.hasAssembly === true};`
         + `components=${(lastReport.board.components || []).length}`;
+      if(findQ) document.body.dataset.autotest += `;find=${findQ};selected=${preview&&preview.selected?preview.selected.size:0}`;
     });
   }
 }
@@ -2537,7 +2687,8 @@ if (typeof module !== "undefined")
   module.exports = {parseZip, runChecks, identifyLayer, parseGerber, parseDrill,
                     sampleFiles, tableObjects, mapCols, drawBoard,
                     outlineLoop, boardBBox, freePrototypeEligibility,
-                    componentClassify, estimateCost, crc32, makeStoreZip};
+                    componentClassify, estimateCost, crc32, makeStoreZip,
+                    panelizeBrowser, panelGerber, panelDrill, silkPadOverlaps};
 </script>
 </body>
 </html>
