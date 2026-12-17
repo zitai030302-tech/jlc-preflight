@@ -2,7 +2,7 @@
 
 面向国内大学生和研究生的 Gerber 下单前检查工具。把课程作业、电赛或毕设的压缩包拖进来，**下单前 10 秒**看懂板子预览，再查图层、板框、钻孔、线宽、BOM 和坐标文件。生成 0–100 分报告卡（必改/警告分开列、每条用新手能看懂的话说明「这是什么、为什么会被打回、怎么改、改完怎么验证」），外加照着嘉立创下单页选的**下单参数清单**。
 
-v0.4.0 面向真实下单场景改进：更接近成品 PCB 的阻焊、铺铜、焊盘、丝印和器件布局预览；导出指南覆盖立创EDA、KiCad、Altium；新增免费打样尺寸/层数范围提示、SMT 与手焊取舍提示、可复制的微信群摘要、词汇解释和打印清单。海报式报告 PNG（1080×1350）仍可用于课程群或小红书分享。
+v0.5.0 继续面向真实下单场景迭代：示例板改为填满板框的 MCU 传感器开发板，预览增加可见铺铜、阻焊开窗、焊盘形状和检查标注；检查后可在浏览器本地整理下载 Gerber、BOM、CPL 下单包。报告会给缺少立创编号的 BOM 行生成搜索参考链接，并提示 CPL 坐标是否跑出板框。海报式报告 PNG（1080×1350）仍可用于课程群或小红书分享。
 
 **隐私优先：全部本地运行，文件不上传任何服务器。** 网页版是一个单文件 HTML，断网双击就能用；CLI 版纯 Python 标准库，零依赖。
 
@@ -23,13 +23,15 @@ v0.4.0 面向真实下单场景改进：更接近成品 PCB 的阻焊、铺铜�
 | 板框 | 轮廓闭合粗检（端点未连接提示） |
 | 钻孔 | 孔数、最小/最大孔径、槽孔；<0.15mm 必改、<0.2mm 警告（立创EDA下单包无独立钻孔文件时降级为提示）；钻孔到板边距离估算（建议 ≥0.3mm） |
 | BOM | 位号/数量/封装/立创编号列；缺编号清单、数量与位号个数不一致、位号重复（CSV/XLSX，中英文表头） |
-| CPL 坐标 | 位号/坐标/角度/层四要素；顶底层分布；缺角度 |
+| CPL 坐标 | 位号/坐标/角度/层四要素；顶底层分布；缺角度；坐标跑出板框提醒（常见原点/单位错误） |
 | BOM×CPL | 两边位号互查：坐标有 BOM 没有（必改）、BOM 有坐标没有（警告） |
-| 学生下单提示 | 免费打样尺寸/层数范围、优惠券提醒、SMT/手焊建议、5 片打样备件提示 |
+| 学生下单提示 | 免费打样尺寸/层数范围、优惠券提醒、SMT/手焊建议、5 片打样备件提示；缺立创编号给出立创商城搜索参考 |
 
 评分：100 分起，必改项每项 −15，警告每项 −5。≥90 优秀可直接下单，75–89 基本可下单，60–74 建议修改，<60 先修问题。
 
 检查完还会生成**嘉立创下单参数清单**：层数、板子尺寸、最小孔径、最小线宽（估算）、建议板厚、铜厚、表面处理、阻焊/丝印颜色、是否拼板、SMT 资料是否齐全——照着下单页逐项选即可（网页版一键复制，CLI 直接打印 / `--json` 输出）。不估价格。
+
+网页版还提供「整理下载下单包」。它在浏览器本地生成一个 zip，把原始 Gerber 归档、BOM、CPL 分别用清楚的中文文件名保存，并附上 `下单说明.txt`（检查清单、免费打样范围提示和问题摘要）。浏览器只生成下载文件，不会上传或改写原始设计。每次检查的分数、问题标题和时间可以选择保存在本机，用于下一次显示「对比上次」；不会保存 Gerber、BOM 或 CPL 内容，可随时清除历史。
 
 ## 免费打样范围提示
 
@@ -52,7 +54,7 @@ v0.4.0 面向真实下单场景改进：更接近成品 PCB 的阻焊、铺铜�
 
 在线演示（GitHub Pages，`docs/index.html`）：https://zitai030302-tech.github.io/jlc-preflight/
 
-也可以把仓库里的 `docs/index.html` 下载下来双击打开，断网可用。把 Gerber `.zip` 拖进去即可；BOM / 坐标 CSV 可以一起拖。没文件想先看效果，点「试试示例：好板 / 坏板」——示例板是合成的类真板几何（QFN 焊盘阵列、排针、走线、铺铜、丝印字），用于展示检查流程。预览是近似渲染，不是生产级 3D/DFM。可滚轮缩放、拖拽平移、开关顶层/底层/丝印/钻孔/板框图层；小于 0.15mm 的问题孔会红圈脉冲标出，缺板框时板边是红色虚线。检查完点「导出报告海报 PNG」保存 1080×1350 分享图（板子预览 + 分数 + 主要问题）。
+也可以把仓库里的 `docs/index.html` 下载下来双击打开，断网可用。把 Gerber `.zip` 拖进去即可；BOM / 坐标 CSV 可以一起拖。没文件想先看效果，点「试试示例：好板 / 坏板」——示例板是合成的类真 MCU 传感器开发板几何（电源区、QFN 扇出、晶振、USB-C 焊盘、排针、传感器、测试点、可见铺铜和分区丝印），用于展示检查流程。预览是近似渲染，不是生产级 3D/DFM。可滚轮缩放、拖拽平移、开关顶层/底层/丝印/钻孔/板框图层；小于 0.15mm 的问题孔会红圈脉冲标出，缺板框时板边是红色虚线。检查完点「导出报告海报 PNG」保存 1080×1350 分享图（板子预览 + 分数 + 主要问题），或点「整理下载下单包」得到本地 zip。
 
 ### 命令行版
 
@@ -63,7 +65,10 @@ python -m jlc_preflight check your-board.zip
 python -m jlc_preflight check your-board.zip --bom bom.csv --cpl cpl.csv
 python -m jlc_preflight check ./gerber-folder --html report.html
 python -m jlc_preflight check your-board.zip --json   # 适合脚本/CI，有必改项时退出码为 1
+python -m jlc_preflight check your-board.zip --bom bom.csv --cpl cpl.csv --pack order-package.zip
 ```
+
+`--pack` 会把原始 Gerber、BOM、CPL 和带检查摘要的 `下单说明.txt` 整理到一个 zip。它使用 Python 标准库生成，文件仍只在本机处理。BOM 缺少立创编号时，报告中的「搜索参考」链接仅打开立创商城按值和封装搜索，不会抓取商品信息。
 
 包内文件名带 `bom` / `cpl`（或「物料」「坐标」）的 CSV 会自动识别，不用手动传参。
 
@@ -101,7 +106,7 @@ python -m jlc_preflight check examples/sample_broken.zip \
 官方 DFM 做的是生产级几何检查（线距、环宽、阻抗等），本工具不替代它。本工具查的是下单前最容易翻车的“打包与对齐”问题：文件齐不齐、层认没认对、钻孔孔径合不合规、BOM 和坐标文件位号对不对得上。先用它 10 秒过一遍，再上传嘉立创走官方审核。
 
 **支持哪些 EDA 导出的文件？**
-立创EDA（EasyEDA/LCEDA，含下单包的 FlyingProbeTesting.json 识别）、KiCad（`*-F_Cu.gtl`、`*-Edge_Cuts.gm1`、`.pos` 坐标文件）、Altium（`.GTL/.GBL/.GKO` 等扩展名、Pick Place 报告）都认，图层识别优先用 Gerber X2 属性（%TF.FileFunction），没有 X2 时按文件名推断。BOM/CPL 支持中英文表头、CSV/XLSX（网页版暂只支持 CSV）、GBK 编码。
+立创EDA（EasyEDA/LCEDA，含下单包的 FlyingProbeTesting.json 识别）、KiCad（`*-F_Cu.gtl`、`*-Edge_Cuts.gm1`、`.pos` 坐标文件）、Altium（`.GTL/.GBL/.GKO` 等扩展名、Pick Place 报告）都认，图层识别优先用 Gerber X2 属性（%TF.FileFunction），没有 X2 时按文件名推断。BOM/CPL 支持中英文表头、CSV/XLSX（网页版暂只支持 CSV）、GBK 编码。CPL 坐标超出板框时会给出提醒，这通常是导出时原点或单位选错，修正后应重新导出 BOM/CPL 并再次检查。
 
 **为什么我的板子分数低，但嘉立创审核通过了？**
 评分是启发式的：必改 −15、警告 −5。底层无器件时缺底层钢网、立创EDA下单包无独立钻孔文件这类情况会扣分但不影响生产，报告里都写了原因。必改项为空就可以下单。
@@ -111,9 +116,10 @@ python -m jlc_preflight check examples/sample_broken.zip \
 
 ## 路线图
 
-- [x] 类真板预览、铺铜、丝印、问题孔/缺板框标红（v0.4.0）
-- [x] 铜到边 / 孔到边 / 板框闭合粗检 + 下单参数清单（v0.4.0）
-- [x] 学生导出指南、新手词汇、免费打样范围和可复制群摘要（v0.4.0）
+- [x] 类真 MCU 传感器板预览、可见铺铜、焊盘/丝印和问题标注（v0.5.0）
+- [x] 铜到边 / 孔到边 / 板框闭合粗检 + 下单参数清单（v0.5.0）
+- [x] 学生导出指南、新手词汇、免费打样范围和可复制群摘要（v0.5.0）
+- [x] 本地下单包 zip、缺立创编号搜索参考、CPL 越界提醒、上次报告对比（v0.5.0）
 - [ ] 丝印线宽/字高估算、阻焊开窗与焊盘对齐抽查
 - [ ] 拼板（panel）识别、邮票孔/V-CUT 提示
 - [ ] 过孔内径/外径配对检查（钻孔 × 铜箔焊盘）
@@ -130,7 +136,7 @@ python -m unittest discover -s tests -v
 
 ## English
 
-**jlc-preflight** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
+**jlc-preflight v0.5.0** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
 Drop in your Gerber zip (plus optional BOM / pick-and-place CSV) and get a rendered
 board preview (problem holes circled in red) plus a 0–100 report card: layer
 completeness, board outline, drill sizes, minimum trace width estimate,

@@ -9,8 +9,9 @@ Creates:
   sample_broken.zip / sample_broken_bom.csv / sample_broken_cpl.csv
       missing outline, 0.10mm drill, BOM/CPL mismatch — scores 25
 
-The geometry is deliberately board-like (QFN pad array, pin header,
-0603 passives, vias, routed traces, copper pour, silkscreen text) so
+The geometry is deliberately board-like (USB-C receptacle contacts, QFN MCU
+fanout, crystal/load capacitors, pin header, 0603 passives, vias, routed
+traces, copper pour, silkscreen text) so
 the web preview demo looks like a real PCB. All coordinates invented.
 """
 from __future__ import annotations
@@ -45,6 +46,14 @@ def _flashes(points, ap=11):
     return [f"D{ap}*"] + [f"X{_c(x)}Y{_c(y)}D03*" for x, y in points]
 
 
+def _octagon(cx, cy, r=3.0, ap=10):
+    # Compact silkscreen keepout around each M3 mounting hole.
+    pts = [(cx-r, cy), (cx-2.0, cy-r+1.0), (cx, cy-r),
+           (cx+2.0, cy-r+1.0), (cx+r, cy), (cx+2.0, cy+r-1.0),
+           (cx, cy+r), (cx-2.0, cy+r-1.0), (cx-r, cy)]
+    return _path(pts, ap)
+
+
 def _region(points):
     out = ["G36*", f"X{_c(points[0][0])}Y{_c(points[0][1])}D02*"]
     out += [f"X{_c(x)}Y{_c(y)}D01*" for x, y in points[1:]]
@@ -55,9 +64,23 @@ def _region(points):
 # --- invented board layout (50 x 40 mm) ---------------------------------
 HEADER = [(8 + 4 * i, 36) for i in range(8)]            # pin header row
 MOUNT = [(4, 4), (46, 4), (46, 36), (4, 36)]            # M3 mounting holes
-FIDUCIALS = [(3, 3), (47, 3)]                           # assembly fiducials
+FIDUCIALS = [(8, 2.6), (42, 2.6)]                           # assembly fiducials
 TESTPOINTS = [(24, 34), (43, 24)]                       # labelled test pads
-SENSOR_PADS = [(28.5, 17), (30.0, 17), (28.5, 19), (30.0, 19)]
+# Environmental sensor footprint sits in the lower-middle with local decoupling.
+SENSOR_PADS = [(27.0, 8.5), (28.5, 8.5), (27.0, 10.5), (28.5, 10.5)]
+SENSOR_AUX = [(25.0, 8.5), (25.0, 10.5), (30.5, 8.5), (30.5, 10.5)]
+# Three indicator LEDs, a user button, and test pads fill the lower-right IO area.
+LED_ROW = [(37.5, 7.0), (40.5, 7.0), (43.5, 7.0)]
+BUTTON_PADS = [(33.0, 7.0), (35.0, 7.0)]
+# USB-C receptacle footprint at the left edge.  The shell pads are broad
+# copper anchors and the fine-pitch contacts make the sample read like a
+# practical student dev board in the preview.
+USB_FINE = [(4.0 + 0.5 * i, 9.5) for i in range(12)]
+USB_SHELL = [(2.8, 5.5), (2.8, 13.5), (10.8, 5.5), (10.8, 13.5)]
+USB_CC = [(11.8, 7.0), (13.4, 7.0), (11.8, 12.0), (13.4, 12.0)]
+# Crystal and load-cap pads beside the MCU.
+CRYSTAL_PADS = [(24.0, 28.0), (26.0, 28.0)]
+CRYSTAL_LOAD = [(22.8, 30.0), (27.2, 30.0), (22.8, 31.8), (27.2, 31.8)]
 # U1 QFN-ish pad array centred (16, 20), 8 pads per side
 _q = [12.2 + 1.1 * i for i in range(8)]
 QFN_T = [(x, 25.4) for x in _q]
@@ -81,8 +104,8 @@ VIAS = [
     (37.0, 26.8), (42.1, 27.3), (11.4, 11.0), (14.4, 10.1),
     (18.6, 10.9),
 ]
-THERMAL_VIAS = [(14.9, 18.9), (17.1, 18.9), (14.9, 21.1),
-                (17.1, 21.1), (16.0, 20.0)]
+THERMAL_VIAS = [(16.0 + dx, 20.0 + dy) for dy in (-0.9, 0.0, 0.9)
+                for dx in (-0.9, 0.0, 0.9)]
 VIAS += THERMAL_VIAS
 
 APERTURES = "\n".join([
@@ -93,10 +116,13 @@ APERTURES = "\n".join([
     "%ADD14R,0.450X0.900*%",   # QFN pad (vertical)
     "%ADD15R,1.000X0.900*%",   # 0603 pad
     "%ADD16C,1.700*%",    # header pad
-    "%ADD17C,4.200*%",    # mounting pad
+    "%ADD17C,5.000*%",    # compact M3 mounting pad
     "%ADD18R,3.400X3.400*%",   # QFN thermal pad
     "%ADD20C,0.350*%",    # wider trace
     "%ADD21C,0.600*%",    # power trace
+    "%ADD22R,1.800X1.200*%",   # USB-C shell pad
+    "%ADD23R,0.700X0.300*%",   # USB-C fine contact
+    "%ADD24R,1.000X0.600*%",   # crystal pad
 ])
 
 
@@ -129,8 +155,24 @@ def _top_copper():
                    (46.5, 18.4)])
     body += _path([(34.85, 30), (40, 30), (43, 33), (46, 33)])
     body += _path([(34.85, 12), (41, 12), (44, 9), (46.5, 9)])
-    body += _path([(21.4, 18.4), (25, 18.4), (27, 17), (28.5, 17)])
+    body += _path([(21.4, 18.4), (25, 18.4), (27, 17), (27.0, 10.5)])
     body += _path([(30, 19), (33, 21), (38, 21), (43, 24)])
+    # Lower sensor bus and indicator fanout make the whole board electrically busy.
+    body += _path([(21.4, 16.2), (24, 14), (27, 10.5), (27, 8.5)], ap=20)
+    body += _path([(21.4, 17.3), (25, 15), (29, 12), (30.5, 10.5)])
+    body += _path([(20.3, 16.2), (23, 12), (28, 7), (33, 7)], ap=21)
+    body += _path([(21.4, 20.6), (26, 18), (32, 12), (37.5, 7)], ap=20)
+    body += _path([(21.4, 21.7), (28, 20), (34, 14), (40.5, 7)])
+    body += _path([(21.4, 22.8), (30, 22), (37, 16), (43.5, 7)])
+    body += _path([(10.8, 5.5), (11.8, 7.0)], ap=20)
+    body += _path([(13.4, 7.0), (16.0, 11.0), (10.6, 16.2)], ap=20)
+    body += _path([(10.8, 13.5), (11.8, 12.0)], ap=20)
+    body += _path([(13.4, 12.0), (15.0, 14.0), (10.6, 17.3)], ap=20)
+    # USB-C contact fanout and shell anchors.
+    for i, (ux, uy) in enumerate(USB_FINE):
+        tx, ty = QFN_L[i % len(QFN_L)]
+        body += _path([(ux, uy), (8.0 + i * 0.25, uy - 1.0),
+                       (tx, ty)], ap=10 if i % 3 else 20)
     # pads & vias
     body += _flashes(HEADER, ap=16)
     body += _flashes(MOUNT, ap=17)
@@ -138,7 +180,12 @@ def _top_copper():
     body += _flashes(QFN_L + QFN_R, ap=14)
     body += _flashes([(16, 20)], ap=18)
     body += _flashes(RC_PADS, ap=15)
-    body += _flashes(SENSOR_PADS, ap=15)
+    body += _flashes(SENSOR_PADS + SENSOR_AUX, ap=15)
+    body += _flashes(LED_ROW + BUTTON_PADS, ap=15)
+    body += _flashes(USB_CC, ap=15)
+    body += _flashes(USB_FINE, ap=23)
+    body += _flashes(USB_SHELL, ap=22)
+    body += _flashes(CRYSTAL_PADS + CRYSTAL_LOAD, ap=24)
     body += _flashes(TESTPOINTS, ap=11)
     body += _flashes(FIDUCIALS, ap=11)
     body += _flashes(VIAS, ap=12)
@@ -154,11 +201,18 @@ def _bottom_copper():
                        (45, y + 3)], ap=20 if i == 2 else 10)
     body += _path([(12, 33), (12, 14), (15, 11), (30, 11)])
     body += _path([(40, 34), (40, 18), (37, 15), (37, 8)])
+    body += _path([(4, 21), (10, 20), (16, 17)], ap=20)
+    body += _path([(7, 6), (18, 6), (24, 9), (32, 9), (38, 7)], ap=20)
+    body += _path([(12, 4), (20, 4), (27, 7), (35, 7), (44, 7)])
     body += _flashes(HEADER, ap=16)
     body += _flashes(MOUNT, ap=17)
     body += _flashes(VIAS, ap=12)
+    body += _flashes(LED_ROW + BUTTON_PADS, ap=15)
+    body += _flashes(SENSOR_PADS + SENSOR_AUX, ap=15)
     body += _flashes([(33.15, 12), (34.85, 12)], ap=15)   # C2 bottom pads
     body += _flashes(TESTPOINTS, ap=11)
+    body += _flashes(USB_FINE, ap=23)
+    body += _flashes(USB_SHELL, ap=22)
     return body
 
 
@@ -221,14 +275,16 @@ def _silk_label_centered(text, cx, y, size=.72):
 
 def _top_silk():
     body = []
+    for hx, hy in MOUNT:
+        body += _octagon(hx, hy, 2.8)
     body += _rect(9.6, 13.6, 22.4, 26.4)
     body += _flashes([(10.4, 25.6)], ap=11)
-    body += _rect(27.4, 15.8, 31.1, 20.2)
+    body += _rect(25.2, 6.9, 30.3, 12.2)
     body += _rect(22.8, 33.1, 25.2, 34.9)
     body += _rect(41.8, 23.1, 44.2, 24.9)
     # MCU and sensor labels remain outside their outlines for clean reading.
-    body += _silk_label_centered("U1", 16, 27.5, .95)
-    body += _silk_label_centered("U2", 29.25, 21.4, .78)
+    body += _silk_label_centered("U1", 16, 12.0, .95)
+    body += _silk_label_centered("U2", 28.0, 12.6, .78)
     body += _silk_label_centered("LDO", 29.25, 14.25, .64)
     body += _rect(23.2, 26.5, 26.8, 28.7)
     body += _silk_label_centered("Y1", 25, 29.0, .68)
@@ -236,8 +292,20 @@ def _top_silk():
         body += _rect(px - 1.7, py - 0.95, px + 1.7, py + 0.95)
         ref = f"R{i + 1}" if i < 3 else f"C{i - 2}"
         body += _silk_label_centered(ref, px, py + 1.35, .68)
-    body += _rect(40.8, 20.8, 44.6, 22.7)
-    body += _silk_label_centered("D1", 42.7, 23.0, .68)
+    # LED row and tactile switch are separate, readable lower-right blocks.
+    for i, (lx, ly) in enumerate(LED_ROW):
+        body += _rect(lx - 1.1, ly - .7, lx + 1.1, ly + .7)
+        body += _silk_label_centered(f"D{i + 1}", lx, ly - 1.35, .60)
+    body += _rect(31.8, 5.7, 36.2, 8.3)
+    body += _silk_label_centered("SW1", 34.0, 8.55, .60)
+    for i, cy in enumerate((7.0, 12.0), 1):
+        body += _rect(10.7, cy - .7, 14.5, cy + .7)
+        body += _silk_label_centered(f"CC{i}", 12.6, cy + .9, .52)
+    # Receptacle body, contact marker and crystal can outline real parts.
+    body += _rect(1.8, 3.8, 11.8, 15.5)
+    body += _silk_label_centered("USB-C", 6.8, 2.6, .58)
+    body += _rect(21.8, 29.1, 23.8, 30.9)
+    body += _rect(26.2, 29.1, 28.2, 30.9)
     body += _rect(5.4, 34.15, 38.6, 37.8)
     body += _rect(6.0, 35.05, 6.75, 35.8)
     pin_labels = ["3V3", "GND", "TX", "RX", "SCL", "SDA", "5V", "GND"]
@@ -246,7 +314,7 @@ def _top_silk():
     body += _silk_text("SENSOR-01", 8.0, 38.45, size=.72)
     body += _silk_text("REV B", 25.8, 38.45, size=.62)
     body += _silk_text("2026-12", 35.5, 38.45, size=.62)
-    body += _silk_label_centered("TP1", 24, 35.0, .62)
+    body += _silk_label_centered("TP1", 24, 31.0, .62)
     body += _silk_label_centered("TP2", 43, 25.7, .62)
     return body
 
@@ -262,8 +330,11 @@ def board_files(broken: bool = False) -> dict[str, str]:
             "Soldermask,Top",
             _flashes(HEADER, 16) + _flashes(QFN_T + QFN_B, 13)
             + _flashes(QFN_L + QFN_R, 14) + _flashes(RC_PADS, 15)
-            + _flashes(SENSOR_PADS, 15) + _flashes(TESTPOINTS, 11)
-            + _flashes(FIDUCIALS, 11)
+            + _flashes(SENSOR_PADS + SENSOR_AUX, 15) + _flashes(LED_ROW + BUTTON_PADS, 15)
+            + _flashes(USB_CC, 15)
+            + _flashes(TESTPOINTS, 11)
+            + _flashes(FIDUCIALS, 11) + _flashes(USB_FINE, 23)
+            + _flashes(USB_SHELL, 22) + _flashes(CRYSTAL_PADS + CRYSTAL_LOAD, 24)
             + _flashes(MOUNT, 17), APERTURES),
         "sample-BottomSolderMask.GBS": _gerber(
             "Soldermask,Bot",
@@ -278,7 +349,9 @@ def board_files(broken: bool = False) -> dict[str, str]:
         "sample-TopPaste.GTP": _gerber(
             "Paste,Top",
             _flashes(QFN_T + QFN_B, 13) + _flashes(QFN_L + QFN_R, 14)
-            + _flashes(RC_PADS, 15) + _flashes(SENSOR_PADS, 15), APERTURES),
+            + _flashes(RC_PADS, 15) + _flashes(SENSOR_PADS + SENSOR_AUX, 15)
+            + _flashes(LED_ROW + BUTTON_PADS, 15) + _flashes(USB_CC, 15)
+            + _flashes(USB_FINE, 23) + _flashes(CRYSTAL_PADS + CRYSTAL_LOAD, 24), APERTURES),
         "sample-BottomPaste.GBP": _gerber(
             "Paste,Bot", _flashes([(33.15, 12), (34.85, 12)], 15),
             APERTURES),
@@ -344,8 +417,10 @@ def build(out_dir: str) -> dict[str, str]:
                 zf.writestr(fname, content)
         bom_path = os.path.join(out_dir, f"{name}_bom.csv")
         cpl_path = os.path.join(out_dir, f"{name}_cpl.csv")
-        open(bom_path, "w", encoding="utf-8").write(bom)
-        open(cpl_path, "w", encoding="utf-8").write(cpl)
+        with open(bom_path, "w", encoding="utf-8") as fh:
+            fh.write(bom)
+        with open(cpl_path, "w", encoding="utf-8") as fh:
+            fh.write(cpl)
         paths[name] = zip_path
         paths[name + "_bom"] = bom_path
         paths[name + "_cpl"] = cpl_path

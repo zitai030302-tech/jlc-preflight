@@ -8,7 +8,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "examples"))
 
 from jlc_preflight import gerber as G
 from jlc_preflight.bomcpl import parse_bom, parse_cpl
-from jlc_preflight.checker import free_prototype_eligibility, run_check
+from jlc_preflight.checker import (free_prototype_eligibility, run_check,
+                                   write_order_package)
 from jlc_preflight.cli import main as cli_main
 from jlc_preflight.drill import parse_drill
 import make_sample
@@ -116,6 +117,15 @@ class TestEndToEnd(unittest.TestCase):
     def test_cli_exit_codes(self):
         self.assertEqual(cli_main(["check", self.paths["sample_good"]]), 0)
         self.assertEqual(cli_main(["check", self.paths["sample_broken"]]), 1)
+
+    def test_cli_pack_option(self):
+        out = os.path.join(self.tmp, "cli-order.zip")
+        rc = cli_main(["check", self.paths["sample_good"],
+                       "--bom", self.paths["sample_good_bom"],
+                       "--cpl", self.paths["sample_good_cpl"],
+                       "--pack", out, "--json"])
+        self.assertEqual(rc, 0)
+        self.assertTrue(os.path.isfile(out))
 
     def test_directory_input(self):
         import zipfile
@@ -256,6 +266,22 @@ class TestBomCplVariants(unittest.TestCase):
         cpl = parse_cpl("cpl.csv", data)
         self.assertEqual(cpl.duplicates, ["R1"])
 
+    def test_missing_lcsc_has_reference_search_link(self):
+        data = b"Designator,Value,Footprint,LCSC Part #\nR1,10k,0603,\n"
+        bom = parse_bom("bom.csv", data)
+        self.assertEqual(len(bom.missing_lcsc_links), 1)
+        link = bom.missing_lcsc_links[0]
+        self.assertEqual(link["keyword"], "10k 0603")
+        self.assertIn("so.szlcsc.com/global.html?k=10k%200603", link["url"])
+
+    def test_cpl_unit_hint_and_coordinates(self):
+        data = (b"Designator,Mid X,Mid Y,Layer,Rotation\n"
+                b"R1,10mil,20mil,Top,0\n")
+        cpl = parse_cpl("cpl.csv", data)
+        self.assertTrue(cpl.unit_suspect)
+        self.assertTrue(cpl.coordinates)
+        self.assertEqual(cpl.coordinates[0], ("R1", 10.0, 20.0))
+
 
 class TestRobustness(unittest.TestCase):
     def test_corrupt_zip_clear_error(self):
@@ -307,6 +333,38 @@ class TestRobustness(unittest.TestCase):
         self.assertAlmostEqual(r.drill.min_diameter, 0.3)
         self.assertAlmostEqual(r.drill.max_diameter, 3.2)
         self.assertEqual(r.drill.hole_count, 2)
+
+    def test_cpl_outside_board_warns(self):
+        tmp = tempfile.mkdtemp()
+        paths = make_sample.build(tmp)
+        cpl_path = os.path.join(tmp, "outside.csv")
+        with open(cpl_path, "w", encoding="utf-8") as fh:
+            fh.write("Designator,Mid X,Mid Y,Layer,Rotation\n"
+                     "R1,80,20,Top,0\n")
+        r = run_check(paths["sample_good"],
+                      bom_path=paths["sample_good_bom"],
+                      cpl_path=cpl_path)
+        outside = [f for f in r.findings if "板框外" in f.title]
+        self.assertTrue(outside)
+        self.assertEqual(r.cpl.outside_board, 1)
+
+    def test_order_package_contains_named_files_and_summary(self):
+        tmp = tempfile.mkdtemp()
+        paths = make_sample.build(tmp)
+        out = os.path.join(tmp, "order.zip")
+        r = run_check(paths["sample_good"],
+                      bom_path=paths["sample_good_bom"],
+                      cpl_path=paths["sample_good_cpl"])
+        write_order_package(out, paths["sample_good"], r,
+                            paths["sample_good_bom"], paths["sample_good_cpl"])
+        import zipfile
+        with zipfile.ZipFile(out) as zf:
+            names = set(zf.namelist())
+            self.assertIn("Gerber_原始下单包.zip", names)
+            self.assertIn("BOM_物料清单.csv", names)
+            self.assertIn("CPL_坐标文件.csv", names)
+            note = zf.read("下单说明.txt").decode("utf-8")
+            self.assertIn("评分：100/100", note)
 
 
 class TestV03GeometryAndEdgeChecks(unittest.TestCase):

@@ -48,6 +48,11 @@ def render_text(report: Report) -> str:
         lines.append("    规则提醒：每月 2 张券、有效期 30 天，FR-4 1–6 层、长宽均 ≤100mm，免费券表面处理为 OSP；以官网最新规则为准。")
         lines.append(f"    官方说明：{fp.get('official_url', 'https://www.jlc.com/portal/server_guide_65083.html')}")
         lines.append("")
+    if report.bom and report.bom.missing_lcsc_links:
+        lines.append("缺立创编号：搜索参考（仅打开链接，不会自动下单）")
+        for item in report.bom.missing_lcsc_links[:12]:
+            lines.append(f"    {item['label']}：{item['url']}")
+        lines.append("")
     s = report.summary()
     lines.append("下单前必改：" + ("、".join(s["下单前必改"]) or "无"))
     lines.append("建议改：" + ("、".join(s["建议改"]) or "无"))
@@ -136,6 +141,13 @@ def render_html(report: Report) -> str:
                      f'<div>{html.escape(fp.get("hint", ""))}</div>'
                      '<div>每月 2 张券、有效期 30 天，FR-4 1–6 层、长宽均 ≤100mm，免费券表面处理为 OSP。以嘉立创官网最新规则为准。 '
                      f'<a href="{html.escape(fp.get("official_url", "https://www.jlc.com/portal/server_guide_65083.html"))}">查看官方说明</a></div></div>')
+    bom_html = ""
+    if report.bom and report.bom.missing_lcsc_links:
+        links = "".join(
+            f'<li><a href="{html.escape(item["url"])}" target="_blank" rel="noreferrer">'
+            f'{html.escape(item["label"])} · 搜索参考</a></li>'
+            for item in report.bom.missing_lcsc_links[:12])
+        bom_html = f'<div class="checklist"><h3>缺立创编号 · 搜索参考</h3><ul>{links}</ul></div>'
     return (
         '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
@@ -147,7 +159,7 @@ def render_html(report: Report) -> str:
         f'<div class="meta">{html.escape(report.source)} · '
         f"{' · '.join(meta)}</div>\n"
         f"<ul>{''.join(rows)}</ul>\n"
-        f"{checklist_html}{free_html}\n"
+        f"{checklist_html}{bom_html}{free_html}\n"
         '<div class="foot">jlc-preflight 本地生成 · 文件未上传任何服务器 · '
         "非嘉立创官方工具，最终以嘉立创工程审核为准。</div>\n"
         "</div></body></html>"

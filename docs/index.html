@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>嘉立创打板前检查 · jlc-preflight</title>
+<title>嘉立创打板前检查 · jlc-preflight v0.5.0</title>
 <meta name="description" content="把 Gerber 压缩包拖进来，下单前 10 秒查图层、板框、钻孔、线宽、BOM 与坐标文件，还能预览板子长什么样。全部本地运行，文件不上传。">
 <style>
   :root{--ink:#17202e;--muted:#667085;--line:#e6eaf0;--green:#16a34a;
@@ -19,7 +19,7 @@
          #081226;
        background-size:auto,auto,34px 34px,34px 34px,auto}
   .hero{color:#fff;padding:46px 20px 92px}
-  .hero .wrap{max-width:860px;margin:0 auto}
+  .hero .wrap{max-width:1040px;margin:0 auto}
   .hero h1{font-size:36px;margin:0 0 12px;letter-spacing:.5px;line-height:1.2}
   .hero h1 .accent{background:linear-gradient(90deg,#34f5a5,#5ec8ff);
         -webkit-background-clip:text;background-clip:text;color:transparent}
@@ -29,7 +29,7 @@
          padding:5px 13px;font-size:13px;background:rgba(255,255,255,.07);
          backdrop-filter:blur(4px)}
   .badge b{color:var(--mint)}
-  .main{max-width:860px;margin:-64px auto 0;padding:0 16px 44px}
+  .main{max-width:1040px;margin:-64px auto 0;padding:0 16px 44px}
   .panel{background:#fff;border-radius:22px;box-shadow:0 24px 60px rgba(2,8,30,.5);
          padding:26px}
   #drop{border:2px dashed #a9bede;border-radius:16px;padding:40px 18px;text-align:center;
@@ -122,6 +122,12 @@
   .checklist-card td:first-child{font-weight:800;white-space:nowrap;color:var(--navy)}
   .checklist-card .note{color:var(--muted);font-size:12.5px}
   .result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .order-pack{margin-top:18px;border:1px solid #c7d8ee;border-radius:16px;padding:16px 18px;background:linear-gradient(145deg,#f5f9ff,#effcf7)}
+  .order-pack h3{margin:0 0 4px;font-size:17px}.order-pack p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+  .order-pack .pack-meta{margin-top:8px;color:#315276;font-size:12.5px}.order-pack button{margin-top:10px}
+  .compare-box{margin-top:14px;padding:12px 14px;border-radius:12px;background:#f8fafc;border:1px solid #dbe4f0;color:#334155;font-size:13.5px;line-height:1.65}
+  .compare-box strong{color:var(--navy)}.compare-box .delta-up{color:#15803d}.compare-box .delta-down{color:#b91c1c}.compare-box button{padding:4px 9px;font-size:12px;margin-left:8px;background:#e8eef8;color:#29466c}
+  .bom-links{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.bom-links h4{margin:0 0 6px;font-size:14px}.bom-links ul{margin:4px 0}.bom-links li{padding:6px 0;font-size:13px}.bom-links a{color:#2563eb;text-decoration:none}.bom-links a:hover{text-decoration:underline}
   .student-tools{margin-top:18px;display:grid;gap:12px}
   .student-tools details{border:1px solid #dbe4f0;border-radius:14px;background:#f8fbff;overflow:hidden}
   .student-tools summary{cursor:pointer;padding:14px 16px;font-weight:800;color:var(--navy);list-style:none}
@@ -244,10 +250,10 @@
     </details>
     <details>
       <summary>反馈、版本与隐私</summary>
-      <div class="detail-body"><p>当前版本 <b>v0.4.0</b>。本版加入更接近实物的预览、免费打样范围提醒、导出指南和新手解释。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9C%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。</p></div>
+      <div class="detail-body"><p>当前版本 <b>v0.5.0</b>。本版加入下单包整理下载、BOM 缺编号搜索参考、CPL 坐标越界提醒和本地改版对比。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9E%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。本地只保存分数、问题标题和时间，不保存设计文件。</p></div>
     </details>
   </section>
-  <p class="foot">jlc-preflight v0.4.0 · 开源本地工具 ·
+  <p class="foot">jlc-preflight v0.5.0 · 开源本地工具 ·
     <a href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a><br>
     非嘉立创官方工具，最终以嘉立创工程审核为准 ·
     工艺阈值来源：<a href="https://www.jlc.com/portal/vtechnology.html">嘉立创工艺能力页</a></p>
@@ -310,6 +316,58 @@ function decodeText(bytes){
   if (bad > 2 && bad > text.length / 200)
     return new TextDecoder("gb18030").decode(bytes);
   return text;
+}
+
+/* ================= tiny local ZIP writer (store method) ================= */
+let crcTable = null;
+function crc32(bytes){
+  if (!crcTable){
+    crcTable = Array.from({length:256}, (_,n) => {
+      let c = n;
+      for (let k=0;k<8;k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      return c >>> 0;
+    });
+  }
+  let c = 0xffffffff;
+  for (const b of bytes) c = crcTable[(c ^ b) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function put16(a, n){ a.push(n & 255, (n >>> 8) & 255); }
+function put32(a, n){ a.push(n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255); }
+function concatBytes(...parts){
+  const out = new Uint8Array(parts.reduce((n,p)=>n+p.length,0)); let at = 0;
+  for (const p of parts){ out.set(p, at); at += p.length; }
+  return out;
+}
+function makeStoreZip(entries){
+  const enc = new TextEncoder(), local = [], central = [], blobs = [];
+  let offset = 0;
+  for (const entry of entries){
+    const name = enc.encode(entry.name), data = entry.data instanceof Uint8Array
+      ? entry.data : enc.encode(String(entry.data || ""));
+    const crc = crc32(data), head = [];
+    put32(head, 0x04034b50); put16(head, 20); put16(head, 0x800); put16(head, 0);
+    put16(head, 0); put16(head, 0); put32(head, crc); put32(head, data.length);
+    put32(head, data.length); put16(head, name.length); put16(head, 0);
+    local.push(concatBytes(new Uint8Array(head), name, data));
+    const ch = [];
+    put32(ch, 0x02014b50); put16(ch, 20); put16(ch, 20); put16(ch, 0x800); put16(ch, 0);
+    put16(ch, 0); put16(ch, 0); put32(ch, crc); put32(ch, data.length); put32(ch, data.length);
+    put16(ch, name.length); put16(ch, 0); put16(ch, 0); put16(ch, 0); put16(ch, 0);
+    put32(ch, 0); put32(ch, offset);
+    central.push(concatBytes(new Uint8Array(ch), name));
+    offset += head.length + name.length + data.length;
+  }
+  let centralSize = central.reduce((n,b)=>n+b.length,0), centralOffset = offset;
+  const end = []; put32(end, 0x06054b50); put16(end, 0); put16(end, 0);
+  put16(end, entries.length); put16(end, entries.length); put32(end, centralSize);
+  put32(end, centralOffset); put16(end, 0);
+  return new Blob([...local, ...central, new Uint8Array(end)], {type:"application/zip"});
+}
+function triggerDownload(blob, filename){
+  const a = document.createElement("a"), url = URL.createObjectURL(blob);
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 /* ================= layer identification ================= */
@@ -468,11 +526,16 @@ function parseGerber(name, text){
   };
   const apertures = {};
   for (const m of text.matchAll(/%ADD(\d+)([A-Za-z][\w.]*)(?:,([^*%]*))?\*%/g)){
-    const shape = m[2].toUpperCase()[0];
+    const rawShape = m[2].toUpperCase();
+    const shape = rawShape[0];
     const params = (m[3] || "").split("X").map(p => parseFloat(p) * scale || 0);
-    apertures[m[1]] = (shape === "R" || shape === "O") && params.length >= 2
-      ? {shape, w:params[0], h:params[1]}
-      : {shape, w:params[0] || 0, h:params[0] || 0};
+    /* Aperture macros vary across EDA exporters. Approximate an unknown macro
+       by its first declared dimension so it remains visible in inspection. */
+    const macro = !["C","R","O","P"].includes(shape);
+    const approxShape = macro ? (/RECT|OBROUND|SLOT/.test(rawShape) ? "R" : "C") : shape;
+    apertures[m[1]] = (approxShape === "R" || approxShape === "O") && params.length >= 2
+      ? {shape:approxShape, w:params[0], h:params[1], macro}
+      : {shape:approxShape, w:params[0] || (macro ? 0.2 : 0), h:params[0] || (macro ? 0.2 : 0), macro};
   }
   const addGeom = item => {
     if (info.geometry.length < MAX_GEOMETRY) info.geometry.push(item);
@@ -733,6 +796,8 @@ function runChecks(files){ /* files: [{name, text}] */
   }
 
   let bomDes = null, cplDes = null, bomMissingLcsc = 0, hasBom = false, hasCpl = false;
+  const bomSearchRows = [], cplCoords = [];
+  let cplUnitSuspect = false, cplUnitHint = "";
   if (bom){
     hasBom = true;
     const {headers, rows} = tableObjects(bom.text), cols = mapCols(headers);
@@ -751,7 +816,13 @@ function runChecks(files){ /* files: [{name, text}] */
         des.forEach(d => seen[d] = (seen[d]||0)+1);
         total += isNaN(qty) ? des.length : qty;
         if (des.length && qty !== des.length) qtyBad++;
-        if (cols.lcsc && des.length && !r[cols.lcsc]) missingLcsc++;
+        if (des.length && (!cols.lcsc || !r[cols.lcsc])){
+          missingLcsc++;
+          const value = cols.value ? (r[cols.value] || "") : "";
+          const footprint = cols.footprint ? (r[cols.footprint] || "") : "";
+          bomSearchRows.push({designator:des.join(", "), value, footprint,
+            query:[value, footprint].filter(Boolean).join(" ") || des[0]});
+        }
       }
       add("info","BOM",`BOM 共 ${rows.length} 行、${bomDes.length} 个位号、总数量 ${total}`
           + (dnp ? `（另有 ${dnp} 行 DNP/不贴，已排除）` : ""));
@@ -771,6 +842,9 @@ function runChecks(files){ /* files: [{name, text}] */
   if (cpl){
     hasCpl = true;
     const {headers, rows} = tableObjects(cpl.text), cols = mapCols(headers);
+    if (headers.join(" ").match(/\b(mil|mils|inch|inches)\b|英寸|mil/i)){
+      cplUnitSuspect = true; cplUnitHint = "表头含 mil/inch，确认下单系统要求的坐标单位";
+    }
     if (!cols.designator) add("fail","CPL","坐标文件缺少位号列（Designator）");
     else {
       cplDes = []; const seen = {}; let top = 0, bot = 0, noRot = 0;
@@ -782,6 +856,17 @@ function runChecks(files){ /* files: [{name, text}] */
         if (layer.includes("top") || layer === "t" || layer.includes("顶")) top += des.length || 1;
         else if (layer.includes("bot") || layer === "b" || layer.includes("底")) bot += des.length || 1;
         if (cols.rotation && !r[cols.rotation]) noRot++;
+        const rawX = cols.x ? String(r[cols.x] || "").trim() : "";
+        const rawY = cols.y ? String(r[cols.y] || "").trim() : "";
+        const xUnit = (rawX.match(/(mm|mil|inch|in)\s*$/i) || [])[1];
+        const yUnit = (rawY.match(/(mm|mil|inch|in)\s*$/i) || [])[1];
+        if ((xUnit && !/^mm$/i.test(xUnit)) || (yUnit && !/^mm$/i.test(yUnit))){
+          cplUnitSuspect = true; cplUnitHint = "坐标值带 mil/inch 后缀，确认已换算为 mm";
+        }
+        const x = parseFloat(rawX.replace(/,/g, ""));
+        const y = parseFloat(rawY.replace(/,/g, ""));
+        if (des.length && Number.isFinite(x) && Number.isFinite(y))
+          cplCoords.push({designators:des, x, y});
       }
       const missing = [["x","X 坐标"],["y","Y 坐标"],["rotation","旋转角度"],["layer","层/面"]]
         .filter(([f]) => !cols[f]).map(([,l]) => l);
@@ -789,6 +874,9 @@ function runChecks(files){ /* files: [{name, text}] */
         "嘉立创 SMT 需要位号、坐标、角度、层四要素。","重新导出坐标文件并勾选全部列（立创EDA：导出→坐标文件）。");
       add("info","CPL",`坐标文件共 ${cplDes.length} 个位号（顶层 ${top}、底层 ${bot}）`);
       if (noRot) add("warn","CPL",`${noRot} 行缺旋转角度`);
+      if (cplUnitSuspect) add("warn", "CPL", "坐标文件可能使用 mil/inch 单位",
+        cplUnitHint || "坐标单位可能与板框单位不一致，容易导致贴片偏移。",
+        "在 EDA 导出坐标时选择 mm，并确认坐标原点与板框一致。");
       const dup = Object.keys(seen).filter(d => seen[d] > 1);
       if (dup.length) add("fail","CPL",`坐标文件位号重复：${dup.slice(0,10).join(", ")}`,
         "同一位号两个坐标，贴片机会重复贴或报错。","检查 PCB 里是否有重名位号，改名后重新导出坐标。");
@@ -806,6 +894,21 @@ function runChecks(files){ /* files: [{name, text}] */
       `例如：${onlyBom.slice(0,10).join(", ")}。可能是手焊/插件料，确认是否需要贴片。`,"手焊料在 BOM 备注里标明；要贴的补进坐标文件。");
     if (!onlyCpl.length && !onlyBom.length && bomSet.size)
       add("pass","BOM×CPL","BOM 与坐标文件位号完全对齐");
+  }
+
+  /* CPL coordinates beyond the board outline usually mean the wrong origin
+     or a mil/mm unit selection. Keep this as a warning because panelized and
+     intentionally offset CPL files are valid in some production flows. */
+  if (cplCoords.length && outline){
+    const bb = outline.bbox;
+    const outside = cplCoords.filter(p => p.x < bb[0] - 0.5 || p.x > bb[2] + 0.5
+      || p.y < bb[1] - 0.5 || p.y > bb[3] + 0.5);
+    if (outside.length){
+      const names = outside.flatMap(p => p.designators).slice(0, 8).join(", ");
+      add("warn", "CPL", `${outside.length} 个坐标超出板框范围`,
+        `例如 ${names || "未知位号"}。常见原因是坐标原点或 mm/mil 单位选错，拼板坐标也请确认。`,
+        "在 EDA 里把 CPL 原点设为板框原点，统一单位为 mm 后重新导出，并抽查首尾两个器件。 ");
+    } else add("pass", "CPL", "坐标均在板框范围内（粗检）");
   }
 
   /* ---- edge clearance + outline closure (approx, warnings only) ---- */
@@ -930,7 +1033,7 @@ function runChecks(files){ /* files: [{name, text}] */
   return {findings:F, score, grade, layerCount, boardSize, drillSummary,
           fileCount: files.length, checklist, board, minTrace,
           hasBom, hasCpl, bomMissingLcsc, bomCount: bomDes ? bomDes.length : 0,
-          cplCount: cplDes ? cplDes.length : 0};
+          cplCount: cplDes ? cplDes.length : 0, bomSearchRows, cplCoords, cplUnitSuspect};
 }
 
 
@@ -945,13 +1048,23 @@ function sampleFiles(broken){
   const rect = (x0,y0,x1,y1) => path([[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]]);
   const flashes = (pts, ap=11) => [`D${ap}*`,
     ...pts.map(([x,y]) => `X${c(x)}Y${c(y)}D03*`)];
+  const octagon = (cx,cy,r=3,ap=10) => path([[cx-r,cy],[cx-2,cy-r+1],[cx,cy-r],
+    [cx+2,cy-r+1],[cx+r,cy],[cx+2,cy+r-1],[cx,cy+r],[cx-2,cy+r-1],[cx-r,cy]],ap);
   const region = pts => ["G36*", `X${c(pts[0][0])}Y${c(pts[0][1])}D02*`,
     ...pts.slice(1).map(([x,y]) => `X${c(x)}Y${c(y)}D01*`),
     `X${c(pts[0][0])}Y${c(pts[0][1])}D01*`, "G37*"];
   const HEADER = Array.from({length:8}, (_,i) => [8 + 4*i, 36]);
   const MOUNT = [[4,4],[46,4],[46,36],[4,36]];
-  const FIDUCIALS = [[3,3],[47,3]], TESTPOINTS = [[24,34],[43,24]];
-  const SENSOR_PADS = [[28.5,17],[30,17],[28.5,19],[30,19]];
+  const FIDUCIALS = [[8,2.6],[42,2.6]], TESTPOINTS = [[24,34],[43,24]];
+  const SENSOR_PADS = [[27,8.5],[28.5,8.5],[27,10.5],[28.5,10.5]];
+  const SENSOR_AUX = [[25,8.5],[25,10.5],[30.5,8.5],[30.5,10.5]];
+  const LED_ROW = [[37.5,7],[40.5,7],[43.5,7]];
+  const BUTTON_PADS = [[33,7],[35,7]];
+  const USB_FINE = Array.from({length:12}, (_,i) => [4 + .5*i, 9.5]);
+  const USB_SHELL = [[2.8,5.5],[2.8,13.5],[10.8,5.5],[10.8,13.5]];
+  const USB_CC = [[11.8,7],[13.4,7],[11.8,12],[13.4,12]];
+  const CRYSTAL_PADS = [[24,28],[26,28]];
+  const CRYSTAL_LOAD = [[22.8,30],[27.2,30],[22.8,31.8],[27.2,31.8]];
   const q = Array.from({length:8}, (_,i) => 12.2 + 1.1*i);
   const QFN_T = q.map(x => [x, 25.4]), QFN_B = q.map(x => [x, 14.6]);
   const QFN_L = q.map((_,i) => [10.6, 16.2 + 1.1*i]);
@@ -972,12 +1085,13 @@ function sampleFiles(broken){
   ];
   /* Tented vias in the exposed thermal pad make the QFN centre read as a
      manufactured footprint instead of a single featureless gold block. */
-  const THERMAL_VIAS = [[14.9,18.9],[17.1,18.9],[14.9,21.1],[17.1,21.1],[16,20]];
+  const THERMAL_VIAS = [-.9,0,.9].flatMap(dy => [-.9,0,.9].map(dx => [16 + dx,20 + dy]));
   VIAS.push(...THERMAL_VIAS);
   const AP = ["%ADD10C,0.200*%","%ADD11C,1.000*%","%ADD12C,0.500*%",
     "%ADD13R,0.900X0.450*%","%ADD14R,0.450X0.900*%","%ADD15R,1.000X0.900*%",
-    "%ADD16C,1.700*%","%ADD17C,4.200*%","%ADD18R,3.400X3.400*%",
-    "%ADD20C,0.350*%","%ADD21C,0.600*%"].join("\n");
+    "%ADD16C,1.700*%","%ADD17C,5.000*%","%ADD18R,3.400X3.400*%",
+    "%ADD20C,0.350*%","%ADD21C,0.600*%","%ADD22R,1.800X1.200*%",
+    "%ADD23R,0.700X0.300*%","%ADD24R,1.000X0.600*%"].join("\n");
   const topCopper = () => {
     const b = [...region([[1.2,1.2],[48.8,1.2],[48.8,38.8],[1.2,38.8]])];
     HEADER.forEach(([hx,hy], i) => {
@@ -997,11 +1111,27 @@ function sampleFiles(broken){
     b.push(...path([[21.4,23.9],[28,23.9],[31,20.9],[44,20.9],[46.5,18.4]]));
     b.push(...path([[34.85,30],[40,30],[43,33],[46,33]]));
     b.push(...path([[34.85,12],[41,12],[44,9],[46.5,9]]));
-    b.push(...path([[21.4,18.4],[25,18.4],[27,17],[28.5,17]]));
+    b.push(...path([[21.4,18.4],[25,18.4],[27,17],[27,10.5]]));
     b.push(...path([[30,19],[33,21],[38,21],[43,24]]));
+    b.push(...path([[21.4,16.2],[24,14],[27,10.5],[27,8.5]],20));
+    b.push(...path([[21.4,17.3],[25,15],[29,12],[30.5,10.5]]));
+    b.push(...path([[20.3,16.2],[23,12],[28,7],[33,7]],21));
+    b.push(...path([[21.4,20.6],[26,18],[32,12],[37.5,7]],20));
+    b.push(...path([[21.4,21.7],[28,20],[34,14],[40.5,7]]));
+    b.push(...path([[21.4,22.8],[30,22],[37,16],[43.5,7]]));
+    b.push(...path([[10.8,5.5],[11.8,7]],20));
+    b.push(...path([[13.4,7],[16,11],[10.6,16.2]],20));
+    b.push(...path([[10.8,13.5],[11.8,12]],20));
+    b.push(...path([[13.4,12],[15,14],[10.6,17.3]],20));
+    USB_FINE.forEach(([ux,uy], i) => {
+      const [tx,ty] = QFN_L[i % QFN_L.length];
+      b.push(...path([[ux,uy],[8 + i*.25,uy - 1],[tx,ty]], i % 3 ? 10 : 20));
+    });
     b.push(...flashes(HEADER,16), ...flashes(MOUNT,17),
            ...flashes([...QFN_T,...QFN_B],13), ...flashes([...QFN_L,...QFN_R],14),
-           ...flashes([[16,20]],18), ...flashes(RC_PADS,15), ...flashes(SENSOR_PADS,15),
+           ...flashes([[16,20]],18), ...flashes(RC_PADS,15), ...flashes([...SENSOR_PADS,...SENSOR_AUX],15),
+           ...flashes([...LED_ROW,...BUTTON_PADS],15), ...flashes(USB_CC,15), ...flashes(USB_FINE,23), ...flashes(USB_SHELL,22),
+           ...flashes([...CRYSTAL_PADS,...CRYSTAL_LOAD],24),
            ...flashes(TESTPOINTS,11), ...flashes(FIDUCIALS,11), ...flashes(VIAS,12));
     return b;
   };
@@ -1013,8 +1143,13 @@ function sampleFiles(broken){
     }
     b.push(...path([[12,33],[12,14],[15,11],[30,11]]));
     b.push(...path([[40,34],[40,18],[37,15],[37,8]]));
+    b.push(...path([[4,21],[10,20],[16,17]],20));
+    b.push(...path([[7,6],[18,6],[24,9],[32,9],[38,7]],20));
+    b.push(...path([[12,4],[20,4],[27,7],[35,7],[44,7]]));
     b.push(...flashes(HEADER,16), ...flashes(MOUNT,17), ...flashes(VIAS,12),
-           ...flashes([[33.15,12],[34.85,12]],15), ...flashes(TESTPOINTS,11));
+           ...flashes([...LED_ROW,...BUTTON_PADS],15), ...flashes([...SENSOR_PADS,...SENSOR_AUX],15),
+           ...flashes([[33.15,12],[34.85,12]],15), ...flashes(TESTPOINTS,11),
+           ...flashes(USB_FINE,23), ...flashes(USB_SHELL,22));
     return b;
   };
   const FONT = {
@@ -1062,13 +1197,13 @@ function sampleFiles(broken){
   const silkLabelCentered = (text, cx, y, size=.72) =>
     silkText(text, cx - (text.length * size * .95) / 2, y, size);
   const topSilk = () => {
-    const b = [...rect(9.6,13.6,22.4,26.4), ...flashes([[10.4,25.6]],11),
-      ...rect(27.4,15.8,31.1,20.2), ...rect(22.8,33.1,25.2,34.9),
+    const b = [...MOUNT.flatMap(([x,y]) => octagon(x,y,2.8)), ...rect(9.6,13.6,22.4,26.4), ...flashes([[10.4,25.6]],11),
+      ...rect(25.2,6.9,30.3,12.2), ...rect(22.8,33.1,25.2,34.9),
       ...rect(41.8,23.1,44.2,24.9)];
     /* MCU and sensor outlines.  The labels sit outside the body so every
        character remains visible when the copper layer is enabled. */
-    b.push(...silkLabelCentered("U1", 16, 27.5, .95));
-    b.push(...silkLabelCentered("U2", 29.25, 21.4, .78),
+    b.push(...silkLabelCentered("U1", 16, 12.0, .95));
+    b.push(...silkLabelCentered("U2", 28.0, 12.6, .78),
            ...silkLabelCentered("LDO", 29.25, 14.25, .64));
     /* Crystal close to the MCU, with a compact keepout box and Y1 marker. */
     b.push(...rect(23.2,26.5,26.8,28.7), ...silkLabelCentered("Y1", 25, 29.0, .68));
@@ -1080,7 +1215,15 @@ function sampleFiles(broken){
       b.push(...silkLabelCentered(ref, px, py + 1.35, .68));
     });
     /* A small LED footprint sits near the right edge with its own refdes. */
-    b.push(...rect(40.8,20.8,44.6,22.7), ...silkLabelCentered("D1", 42.7, 23.0, .68));
+    LED_ROW.forEach(([lx,ly], i) => {
+      b.push(...rect(lx-1.1,ly-.7,lx+1.1,ly+.7), ...silkLabelCentered(`D${i+1}`,lx,ly-1.35,.60));
+    });
+    b.push(...rect(31.8,5.7,36.2,8.3), ...silkLabelCentered("SW1",34,8.55,.60));
+    [7,12].forEach((cy,i) => b.push(...rect(10.7,cy-.7,14.5,cy+.7), ...silkLabelCentered(`CC${i+1}`,12.6,cy+.9,.52)));
+    /* USB-C receptacle body, contact marker and local crystal/load-cap
+       outlines make the functional blocks legible in the preview. */
+    b.push(...rect(1.8,3.8,11.8,15.5), ...silkLabelCentered("USB-C",6.8,2.6,.58));
+    b.push(...rect(21.8,29.1,23.8,30.9), ...rect(26.2,29.1,28.2,30.9));
     /* Header context, pin-one marker and labels.  Keep the text below the
        connector body so it does not collide with the board title row. */
     b.push(...rect(5.4,34.15,38.6,37.8), ...rect(6.0,35.05,6.75,35.8));
@@ -1091,7 +1234,7 @@ function sampleFiles(broken){
     b.push(...silkText("SENSOR-01", 8.0, 38.45, .72),
            ...silkText("REV B", 25.8, 38.45, .62),
            ...silkText("2026-12", 35.5, 38.45, .62),
-           ...silkLabelCentered("TP1", 24, 35.0, .62),
+           ...silkLabelCentered("TP1", 24, 31.0, .62),
            ...silkLabelCentered("TP2", 43, 25.7, .62));
     return b;
   };
@@ -1101,8 +1244,10 @@ function sampleFiles(broken){
     ["sample-BottomLayer.GBL", gerber("Copper,L2,Bot", bottomCopper(), AP)],
     ["sample-TopSolderMask.GTS", gerber("Soldermask,Top",
       [...flashes(HEADER,16), ...flashes([...QFN_T,...QFN_B],13),
-       ...flashes([...QFN_L,...QFN_R],14), ...flashes(RC_PADS,15), ...flashes(SENSOR_PADS,15),
-       ...flashes(TESTPOINTS,11), ...flashes(FIDUCIALS,11), ...flashes(MOUNT,17)], AP)],
+       ...flashes([...QFN_L,...QFN_R],14), ...flashes(RC_PADS,15), ...flashes([...SENSOR_PADS,...SENSOR_AUX],15),
+       ...flashes([...LED_ROW,...BUTTON_PADS],15), ...flashes(USB_CC,15), ...flashes(TESTPOINTS,11), ...flashes(FIDUCIALS,11), ...flashes(USB_FINE,23),
+       ...flashes(USB_SHELL,22), ...flashes([...CRYSTAL_PADS,...CRYSTAL_LOAD],24),
+       ...flashes(MOUNT,17)], AP)],
     ["sample-BottomSolderMask.GBS", gerber("Soldermask,Bot",
       [...flashes(HEADER,16), ...flashes(MOUNT,17),
        ...flashes([[33.15,12],[34.85,12]],15)], AP)],
@@ -1111,7 +1256,8 @@ function sampleFiles(broken){
       rect(30,6.5,43,9.5), silkAp)],
     ["sample-TopPaste.GTP", gerber("Paste,Top",
       [...flashes([...QFN_T,...QFN_B],13), ...flashes([...QFN_L,...QFN_R],14),
-       ...flashes(RC_PADS,15)], AP)],
+       ...flashes(RC_PADS,15), ...flashes([...SENSOR_PADS,...SENSOR_AUX],15), ...flashes([...LED_ROW,...BUTTON_PADS],15), ...flashes(USB_CC,15), ...flashes(USB_FINE,23),
+       ...flashes([...CRYSTAL_PADS,...CRYSTAL_LOAD],24)], AP)],
     ["sample-BottomPaste.GBP", gerber("Paste,Bot",
       flashes([[33.15,12],[34.85,12]],15), AP)],
   ];
@@ -1277,8 +1423,17 @@ function drawBoard(ctx, rect, board, view, opts={}){
           ctx.beginPath(); ctx.moveTo(X(it.x1), Y(it.y1));
           ctx.lineTo(X(it.x2), Y(it.y2)); ctx.stroke();
         }
+        /* Keep a restrained mask-clearance halo around routed copper. This
+           improves separation at screenshot scale while leaving the actual
+           trace width and geometry unchanged. */
+        if (kind === "top_copper" || kind === "bottom_copper"){
+          ctx.strokeStyle = "rgba(2,26,17,.62)";
+          ctx.lineWidth = Math.max(S(it.w * widthBoost + .34), 1.8);
+          ctx.beginPath(); ctx.moveTo(X(it.x1), Y(it.y1));
+          ctx.lineTo(X(it.x2), Y(it.y2)); ctx.stroke();
+        }
         ctx.strokeStyle = color;
-        ctx.lineWidth = Math.max(S(it.w) * widthBoost, 0.85);
+        ctx.lineWidth = Math.max(S(it.w) * widthBoost, 0.9);
         ctx.beginPath(); ctx.moveTo(X(it.x1), Y(it.y1));
         ctx.lineTo(X(it.x2), Y(it.y2)); ctx.stroke();
       }
@@ -1298,6 +1453,23 @@ function drawBoard(ctx, rect, board, view, opts={}){
            depth cue as a real masked copper plane. */
         ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(S(0.14), 1.15);
         ctx.stroke();
+        /* A faint diagonal hatch makes a large plane read as copper under
+           solder mask instead of a flat change in board colour. It is clipped
+           to each actual region, so the cue follows arbitrary board shapes. */
+        ctx.save();
+        ctx.clip();
+        const step = Math.max(S(2.2), 8);
+        const span = Math.max(rect.w, rect.h) * 1.8;
+        ctx.strokeStyle = kind === "top_copper"
+          ? "rgba(173,236,182,.11)" : "rgba(144,216,168,.075)";
+        ctx.lineWidth = Math.max(0.55, S(0.075));
+        ctx.beginPath();
+        for (let q = -span; q < span * 2; q += step){
+          ctx.moveTo(X(bb[0]) + q, Y(bb[1]) + span);
+          ctx.lineTo(X(bb[0]) + q + span, Y(bb[1]) - span);
+        }
+        ctx.stroke();
+        ctx.restore();
       }
   };
   const drawFlashes = (kinds, fill, stroke) => {
@@ -1320,13 +1492,13 @@ function drawBoard(ctx, rect, board, view, opts={}){
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   if (layers.has("bottom")){
     /* A ground plane is mostly dark green copper visible through mask. */
-    drawRegions(["bottom_copper"], "rgba(28,122,79,.48)", "rgba(98,192,142,.42)");
+    drawRegions(["bottom_copper"], "rgba(31,132,86,.56)", "rgba(108,203,151,.48)");
     drawSegs(["bottom_copper"], "rgba(3,35,22,.62)", null, 1.65);
     drawSegs(["bottom_copper"], "rgba(92,181,143,.62)", null);
     drawFlashes(["bottom_copper"], "rgba(186,133,49,.72)", null);
   }
   if (layers.has("top")){
-    drawRegions(["top_copper"], "rgba(54,157,100,.58)", "rgba(134,220,161,.62)");
+    drawRegions(["top_copper"], "rgba(68,174,111,.70)", "rgba(156,231,174,.76)");
     /* A real pour pulls back around routed copper. Paint a restrained mask
        clearance first, then the exposed copper trace over it. */
     drawSegs(["top_copper"], "rgba(3,35,22,.82)", null, 1.65);
@@ -1336,11 +1508,12 @@ function drawBoard(ctx, rect, board, view, opts={}){
     for (const g of byLayer("top_copper")) for (const it of g.geometry){
       if (it.t !== "flash") continue;
       const w = Math.max(S(it.w), 1.4), h = Math.max(S(it.h), 1.4);
+      const halo = Math.max(S(.20), 1.8);
       ctx.beginPath();
       if (it.shape === "R" || it.shape === "O")
-        ctx.roundRect(X(it.x)-w/2-1.1, Y(it.y)-h/2-1.1, w+2.2, h+2.2,
+        ctx.roundRect(X(it.x)-w/2-halo, Y(it.y)-h/2-halo, w+2*halo, h+2*halo,
                       Math.min(w,h)*.24);
-      else ctx.arc(X(it.x), Y(it.y), Math.max(w,h)/2+1.1, 0, Math.PI*2);
+      else ctx.arc(X(it.x), Y(it.y), Math.max(w,h)/2+halo, 0, Math.PI*2);
       ctx.fillStyle = "rgba(3,35,22,.78)"; ctx.fill();
       /* thermal-relief gaps in a poured plane. Four fine mask spokes leave
          copper connected while keeping the pad thermally solderable. */
@@ -1364,14 +1537,14 @@ function drawBoard(ctx, rect, board, view, opts={}){
       /* Small 0.5mm stitching vias are tented under the solder mask. Render
          them as low-contrast dimples instead of a second field of gold dots.
          Header, test and QFN pads remain exposed ENIG. */
-      if (!it.shape && it.w <= 0.55){
+      if (it.shape === "C" && it.w <= 0.55){
         ctx.beginPath(); ctx.arc(X(it.x), Y(it.y), Math.max(w * .46, 1.05), 0, Math.PI * 2);
         ctx.fillStyle = "rgba(18,84,58,.72)"; ctx.fill();
         ctx.strokeStyle = "rgba(115,186,141,.38)";
         ctx.lineWidth = Math.max(S(.08), .6); ctx.stroke();
         continue;
       }
-      if (!it.shape && w <= S(1.8)){
+      if (it.shape === "C" && w <= S(1.8)){
         ctx.strokeStyle = "rgba(208,153,55,.62)";
         ctx.lineWidth = Math.max(S(.10), .75);
         for (let a = 0; a < Math.PI * 2; a += Math.PI / 2){
@@ -1393,6 +1566,19 @@ function drawBoard(ctx, rect, board, view, opts={}){
       else ctx.arc(X(it.x), Y(it.y), w/2, 0, Math.PI*2);
       ctx.fillStyle = grad; ctx.fill();
       ctx.strokeStyle = "rgba(93,55,12,.8)"; ctx.lineWidth = Math.max(0.55, S(.06)); ctx.stroke();
+      /* Exposed-pad via arrays are shown as nine small tented dimples. Real
+         via flashes, when present in the Gerber, reinforce these positions.
+         The fallback keeps the QFN thermal pad legible with sparse source
+         geometry as well. */
+      if ((it.shape === "R" || it.shape === "O") && it.w >= 3 && it.h >= 3){
+        for (const dx of [-.72, 0, .72]) for (const dy of [-.72, 0, .72]){
+          ctx.beginPath();
+          ctx.arc(X(it.x + dx), Y(it.y + dy), Math.max(S(.13), .85), 0, Math.PI*2);
+          ctx.fillStyle = "rgba(20,53,37,.85)"; ctx.fill();
+          ctx.strokeStyle = "rgba(235,192,98,.52)";
+          ctx.lineWidth = Math.max(S(.055), .45); ctx.stroke();
+        }
+      }
     }
   }
   if (layers.has("silk")){
@@ -1405,7 +1591,7 @@ function drawBoard(ctx, rect, board, view, opts={}){
     for (const h of board.holes){
       elements++;
       /* Keep the parsed 3.2mm M3 drill visible with a thin plated annulus.
-         The aperture itself is capped at 4.2mm, so the hole cannot dominate
+         The sample pad envelope is kept below 4mm, so the hole cannot dominate
          the board like the earlier speaker-sized rendering. */
       const r = Math.max(S(h.d) / 2, 1.1);
       if (h.d >= 2.2){           /* plated mounting hole */
@@ -1419,6 +1605,15 @@ function drawBoard(ctx, rect, board, view, opts={}){
         /* Trim the broad fill down to the compact 5.2–5.5mm pad envelope. */
         ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), outer, 0, Math.PI*2);
         ctx.strokeStyle = "rgba(230,181,86,.78)"; ctx.lineWidth = Math.max(S(.14), .9); ctx.stroke();
+        /* Silkscreen keepout cue around the compact M3 ring. The dashed
+           circle reserves visual breathing room without enlarging the copper
+           geometry itself. */
+        ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), outer + Math.max(S(.48), 1.5), 0, Math.PI*2);
+        ctx.strokeStyle = "rgba(233,255,232,.30)";
+        ctx.lineWidth = Math.max(S(.08), .55);
+        ctx.setLineDash([Math.max(S(.42), 2.5), Math.max(S(.36), 2.2)]);
+        ctx.stroke();
+        ctx.setLineDash([]);
       } else if (h.d >= 0.5){
         /* plated through-hole or via */
         ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), r + Math.max(S(.16), .65), 0, Math.PI*2);
@@ -1503,6 +1698,7 @@ function drawBoard(ctx, rect, board, view, opts={}){
 
 /* ================= UI ================= */
 let lastReport = null, lastName = "";
+let lastInput = {entries:[], originalZip:null};
 let preview = null;   /* {board, layers:Set, view, userView, raf} */
 const esc = s => String(s).replace(/[&<>"']/g,
   ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -1530,12 +1726,13 @@ function noviceVerifyText(f){
   if (f.level === "pass") return "怎么验证：重新导出后再次导入，确认这项仍显示“通过”。";
   if (f.cat === "图层") return "怎么验证：解压 ZIP 看文件名和层数，顶/底铜、阻焊、丝印、板框、钻孔都应各有文件。";
   if (f.cat === "钻孔") return "怎么验证：打开 .drl/Excellon 文件检查孔径表，再确认最小孔径符合下单页能力。";
-  if (f.cat === "BOM" || f.cat === "坐标") return "怎么验证：BOM 与 CPL 的位号一一对应，在 EDA 中随机抽查 3 个器件位置和角度。";
+  if (f.cat === "BOM" || f.cat === "坐标" || f.cat === "CPL") return "怎么验证：BOM 与 CPL 的位号一一对应，在 EDA 中随机抽查 3 个器件位置和角度，并确认坐标都落在板框内。";
   if (f.cat === "板框" || String(f.title || "").includes("板框")) return "怎么验证：在板框层逐段放大，轮廓首尾相连且没有断口，尺寸与下单页一致。";
   return "怎么验证：改完后重新导出同一套文件，再导入检查，确认这项不再标红。";
 }
 function noviceWhyText(f){
   if (f.level === "pass") return "为什么重要：这项已满足常见生产要求，保持导出设置一致即可。";
+  if (f.cat === "CPL" && String(f.title || "").includes("超出")) return "为什么重要：坐标跑到板框外通常是原点或单位设置不一致，贴片机会整体偏位。";
   if (f.level === "fail") return "为什么重要：这是工程审核的硬条件，缺失可能无法报价、无法生产或贴片错位。";
   if (f.level === "warn") return "为什么重要：这项可能增加加工风险、费用或调试时间，最好在下单前确认。";
   return "为什么重要：这是给下单和复核用的提示，按项目需求取舍。";
@@ -1548,6 +1745,55 @@ function noviceFixText(f){
 }
 const LAYER_CHIPS = [["top","顶层"],["bottom","底层"],["silk","丝印"],
                      ["drill","钻孔"],["outline","板框"]];
+function readHistory(){
+  try { return JSON.parse(localStorage.getItem("jlc-preflight-last-report") || "null"); }
+  catch { return null; }
+}
+function saveHistory(report){
+  try { localStorage.setItem("jlc-preflight-last-report", JSON.stringify({
+    score:report.score, issues:report.findings.filter(f => f.level === "fail" || f.level === "warn").map(f => f.title),
+    timestamp:new Date().toISOString()
+  })); } catch {}
+}
+function comparisonMarkup(report){
+  const prev = readHistory();
+  if (!prev || typeof prev.score !== "number") return "";
+  const delta = report.score - prev.score;
+  const oldSet = new Set(prev.issues || []), nowSet = new Set(report.findings.filter(f=>f.level === "fail" || f.level === "warn").map(f=>f.title));
+  const fixed = [...oldSet].filter(t => !nowSet.has(t)).slice(0, 3);
+  const fresh = [...nowSet].filter(t => !oldSet.has(t)).slice(0, 3);
+  const sign = delta > 0 ? "+" : "";
+  return `<div class="compare-box"><strong>对比上次检查</strong>　上次 ${prev.score} 分 → 本次 ${report.score} 分
+    <span class="${delta >= 0 ? "delta-up" : "delta-down"}">（${sign}${delta}）</span>
+    ${fixed.length ? `<br><span class="delta-up">已修复：${esc(fixed.join("、"))}</span>` : ""}
+    ${fresh.length ? `<br><span class="delta-down">新增：${esc(fresh.join("、"))}</span>` : ""}
+    <button id="clearHistoryBtn" type="button">清除历史</button>
+    <br><span style="color:#64748b;font-size:12px">仅保存在本机浏览器的分数、问题标题和时间，不保存设计文件。</span></div>`;
+}
+function reportText(report){
+  return [`嘉立创打板前检查`, `分数：${report.score}/100 · ${report.grade}`,
+    ...report.findings.filter(f => f.level === "fail" || f.level === "warn").map(f => `[${f.level === "fail" ? "必改" : "警告"}] ${f.title}`)].join("\n");
+}
+function buildOrderPackage(report){
+  const entries = [];
+  if (lastInput.originalZip){
+    entries.push({name:"Gerber_原始包.zip", data:lastInput.originalZip});
+  } else {
+    for (const e of lastInput.entries){
+      if (/\.(gbr|ger|pho|gtl|gbl|gts|gbs|gto|gbo|gtp|gbp|gko|gm1|gml|drl|xln|exc|nc)$/i.test(e.name))
+        entries.push({name:`Gerber/${e.name.split(/[\\/]/).pop()}`, data:e.data});
+    }
+  }
+  const bom = lastInput.entries.find(e => /(^|[\\/_-])(bom|物料)/i.test(e.name) && /\.(csv|txt|pos)$/i.test(e.name));
+  const cpl = lastInput.entries.find(e => /(^|[\\/_-])(cpl|pick|place|pos|坐标|贴片)/i.test(e.name) && /\.(csv|txt|pos)$/i.test(e.name));
+  if (bom) entries.push({name:"BOM_物料清单.csv", data:bom.data});
+  if (cpl) entries.push({name:"CPL_贴片坐标.csv", data:cpl.data});
+  const eligibility = freePrototypeEligibility(report);
+  const issues = report.findings.filter(f => f.level === "fail" || f.level === "warn").map(f => `- [${f.level === "fail" ? "必改" : "警告"}] ${f.title}`).join("\n") || "- 未发现必改或警告";
+  const note = `jlc-preflight v0.5.0 下单包说明\n\n文件仅在本地整理，未上传服务器。\n\n检查结果\n分数：${report.score}/100 · ${report.grade}\n${issues}\n\n免费打样范围\n${eligibility.text}\n\n下单前清单\n- 核对层数、板框闭合、尺寸与数量\n- 确认钻孔文件与最小孔径\n- SMT 时核对 BOM、CPL 位号和旋转角度\n- 缺立创编号的物料先按 BOM 中的搜索参考补齐\n- 最终以嘉立创下单页和工程审核为准\n`;
+  entries.push({name:"下单说明.txt", data:new TextEncoder().encode(note)});
+  return makeStoreZip(entries);
+}
 function render(report, sourceName, opts={}){
   lastReport = report; lastName = sourceName;
   const instant = !!opts.instant;
@@ -1604,6 +1850,7 @@ function render(report, sourceName, opts={}){
         </div>
       </div>
     </div>
+    ${comparisonMarkup(report)}
     <p class="stage-caption">板子预览是本地近似渲染（阻焊、铜箔、焊盘、丝印和问题标记用于辅助检查，不替代工厂 CAM）。
       滚轮缩放、拖拽平移，点图层按钮开关图层。
       ${report.board.truncated ? "元素过多，预览已抽样。" : ""}</p>
@@ -1617,6 +1864,8 @@ function render(report, sourceName, opts={}){
         <button class="btn-ghost" id="printChecklistBtn">打印清单</button>
       </div>
     </div>
+    ${report.bomSearchRows && report.bomSearchRows.length ? `<div class="bom-links"><h4>BOM 缺立创编号 · 搜索参考</h4><ul>${report.bomSearchRows.slice(0,30).map(row => `<li><span>${esc(row.designator)} · ${esc(row.value || "未填型号")} ${row.footprint ? `· ${esc(row.footprint)}` : ""}</span> <a href="https://so.szlcsc.com/global.html?k=${encodeURIComponent(row.query)}" target="_blank" rel="noreferrer">搜索参考 ↗</a></li>`).join("")}</ul>${report.bomSearchRows.length > 30 ? `<p class="meta">其余 ${report.bomSearchRows.length - 30} 行请在 BOM 中搜索。</p>` : ""}</div>` : ""}
+    <div class="order-pack"><h3>下单包整理下载</h3><p>本地生成一个易读的 ZIP。Gerber 原包会原样保留并改成清晰文件名，BOM/CPL 单独列出，附带下单说明和问题摘要。</p><div class="pack-meta">隐私提示：只在浏览器内打包，文件不会上传。</div><button class="btn-primary" id="packBtn">下载下单包 ZIP</button></div>
     <div id="freeResult" class="eligibility"></div>
     <div id="smtHint" class="privacy-note"></div>
     <div class="result-actions">
@@ -1674,6 +1923,14 @@ function render(report, sourceName, opts={}){
        `- ${it.item}：${it.value}${it.note ? `（${it.note}）` : ""}`)].join("\n"),
     "已复制 ✓");
   document.getElementById("printChecklistBtn").onclick = () => window.print();
+  const packBtn = document.getElementById("packBtn");
+  if (packBtn) packBtn.onclick = () => triggerDownload(buildOrderPackage(report), "jlc-preflight-下单包.zip");
+  const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+  if (clearHistoryBtn) clearHistoryBtn.onclick = () => {
+    try { localStorage.removeItem("jlc-preflight-last-report"); } catch {}
+    clearHistoryBtn.closest(".compare-box").remove();
+  };
+  saveHistory(report);
   if (!instant) el.scrollIntoView({behavior:"smooth", block:"nearest"});
 }
 function animateScore(score, instant){
@@ -1879,19 +2136,24 @@ function hideError(){ document.getElementById("error").style.display = "none"; }
 async function handleFiles(fileList){
   hideError();
   const files = [];
+  const rawEntries = [];
+  let originalZip = null;
   let sourceName = "";
   for (const file of fileList){
     const buf = await file.arrayBuffer();
     if (file.name.toLowerCase().endsWith(".zip")){
       sourceName = file.name;
+      if (!originalZip) originalZip = new Uint8Array(buf);
       for (const entry of await parseZip(buf))
-        files.push({name: entry.name, text: decodeText(entry.data)});
+        { files.push({name: entry.name, text: decodeText(entry.data)}); rawEntries.push({name:entry.name, data:entry.data}); }
     } else {
       if (!sourceName) sourceName = file.name;
-      files.push({name: file.name, text: decodeText(new Uint8Array(buf))});
+      const data = new Uint8Array(buf);
+      files.push({name: file.name, text: decodeText(data)}); rawEntries.push({name:file.name, data});
     }
   }
   if (!files.length) throw new Error("没有读到任何文件");
+  lastInput = {entries:rawEntries, originalZip};
   render(runChecks(files), sourceName);
 }
 if (typeof document !== "undefined"){
@@ -1915,7 +2177,9 @@ if (typeof document !== "undefined"){
   };
   const demo = (broken, instant=false) => () => {
     hideError();
-    render(runChecks(sampleFiles(broken)),
+    const sample = sampleFiles(broken);
+    lastInput = {entries:sample.map(f => ({name:f.name, data:new TextEncoder().encode(f.text)})), originalZip:null};
+    render(runChecks(sample),
            broken ? "示例坏板（合成数据）" : "示例好板（合成数据）",
            {instant});
   };
@@ -1945,7 +2209,8 @@ if (typeof document !== "undefined"){
 if (typeof module !== "undefined")
   module.exports = {parseZip, runChecks, identifyLayer, parseGerber, parseDrill,
                     sampleFiles, tableObjects, mapCols, drawBoard,
-                    outlineLoop, boardBBox, freePrototypeEligibility};
+                    outlineLoop, boardBBox, freePrototypeEligibility,
+                    crc32, makeStoreZip};
 </script>
 </body>
 </html>

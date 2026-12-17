@@ -5,7 +5,7 @@ import argparse
 import sys
 
 from . import __version__
-from .checker import FAIL, PreflightError, run_check
+from .checker import FAIL, PreflightError, run_check, write_order_package
 from .report import render_html, render_json, render_text
 
 
@@ -17,6 +17,7 @@ def main(argv: list[str] | None = None) -> int:
                "  jlc-preflight check board.zip\n"
                "  jlc-preflight check board.zip --bom bom.csv --cpl cpl.csv\n"
                "  jlc-preflight check ./gerber-folder --html report.html\n"
+               "  jlc-preflight check board.zip --bom bom.csv --cpl cpl.csv --pack order.zip\n"
                "退出码：0 = 无必改项，1 = 有必改项，2 = 输入错误。",
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version",
@@ -28,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     chk.add_argument("--cpl", help="坐标/CPL 文件（CSV/XLSX）")
     chk.add_argument("--html", metavar="FILE", help="另存一份 HTML 报告卡")
     chk.add_argument("--json", action="store_true", help="输出 JSON（适合脚本/CI）")
+    chk.add_argument("--pack", metavar="FILE", help="生成本地整理的下单包 zip（Gerber/BOM/CPL/说明）")
     args = parser.parse_args(argv)
 
     try:
@@ -51,6 +53,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"HTML 报告写入失败：{e}", file=sys.stderr)
             return 2
         print(f"\nHTML 报告已保存：{args.html}", file=sys.stderr)
+    if args.pack:
+        try:
+            write_order_package(args.pack, args.path, report,
+                                bom_path=args.bom, cpl_path=args.cpl)
+        except (OSError, PreflightError) as e:
+            print(f"下单包写入失败：{e}", file=sys.stderr)
+            return 2
+        print(f"\n本地下单包已保存：{args.pack}", file=sys.stderr)
     return 1 if any(f.level == FAIL for f in report.findings) else 0
 
 

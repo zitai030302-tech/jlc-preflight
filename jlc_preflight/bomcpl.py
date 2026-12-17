@@ -5,6 +5,7 @@ import csv
 import io
 import re
 import zipfile
+from urllib.parse import quote
 from dataclasses import dataclass, field
 from xml.etree import ElementTree
 
@@ -168,6 +169,10 @@ class BomInfo:
     duplicates: list[str] = field(default_factory=list)
     total_qty: int = 0
     dnp_rows: int = 0
+    # Search-only links for rows without an LCSC number.  No network request
+    # is made by the checker.  Keeping the value/package pair lets the report
+    # offer a useful one-click reference for students.
+    missing_lcsc_links: list[dict[str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -180,6 +185,10 @@ class CplInfo:
     bottom_count: int = 0
     missing_rotation: int = 0
     duplicates: list[str] = field(default_factory=list)
+    coordinates: list[tuple[str, float, float]] = field(default_factory=list)
+    unit_suspect: bool = False
+    unit_hint: str = ""
+    outside_board: int = 0
 
 
 def parse_bom(filename: str, data: bytes) -> BomInfo:
@@ -210,8 +219,18 @@ def parse_bom(filename: str, data: bytes) -> BomInfo:
                 f"{','.join(des[:4])} 数量列={qty} 但位号 {len(des)} 个")
         lcsc = r.get(info.columns.get("lcsc", ""), "") if "lcsc" in info.columns else ""
         if des and not lcsc.strip():
-            label = r.get(info.columns.get("value", ""), "") or ",".join(des[:3])
+            value = r.get(info.columns.get("value", ""), "").strip()
+            footprint = r.get(info.columns.get("footprint", ""), "").strip()
+            label = value or ",".join(des[:3])
             info.missing_lcsc.append(label)
+            # Search links are deliberately reference-only.  The report never
+            # scrapes or uploads BOM content.
+            keyword = " ".join(p for p in (value, footprint) if p).strip() or label
+            info.missing_lcsc_links.append({
+                "label": label,
+                "keyword": keyword,
+                "url": "https://so.szlcsc.com/global.html?k=" + quote(keyword, safe=""),
+            })
     info.duplicates = sorted(d for d, n in seen.items() if n > 1)
     return info
 
@@ -222,6 +241,10 @@ def parse_cpl(filename: str, data: bytes) -> CplInfo:
     if not rows:
         return info
     info.columns = map_columns(list(rows[0].keys()))
+    header_blob = " ".join(rows[0].keys()).lower()
+    if re.search(r"\b(mil|mils|inch|inches)\b|英寸|mil", header_blob):
+        info.unit_suspect = True
+        info.unit_hint = "表头含 mil/inch，确认下单系统要求的坐标单位"
     seen: dict[str, int] = {}
     for r in rows:
         des = split_designators(r.get(info.columns.get("designator", ""), ""))
@@ -236,5 +259,24 @@ def parse_cpl(filename: str, data: bytes) -> CplInfo:
         rot = r.get(info.columns.get("rotation", ""), "")
         if "rotation" in info.columns and rot.strip() == "":
             info.missing_rotation += 1
+        if "x" in info.columns and "y" in info.columns:
+            raw_x = r.get(info.columns["x"], "").strip()
+            raw_y = r.get(info.columns["y"], "").strip()
+            # Accept decimal values and a trailing engineering unit.  A row
+            # with an unparseable coordinate remains represented in the normal
+            # row/designator checks and is handled as an out-of-range warning
+            # by the orchestration layer only when numeric coordinates exist.
+            try:
+                x_match = re.match(r"^([-+]?\d+(?:\.\d+)?)\s*(mm|mil|inch|in)?$", raw_x, re.I)
+                y_match = re.match(r"^([-+]?\d+(?:\.\d+)?)\s*(mm|mil|inch|in)?$", raw_y, re.I)
+                if x_match and y_match:
+                    x = float(x_match.group(1)); y = float(y_match.group(1))
+                    info.coordinates.extend((d, x, y) for d in (des or ["?"]))
+                    units = {u.lower() for u in (x_match.group(2), y_match.group(2)) if u}
+                    if units and units != {"mm"}:
+                        info.unit_suspect = True
+                        info.unit_hint = "坐标值带 mil/inch 后缀，确认已换算为 mm"
+            except (TypeError, ValueError):
+                pass
     info.duplicates = sorted(d for d, n in seen.items() if n > 1)
     return info

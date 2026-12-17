@@ -146,6 +146,9 @@ class Report:
     layers: dict[str, list[str]] = field(default_factory=dict)
     layer_count: int | None = None
     board_size_mm: tuple[float, float] | None = None
+    # Absolute Gerber coordinate bounds.  Keeping this separately from the
+    # size allows CPL validation to handle boards whose origin is not (0, 0).
+    board_bbox_mm: tuple[float, float, float, float] | None = None
     drill: DrillInfo | None = None
     bom: BomInfo | None = None
     cpl: CplInfo | None = None
@@ -187,6 +190,7 @@ class Report:
             "grade": self.grade,
             "layer_count": self.layer_count,
             "board_size_mm": list(self.board_size_mm) if self.board_size_mm else None,
+            "board_bbox_mm": list(self.board_bbox_mm) if self.board_bbox_mm else None,
             "layers": self.layers,
             "file_count": self.file_count,
             "drill": None if not self.drill else {
@@ -200,6 +204,21 @@ class Report:
             "summary": self.summary(),
             "order_checklist": self.order_checklist,
             "free_prototype": self.free_prototype,
+            "bom": None if not self.bom else {
+                "filename": self.bom.filename,
+                "rows": self.bom.rows,
+                "designators": self.bom.designators,
+                "missing_lcsc": self.bom.missing_lcsc,
+                "missing_lcsc_links": self.bom.missing_lcsc_links,
+                "total_qty": self.bom.total_qty,
+            },
+            "cpl": None if not self.cpl else {
+                "filename": self.cpl.filename,
+                "rows": self.cpl.rows,
+                "designators": self.cpl.designators,
+                "outside_board": getattr(self.cpl, "outside_board", 0),
+                "unit_suspect": self.cpl.unit_suspect,
+            },
             "findings": [f.to_dict() for f in self.findings],
         }
 
@@ -356,6 +375,87 @@ def run_check(path: str, bom_path: str | None = None,
     return report
 
 
+def write_order_package(output_path: str, source_path: str,
+                        report: Report, bom_path: str | None = None,
+                        cpl_path: str | None = None) -> str:
+    """Write a tidy, local-only order package zip and return its path.
+
+    Gerber/drill bytes are copied unchanged.  Optional BOM/CPL files are
+    included as clearly named standalone files, alongside a Chinese checklist
+    that records the current report summary.  No network access is performed.
+    """
+    files = collect_files(source_path)
+    bom_data = cpl_data = None
+    if bom_path:
+        with open(bom_path, "rb") as fh:
+            bom_data = (os.path.basename(bom_path), fh.read())
+    if cpl_path:
+        with open(cpl_path, "rb") as fh:
+            cpl_data = (os.path.basename(cpl_path), fh.read())
+    if not bom_data:
+        for n, d in files:
+            if any(k in os.path.basename(n).lower() for k in ("bom", "物料")):
+                bom_data = (os.path.basename(n), d)
+                break
+    if not cpl_data:
+        for n, d in files:
+            low = os.path.basename(n).lower()
+            if any(k in low for k in ("cpl", "pick", "place", "pos", "坐标", "贴片")):
+                cpl_data = (os.path.basename(n), d)
+                break
+    used: set[str] = set()
+    lines = ["jlc-preflight 下单包（本地整理）", "文件仅在本机整理，未上传任何服务器。", "",
+             f"评分：{report.score}/100（{report.grade}）", ""]
+    lines.append("文件检查清单：")
+    lines.extend(f"- {'通过' if f.level != FAIL else '必改'}：{f.title}" for f in report.findings)
+    if report.order_checklist:
+        lines.append("")
+        lines.append("嘉立创下单参数清单：")
+        lines.extend("- " + item["item"] + "：" + item["value"] +
+                     (("（" + item["note"] + "）") if item.get("note") else "")
+                     for item in report.order_checklist)
+    lines.extend(["", "下单前必改：" + ("、".join(report.summary()["下单前必改"]) or "无")])
+    fp = report.free_prototype
+    lines.extend(["", "免费打样资格（范围提示）：" +
+                  {True: "在尺寸/层数范围内", False: "超出范围", None: "无法判断"}.get(fp.get("eligible"), "无法判断"),
+                  fp.get("hint", ""),
+                  "最终以嘉立创下单页与工程审核为准。"])
+    # Preserve a source Gerber zip byte-for-byte when possible. For a folder
+    # or single-file input create the equivalent child archive without
+    # changing any member bytes.
+    if os.path.isfile(source_path) and zipfile.is_zipfile(source_path):
+        with open(source_path, "rb") as fh:
+            raw_gerber_bytes = fh.read()
+    else:
+        raw_gerber = io.BytesIO()
+        with zipfile.ZipFile(raw_gerber, "w", zipfile.ZIP_DEFLATED) as gz:
+            for n, d in files:
+                base = os.path.basename(n)
+                if (bom_data and base == bom_data[0]) or (cpl_data and base == cpl_data[0]):
+                    continue
+                gz.writestr(n, d)
+        raw_gerber_bytes = raw_gerber.getvalue()
+    parent = os.path.dirname(os.path.abspath(output_path))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with zipfile.ZipFile(output_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("Gerber_原始下单包.zip", raw_gerber_bytes)
+        if bom_data:
+            ext = os.path.splitext(bom_data[0])[1] or ".csv"
+            zf.writestr("BOM_物料清单" + ext, bom_data[1])
+            lines.append("- BOM_物料清单" + ext)
+        else:
+            lines.append("- 未找到 BOM（如需贴片请补充）")
+        if cpl_data:
+            ext = os.path.splitext(cpl_data[0])[1] or ".csv"
+            zf.writestr("CPL_坐标文件" + ext, cpl_data[1])
+            lines.append("- CPL_坐标文件" + ext)
+        else:
+            lines.append("- 未找到 CPL（如需贴片请补充）")
+        zf.writestr("下单说明.txt", "\n".join(lines) + "\n")
+    return output_path
+
+
 def _check_structure(report: Report, files: list[tuple[str, bytes]]):
     if not files:
         report.add(FAIL, "文件结构", "包里没有任何文件")
@@ -465,6 +565,7 @@ def _check_dimensions(report: Report, gerbers: list[G.GerberInfo]):
         return
     w, h = ref.width_mm, ref.height_mm
     report.board_size_mm = (round(w, 2), round(h, 2))
+    report.board_bbox_mm = tuple(round(v, 4) for v in ref.bbox)
     src = "板框层" if outline else "顶层铜箔（无板框时的估算）"
     report.add(INFO, "尺寸", f"板子尺寸约 {w:.1f} × {h:.1f} mm（按{src}坐标范围）",
                "坐标范围含线宽近似值，与下单填写尺寸差零点几毫米属正常。")
@@ -579,6 +680,9 @@ def _check_bom(report: Report):
         report.add(WARN, "BOM", f"{len(bom.missing_lcsc)} 行物料缺立创编号",
                    f"例如：{shown}。缺编号的料贴片时无法自动匹配，需手动选型或自备料。",
                    fix="逐行补立创编号；没有的料改为自备料并在下单时说明。")
+        if bom.missing_lcsc_links:
+            report.add(INFO, "BOM", "缺编号物料可打开立创商城搜索参考链接",
+                       "；".join(f"{x['label']}：{x['url']}" for x in bom.missing_lcsc_links[:6]))
     else:
         report.add(PASS, "BOM", "BOM 每行都有立创编号")
     if "footprint" not in cols:
@@ -615,6 +719,21 @@ def _check_cpl(report: Report):
         report.add(FAIL, "CPL", f"坐标文件位号重复：{', '.join(cpl.duplicates[:10])}",
                    "同一位号两个坐标，贴片机会重复贴或报错。",
                    fix="检查 PCB 里是否有重名位号，改名后重新导出坐标。")
+    if cpl.unit_suspect:
+        report.add(WARN, "CPL", "坐标文件可能使用 mil/inch 单位",
+                   cpl.unit_hint or "坐标单位可能与板框单位不一致，容易导致贴片偏移。",
+                   fix="在 EDA 导出坐标时选择 mm，并确认坐标原点与板框一致。")
+    if cpl.coordinates and report.board_bbox_mm:
+        x0, y0, x1, y1 = report.board_bbox_mm
+        # Keep a small tolerance for pad centres close to the routed edge.
+        outside = [(d, x, y) for d, x, y in cpl.coordinates
+                   if x < x0 - 0.5 or x > x1 + 0.5 or y < y0 - 0.5 or y > y1 + 0.5]
+        cpl.outside_board = len(outside)  # type: ignore[attr-defined]
+        if outside:
+            shown = "、".join(f"{d}({x:g},{y:g})" for d, x, y in outside[:6])
+            report.add(WARN, "CPL", f"{len(outside)} 个坐标在板框外",
+                       f"例如：{shown}。常见原因是坐标原点或单位选错，贴片会整体偏移。",
+                       fix="在 EDA 中将坐标原点设为板框左下角，单位统一为 mm 后重新导出 CPL。")
 
 
 def _check_bom_cpl_cross(report: Report):
