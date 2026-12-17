@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import sys
+import math
 import zipfile
 
 
@@ -46,12 +47,21 @@ def _flashes(points, ap=11):
     return [f"D{ap}*"] + [f"X{_c(x)}Y{_c(y)}D03*" for x, y in points]
 
 
-def _octagon(cx, cy, r=3.0, ap=10):
-    # Compact silkscreen keepout around each M3 mounting hole.
-    pts = [(cx-r, cy), (cx-2.0, cy-r+1.0), (cx, cy-r),
-           (cx+2.0, cy-r+1.0), (cx+r, cy), (cx+2.0, cy+r-1.0),
-           (cx, cy+r), (cx-2.0, cy+r-1.0), (cx-r, cy)]
+def _circle(cx, cy, r=3.0, ap=10, segments=24):
+    """Silkscreen keepout circle approximated with short line segments.
+
+    The old octagonal marker read as a large decorative donut at thumbnail
+    scale.  A real M3 mounting hole gets a quiet circular keepout instead.
+    """
+    pts = [(cx + r, cy)]
+    for i in range(1, segments + 1):
+        a = 2.0 * math.pi * i / segments
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
     return _path(pts, ap)
+
+# Kept as a private compatibility alias for callers that imported the old
+# helper while producing the same circular keepout geometry.
+_octagon = _circle
 
 
 def _region(points):
@@ -72,8 +82,16 @@ SENSOR_AUX = [(25.0, 8.5), (25.0, 10.5), (30.5, 8.5), (30.5, 10.5)]
 # Three indicator LEDs, a user button, and test pads fill the lower-right IO area.
 LED_ROW = [(37.5, 12.0), (40.5, 12.0), (43.5, 12.0)]
 # Keep the two 6 mm tactile switches visibly separate in the assembled
-# preview.  Their 8 mm centre spacing leaves a 2 mm gap between bodies.
-BUTTON_PADS = [(33.0, 6.0), (41.0, 6.0)]
+# preview. Their 8 mm centre spacing leaves a 2 mm gap between bodies. Each
+# package has four corner solder tabs. Keep the centres separate for CPL and
+# silkscreen labels while using the tabs for copper, mask, and paste layers.
+BUTTON_CENTERS = [(33.0, 6.0), (41.0, 6.0)]
+BUTTON_PADS = [
+    (cx + dx, cy + dy)
+    for cx, cy in BUTTON_CENTERS
+    for dx, dy in ((-2.2, -2.2), (2.2, -2.2),
+                   (-2.2, 2.2), (2.2, 2.2))
+]
 # USB-C receptacle footprint at the left edge.  The shell pads are broad
 # copper anchors and the fine-pitch contacts make the sample read like a
 # practical student dev board in the preview.
@@ -106,6 +124,8 @@ VIAS = [
     (37.0, 26.8), (42.1, 27.3), (11.4, 11.0), (14.4, 10.1),
     (18.6, 10.9),
 ]
+# A few layer-transition vias sit at the ends of shared QFN escape bends.
+VIAS += [(28.8, 21.6), (41.3, 27.7), (26.8, 16.1), (34.8, 14.2)]
 THERMAL_VIAS = [(16.0 + dx, 20.0 + dy) for dy in (-0.9, 0.0, 0.9)
                 for dx in (-0.9, 0.0, 0.9)]
 VIAS += THERMAL_VIAS
@@ -118,7 +138,7 @@ APERTURES = "\n".join([
     "%ADD14R,0.450X0.900*%",   # QFN pad (vertical)
     "%ADD15R,1.000X0.900*%",   # 0603 pad
     "%ADD16C,1.700*%",    # header pad
-    "%ADD17C,5.000*%",    # compact M3 mounting pad
+    "%ADD17C,4.200*%",    # M3 plated annulus around a 3.2mm drill
     "%ADD18R,3.400X3.400*%",   # QFN thermal pad
     "%ADD20C,0.350*%",    # wider trace
     "%ADD21C,0.600*%",    # power trace
@@ -152,29 +172,55 @@ def _top_copper():
     # U1 bottom -> vias / pour stubs
     for x, y in QFN_B[::2]:
         body += _path([(x, y), (x, 11.5), (x + 2, 9.5)])
-    # a few long signal routes to the right edge
-    body += _path([(21.4, 23.9), (28, 23.9), (31, 20.9), (44, 20.9),
-                   (46.5, 18.4)])
-    body += _path([(34.85, 30), (40, 30), (43, 33), (46, 33)])
-    body += _path([(34.85, 12), (41, 12), (44, 9), (46.5, 9)])
-    body += _path([(21.4, 18.4), (25, 18.4), (27, 17), (27.0, 10.5)])
-    body += _path([(30, 19), (33, 21), (38, 21), (43, 24)])
+    # Keep the long QFN escapes in shared channels. Short 45-degree turns
+    # avoid radial lines crossing the open centre of the board.
+    body += _path([(21.4, 23.9), (26.5, 23.9), (28.8, 21.6),
+                   (37, 21.6), (39.2, 19.4), (46.5, 19.4)])
+    # A short USB high-speed differential pair leaves adjacent QFN pads with
+    # matched, gently staggered 45-degree bends.  The pair is deliberately
+    # close and parallel without becoming a perfectly geometric bundle.
+    body += _path([(21.4, 22.8), (24.0, 22.8), (26.1, 24.0),
+                   (30.8, 24.0), (33.0, 26.2), (38.6, 26.2)])
+    body += _path([(21.4, 23.9), (24.0, 23.9), (26.1, 25.1),
+                   (30.8, 25.1), (33.0, 27.3), (38.6, 27.3)])
+    body += _path([(34.85, 30), (39, 30), (41.3, 27.7), (46, 27.7)])
+    body += _path([(34.85, 12), (39.5, 12), (41.8, 9.7), (46.5, 9.7)])
+    body += _path([(21.4, 18.4), (24.5, 18.4), (26.8, 16.1), (26.8, 10.5)])
+    body += _path([(30, 19), (33, 19), (35.3, 21.3), (41, 21.3), (43.3, 23.6)])
     # Lower sensor bus and indicator fanout make the whole board electrically busy.
     body += _path([(21.4, 16.2), (24, 14), (27, 10.5), (27, 8.5)], ap=20)
     body += _path([(21.4, 17.3), (25, 15), (29, 12), (30.5, 10.5)])
     body += _path([(20.3, 16.2), (23, 12), (28, 7), (33, 7)], ap=21)
-    body += _path([(21.4, 20.6), (26, 18), (32, 12), (37.5, 7)], ap=20)
-    body += _path([(21.4, 21.7), (28, 20), (34, 14), (40.5, 7)])
-    body += _path([(21.4, 22.8), (30, 22), (37, 16), (43.5, 7)])
+    body += _path([(21.4, 20.6), (25, 18.8), (27.3, 16.5),
+                   (32.5, 16.5), (34.8, 14.2), (37.5, 7)], ap=20)
+    body += _path([(21.4, 21.7), (26, 20.2), (28.3, 17.9),
+                   (34, 17.9), (36.3, 15.6), (40.5, 7)])
+    body += _path([(21.4, 22.8), (27, 22.8), (29.3, 20.5),
+                   (35.5, 20.5), (37.8, 18.2), (43.5, 7)])
     body += _path([(10.8, 5.5), (11.8, 7.0)], ap=20)
     body += _path([(13.4, 7.0), (16.0, 11.0), (10.6, 16.2)], ap=20)
     body += _path([(10.8, 13.5), (11.8, 12.0)], ap=20)
     body += _path([(13.4, 12.0), (15.0, 14.0), (10.6, 17.3)], ap=20)
-    # USB-C contact fanout and shell anchors.
-    for i, (ux, uy) in enumerate(USB_FINE):
-        tx, ty = QFN_L[i % len(QFN_L)]
-        body += _path([(ux, uy), (8.0 + i * 0.25, uy - 1.0),
-                       (tx, ty)], ap=10 if i % 3 else 20)
+    # USB-C contact fanout.  The contacts first enter a short local breakout
+    # corridor, then take varied 45-degree escapes to the MCU's left side.
+    # This keeps the fine-pitch routes clustered around the connector instead
+    # of drawing twelve identical radial spokes across the board.
+    usb_escape = [
+        [(3.0, 9.5), (5.8, 9.5), (7.0, 10.7), (9.2, 10.7), (10.6, 16.2)],
+        [(3.5, 9.5), (5.8, 9.5), (7.2, 10.9), (9.4, 10.9), (10.6, 17.3)],
+        [(4.0, 9.5), (6.0, 9.5), (7.4, 11.0), (9.6, 11.0), (10.6, 18.4)],
+        [(4.5, 9.5), (6.2, 9.5), (7.5, 11.2), (9.8, 11.2), (10.6, 19.5)],
+        [(5.0, 9.5), (6.4, 9.5), (7.6, 11.4), (10.0, 11.4), (10.6, 20.6)],
+        [(5.5, 9.5), (6.6, 9.5), (7.8, 11.6), (10.2, 11.6), (10.6, 21.7)],
+        [(6.0, 9.5), (6.8, 9.5), (8.0, 11.8), (10.0, 11.8), (10.6, 22.8)],
+        [(6.5, 9.5), (7.0, 9.5), (8.2, 12.0), (9.8, 12.0), (10.6, 23.9)],
+        [(7.0, 9.5), (7.5, 9.5), (8.4, 12.2), (9.6, 12.2), (10.6, 25.0)],
+        [(7.5, 9.5), (8.0, 9.5), (8.6, 12.4), (9.4, 12.4), (10.6, 16.2)],
+        [(8.0, 9.5), (8.5, 9.5), (8.8, 12.6), (9.2, 12.6), (10.6, 17.3)],
+        [(8.5, 9.5), (9.0, 9.5), (9.0, 12.8), (9.0, 12.8), (10.6, 18.4)],
+    ]
+    for i, route in enumerate(usb_escape):
+        body += _path(route, ap=10 if i % 3 else 20)
     # pads & vias
     body += _flashes(HEADER, ap=16)
     body += _flashes(MOUNT, ap=17)
@@ -278,38 +324,56 @@ def _silk_label_centered(text, cx, y, size=.72):
 def _top_silk():
     body = []
     for hx, hy in MOUNT:
-        body += _octagon(hx, hy, 2.8)
-    body += _rect(9.6, 13.6, 22.4, 26.4)
+        # A quiet, thin keepout cue around the M3 bore. The renderer further
+        # reduces its opacity in the assembled view.
+        body += _circle(hx, hy, 2.25)
+    # Keep only the MCU pin-one cue and reference. A full package rectangle
+    # overwhelms the routed board at preview scale.
     body += _flashes([(10.4, 25.6)], ap=11)
-    body += _rect(26.5, 8.25, 29.0, 10.75)
-    body += _rect(22.8, 33.1, 25.2, 34.9)
-    body += _rect(41.8, 23.1, 44.2, 24.9)
+    # Small sensor and regulator corner marks preserve orientation without a
+    # bright enclosing box.
+    body += _path([(26.5, 8.25), (27.25, 8.25)], ap=10)
+    body += _path([(22.8, 33.1), (23.55, 33.1)], ap=10)
+    body += _path([(41.8, 23.1), (42.55, 23.1)], ap=10)
     # MCU and sensor labels remain outside their outlines for clean reading.
     body += _silk_label_centered("U1", 16, 12.0, .95)
     body += _silk_label_centered("U2", 28.0, 12.6, .78)
     body += _silk_label_centered("LDO", 29.25, 14.25, .64)
-    body += _rect(23.2, 26.5, 26.8, 28.7)
-    body += _silk_label_centered("Y1", 25, 29.0, .68)
+    # Crystal can outline is deliberately partial and kept outside the body.
+    body += _path([(23.2, 26.5), (24.0, 26.5)], ap=10)
+    body += _path([(26.0, 28.7), (26.8, 28.7)], ap=10)
+    # Keep the crystal reference below the can's lower edge.
+    body += _silk_label_centered("Y1", 25, 30.1, .68)
     for i, (px, py) in enumerate(PASSIVES):
-        body += _rect(px - 1.7, py - 0.95, px + 1.7, py + 0.95)
         ref = f"R{i + 1}" if i < 3 else f"C{i - 2}"
         body += _silk_label_centered(ref, px, py + 1.35, .68)
+        # A short end marker indicates the component envelope without a box.
+        body += _path([(px - 1.7, py - .95), (px - 1.1, py - .95)], ap=10)
     # LED row and tactile switch are separate, readable lower-right blocks.
     for i, (lx, ly) in enumerate(LED_ROW):
-        body += _rect(lx - 1.1, ly - .7, lx + 1.1, ly + .7)
         body += _silk_label_centered(f"D{i + 1}", lx, ly - 1.35, .60)
-    for i, (sx, sy) in enumerate(BUTTON_PADS, 1):
-        body += _rect(sx - 3.0, sy - 3.0, sx + 3.0, sy + 3.0)
+    for i, (sx, sy) in enumerate(BUTTON_CENTERS, 1):
+        # Four short corner marks retain the 6 mm package orientation while
+        # leaving the metal frame visible in the assembled renderer.
+        for x0, y0, x1, y1 in (
+            (sx - 3.0, sy - 3.0, sx - 2.25, sy - 3.0),
+            (sx + 2.25, sy - 3.0, sx + 3.0, sy - 3.0),
+            (sx - 3.0, sy + 3.0, sx - 2.25, sy + 3.0),
+            (sx + 2.25, sy + 3.0, sx + 3.0, sy + 3.0),
+        ):
+            body += _path([(x0, y0), (x1, y1)], ap=10)
         body += _silk_label_centered(f"SW{i}", sx, sy + 3.65, .60)
     for i, cy in enumerate((7.0, 12.0), 1):
         body += _rect(10.7, cy - .7, 14.5, cy + .7)
         body += _silk_label_centered(f"CC{i}", 12.6, cy + .9, .52)
-    # Receptacle body, contact marker and crystal can outline real parts.
-    body += _rect(1.6, 4.6, 12.0, 14.4)
+    # Receptacle side marks and reference identify the connector without a
+    # heavy enclosing rectangle.
+    body += _path([(1.6, 4.6), (2.35, 4.6)], ap=10)
+    body += _path([(1.6, 14.4), (2.35, 14.4)], ap=10)
     body += _silk_label_centered("USB-C", 4.5, 3.6, .58)
-    body += _rect(21.8, 29.1, 23.8, 30.9)
-    body += _rect(26.2, 29.1, 28.2, 30.9)
-    body += _rect(6.8, 34.15, 27.2, 37.8)
+    body += _path([(21.8, 29.1), (22.5, 29.1)], ap=10)
+    body += _path([(27.5, 30.9), (28.2, 30.9)], ap=10)
+    # Header pin labels and the pin-one marker carry the connector context.
     body += _rect(7.4, 35.05, 8.15, 35.8)
     pin_labels = ["3V3", "GND", "TX", "RX", "SCL", "SDA", "5V", "GND"]
     for (hx, _), label in zip(HEADER, pin_labels):

@@ -2,7 +2,7 @@
 
 面向国内大学生和研究生的 Gerber 下单前检查工具。将课程作业、电赛或毕设的压缩包拖入网页，即可查看板子预览、检查图层与板框、核对钻孔和线宽，并对 BOM 与坐标文件做交叉检查。报告以 0–100 分呈现，区分必改项和警告，并为每条问题说明原因、修改方式和验证步骤。
 
-v0.8.0 保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊盘粗检、贴片方向风险清单和下单包等功能，同时更新网页的视觉设计。网页和 CLI 都在本地运行，仍可切换裸板图与装配图。拼板结果必须在嘉立创预览确认，V-cut 需要满足直线贯穿切割规则，异形板按包围盒处理，装配图只是示意。
+v0.9.0 保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊盘粗检、贴片方向风险清单和下单包等功能，同时更新网页的视觉设计。网页和 CLI 都在本地运行，仍可切换裸板图与装配图。拼板结果必须在嘉立创预览确认，V-cut 需要满足直线贯穿切割规则，异形板按包围盒处理，装配图为按封装估算的示意渲染。
 
 **隐私优先：文件不上传任何服务器。** 网页版是一个单文件 HTML，断网双击就能用；CLI 版使用 Python 标准库，无第三方依赖。
 
@@ -10,7 +10,7 @@ v0.8.0 保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊�
 
 ## 更新记录
 
-- **v0.8.0**：重做网页设计系统，采用克制的深色界面、统一间距和更清晰的报告层级；优化板面渲染与海报导出，同时保留原有检查、预览、拼板、找位号和下单包功能。
+- **v0.9.0**：提升装配板渲染真实感，细化器件材质、焊盘、过孔、走线和板材表现；保留原有检查、预览、拼板、找位号和下单包功能。
 
 <!-- 截图占位：把 docs/index.html 的报告卡截图或导出的 PNG 放在这里
 ![报告卡](docs/report-card.png) -->
@@ -102,7 +102,7 @@ python -m jlc_preflight check examples/sample_broken.zip \
 - 钻孔 0.15–6.3mm（2 层/多层）；0.1mm 微孔仅限 2–12 层且板厚 ≤1mm
 - 最小过孔 0.15mm 内径 / 0.25mm 外径
 - 最小板尺寸 3×3mm；最大约 560×460mm（HDI）
-- 丝印线宽 ≥0.15mm、字高 ≥1mm（v0.8 只做丝印压焊盘保守粗检，线宽/字高仍未自动测量）
+- 丝印线宽 ≥0.15mm、字高 ≥1mm（当前只做丝印压焊盘保守粗检，线宽/字高仍未自动测量）
 
 注意：最细走线是按铜箔层最小圆形光圈的**估算**，区域填充、矩形光圈画的线测不到；板子尺寸按坐标范围推算，含线宽近似；**板子预览和装配图都是近似渲染**（装配图按封装估算示意，器件体尺寸/朝向可能与实物有差异；弧线按端点连线、光圈宏按外形框近似、元素超过约 6 万个时抽样），**铜到边/孔到边按板框包围盒估算**（异形板为近似值），所以这两项只给警告不给必改。费用区间同样是粗略估算，实际价格、SMT 贴装费和优惠券以嘉立创下单页实时报价及工程审核为准。它是下单前的快速体检，不替代 DFM 和工程审核。
 
@@ -136,7 +136,7 @@ python -m jlc_preflight check examples/sample_broken.zip \
 - [ ] 丝印线宽/字高估算、阻焊开窗与焊盘对齐抽查
 - [x] 自动拼板 Gerber/钻孔生成（矩形板；异形板按包围盒）
 - [x] 焊接找位号、焊接清单与极性/IC 方向风险提示
-- [x] 丝印压焊盘保守粗检（不参与 v0.8 评分扣分）
+- [x] 丝印压焊盘保守粗检（不参与评分扣分）
 - [ ] 过孔内径/外径配对检查（钻孔 × 铜箔焊盘）
 - [ ] KiCad / Altium 插件式一键导出+检查
 - [ ] 英文 UI
@@ -151,7 +151,7 @@ python -m unittest discover -s tests -v
 
 ## English
 
-**jlc-preflight v0.8.0** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
+**jlc-preflight v0.9.0** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
 Drop in your Gerber zip (plus optional BOM / pick-and-place CSV) and get a rendered
 bare-board or assembled preview (component bodies estimated from BOM/CPL, problem holes circled in red) plus a 0–100 report card: layer
 completeness, board outline, drill sizes, minimum trace width estimate,

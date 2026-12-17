@@ -121,6 +121,8 @@ def parse_body_size(footprint: str = "") -> tuple[float, float] | None:
         return (6.5, 3.5)
     if re.search(r"(?:tact|button|sw(?:itch)?).*?(?:6x6|6[_-]6)", fp):
         return (6.0, 6.0)
+    if re.search(r"(?:tact|button|sw(?:itch)?).*?(?:4\.5x4\.5|4[._-]5[_x-]4[._-]5)", fp):
+        return (4.5, 4.5)
     if re.search(r"(?:crystal|xtal|oscillator)", fp):
         # 5032 is the common 5.0 x 3.2 mm can.  3225 is 3.2 x 2.5 mm.
         if re.search(r"(?:5032|5(?:\.0)?x3(?:\.2)?)", fp):
