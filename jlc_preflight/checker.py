@@ -21,6 +21,104 @@ from .drill import DrillInfo, parse_drill
 PASS, WARN, FAIL, INFO = "pass", "warn", "fail", "info"
 DEDUCTIONS = {FAIL: 15, WARN: 5, PASS: 0, INFO: 0}
 
+# This is deliberately kept as a range check.  Coupon availability and the
+# exact manufacturing options are account/order dependent and can change.
+# The official coupon page is included in reports so students can verify the
+# current rules before placing an order.
+FREE_PROTOTYPE_URL = "https://www.jlc.com/portal/server_guide_65083.html"
+FREE_PROTOTYPE_MAX_MM = 100.0
+FREE_PROTOTYPE_MAX_LAYERS = 6
+
+
+def free_prototype_eligibility(
+    board_size_mm: tuple[float, float] | None,
+    layer_count: int | None,
+) -> dict:
+    """Return the size/layer part of the free-prototype range check.
+
+    ``eligible`` is ``True`` or ``False`` when both inputs are known and
+    ``None`` when the Gerber data cannot establish the range.  This does not
+    promise a free order.  FR-4, OSP, coupon account conditions, quantity and
+    other options still have to match the current JLC rules.
+    """
+    size_ok: bool | None
+    excess_mm: dict[str, float] = {}
+    if board_size_mm is None:
+        size_ok = None
+    else:
+        try:
+            width, height = (float(board_size_mm[0]), float(board_size_mm[1]))
+        except (TypeError, ValueError, IndexError):
+            size_ok = None
+            width = height = 0.0
+        else:
+            size_ok = width <= FREE_PROTOTYPE_MAX_MM and height <= FREE_PROTOTYPE_MAX_MM
+            if width > FREE_PROTOTYPE_MAX_MM:
+                excess_mm["length"] = round(width - FREE_PROTOTYPE_MAX_MM, 2)
+            if height > FREE_PROTOTYPE_MAX_MM:
+                excess_mm["width"] = round(height - FREE_PROTOTYPE_MAX_MM, 2)
+
+    if layer_count is None:
+        layers_ok: bool | None = None
+    else:
+        try:
+            layers_ok = 1 <= int(layer_count) <= FREE_PROTOTYPE_MAX_LAYERS
+        except (TypeError, ValueError):
+            layers_ok = None
+
+    if size_ok is False or layers_ok is False:
+        eligible: bool | None = False
+        status = "out_of_range"
+        reasons: list[str] = []
+        if size_ok is False:
+            labels = {"length": "长度", "width": "宽度"}
+            bits = [f"{labels.get(k, k)}超出 {v:g}mm" for k, v in excess_mm.items()]
+            reasons.append("尺寸" + "、".join(bits))
+        if layers_ok is False:
+            try:
+                n = int(layer_count)  # type: ignore[arg-type]
+                reasons.append(f"层数 {n} 超过 6 层" if n > 6 else f"层数 {n} 不在 1–6 层")
+            except (TypeError, ValueError):
+                reasons.append("层数无法识别")
+        hint = "；".join(reasons) + "。缩小到 10cm 内、并使用 1–6 层才属于尺寸/层数范围。"
+    elif size_ok is True and layers_ok is True:
+        eligible = True
+        status = "within_range"
+        hint = "尺寸和层数在免费打样范围内，仍需在下单页确认 FR-4、OSP 与优惠券条件。"
+    else:
+        eligible = None
+        status = "unknown"
+        missing: list[str] = []
+        if size_ok is None:
+            missing.append("板子尺寸")
+        if layers_ok is None:
+            missing.append("层数")
+        hint = "无法判断" + "、".join(missing) + "。补齐板框/铜箔层后再看，最终以嘉立创官网最新规则为准。"
+
+    return {
+        "eligible": eligible,
+        "status": status,
+        # Keep both names useful to callers that want a short boolean and to
+        # callers that need to distinguish an unknown board from an over-limit
+        # board.
+        "within_range": eligible,
+        "size_ok": size_ok,
+        "layers_ok": layers_ok,
+        "board_size_mm": list(board_size_mm) if board_size_mm is not None else None,
+        "layer_count": layer_count,
+        "excess_mm": excess_mm,
+        "hint": hint,
+        "coupon_note": "每月 2 张免费打样券，券有效期 30 天；上月付费 PCB 订单少于 ¥20 时仅限 EDA 专用券，需原生立创EDA设计。"
+                       "是否可用以官网最新规则为准。",
+        "coupon_count_monthly": 2,
+        "coupon_valid_days": 30,
+        "material": "FR-4",
+        "surface_finish": "OSP",
+        "max_size_mm": [FREE_PROTOTYPE_MAX_MM, FREE_PROTOTYPE_MAX_MM],
+        "max_layers": FREE_PROTOTYPE_MAX_LAYERS,
+        "official_url": FREE_PROTOTYPE_URL,
+    }
+
 JUNK_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".pdf", ".doc", ".docx",
              ".ds_store", ".db", ".log", ".bak", ".tmp"}
 
@@ -54,6 +152,7 @@ class Report:
     file_count: int = 0
     min_trace_mm: float | None = None
     order_checklist: list[dict] = field(default_factory=list)
+    free_prototype: dict = field(default_factory=dict)
 
     def add(self, level: str, category: str, title: str, detail: str = "",
             fix: str = ""):
@@ -100,6 +199,7 @@ class Report:
             "min_trace_mm": self.min_trace_mm,
             "summary": self.summary(),
             "order_checklist": self.order_checklist,
+            "free_prototype": self.free_prototype,
             "findings": [f.to_dict() for f in self.findings],
         }
 
@@ -250,6 +350,8 @@ def run_check(path: str, bom_path: str | None = None,
     if report.bom and report.cpl:
         _check_bom_cpl_cross(report)
     _check_edge_clearance(report, gerbers)
+    report.free_prototype = free_prototype_eligibility(
+        report.board_size_mm, report.layer_count)
     report.order_checklist = _build_order_checklist(report, gerbers)
     return report
 
@@ -644,6 +746,19 @@ def _build_order_checklist(report: Report,
     else:
         put("板子尺寸", "未能推算（缺板框）")
         small = False
+    fp = report.free_prototype or free_prototype_eligibility(
+        report.board_size_mm, report.layer_count)
+    if fp.get("eligible") is True:
+        put("免费打样资格（尺寸/层数）", "在范围内",
+            "≤100×100mm、1–6 层；还需 FR-4、OSP 和可用优惠券")
+    elif fp.get("eligible") is False:
+        put("免费打样资格（尺寸/层数）", "超出范围",
+            fp.get("hint", "缩小到 10cm 内可走免费打样；最终以官网最新规则为准"))
+    else:
+        put("免费打样资格（尺寸/层数）", "无法判断",
+            fp.get("hint", "补齐板框和铜箔层后再确认；最终以官网最新规则为准"))
+    put("免费券提醒", "每月 2 张，券有效期 30 天",
+        "上月付费 PCB 订单少于 ¥20 时仅限原生立创EDA 的 EDA 专用券；请到官网领取并以最新规则为准")
     if report.drill and report.drill.min_diameter is not None:
         put("最小孔径", f"{report.drill.min_diameter:g} mm",
             "过孔推荐 0.2–0.3mm；<0.15mm 需 HDI 激光微孔")

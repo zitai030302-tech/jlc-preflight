@@ -75,10 +75,11 @@
   .zoom-btns button{width:36px;height:36px;padding:0;border-radius:10px;font-size:16px;
          background:rgba(8,20,44,.62);color:#dbeafe;border:1px solid rgba(140,180,255,.35);
          backdrop-filter:blur(6px)}
-  .score-glass{position:absolute;left:14px;bottom:14px;display:flex;gap:14px;align-items:center;
+  /* The score summary sits below the canvas so it never masks board details. */
+  .score-glass{position:relative;display:flex;gap:14px;align-items:center;
          background:rgba(6,16,38,.68);border:1px solid rgba(140,180,255,.32);
          border-radius:16px;padding:12px 16px 12px 12px;backdrop-filter:blur(10px);
-         color:#fff;max-width:calc(100% - 130px)}
+         color:#fff;max-width:100%;margin:12px 0 0}
   .ring{--p:0;--c:var(--green);width:84px;height:84px;border-radius:50%;flex:none;
         background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(255,255,255,.14) 0);
         display:flex;align-items:center;justify-content:center}
@@ -121,19 +122,44 @@
   .checklist-card td:first-child{font-weight:800;white-space:nowrap;color:var(--navy)}
   .checklist-card .note{color:var(--muted);font-size:12.5px}
   .result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .student-tools{margin-top:18px;display:grid;gap:12px}
+  .student-tools details{border:1px solid #dbe4f0;border-radius:14px;background:#f8fbff;overflow:hidden}
+  .student-tools summary{cursor:pointer;padding:14px 16px;font-weight:800;color:var(--navy);list-style:none}
+  .student-tools summary::-webkit-details-marker{display:none}
+  .student-tools summary:before{content:'＋';display:inline-block;margin-right:8px;color:var(--blue);font-weight:800}
+  .student-tools details[open] summary:before{content:'−'}
+  .student-tools .detail-body{padding:0 16px 16px;color:#53647d;font-size:13.5px;line-height:1.75}
+  .student-tools .detail-body h4{margin:10px 0 4px;color:var(--navy);font-size:14px}
+  .student-tools .detail-body ul{margin:6px 0 0;padding-left:18px;list-style:disc}
+  .student-tools .detail-body li{display:list-item;padding:2px 0;border:0;animation:none}
+  .student-tools .guide-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 8px}
+  .student-tools .guide-tabs button{padding:7px 11px;font-size:13px;background:#e8eef8;color:#29466c}
+  .student-tools .guide-tabs button.active{background:#2563eb;color:#fff}
+  .guide-panel{display:none}.guide-panel.active{display:block}
+  .eligibility{border-radius:12px;padding:11px 13px;background:#ecfdf5;border:1px solid #a7f3d0;color:#14532d;margin-top:8px}
+  .eligibility.bad{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+  .privacy-note{color:#315276;background:#eef6ff;border-radius:10px;padding:9px 12px;margin-top:10px}
+  .finding-help{margin-top:7px;border-left:3px solid #bfdbfe;padding-left:10px;color:#53647d;font-size:12.5px}
   .foot{color:#8ea6c9;font-size:12.5px;margin-top:26px;line-height:1.8;text-align:center}
   .foot a{color:#b9cbe8}
   @media (max-width:560px){
     .hero{padding:34px 18px 84px}.hero h1{font-size:27px}
     .panel{padding:18px}#drop{padding:30px 12px}
     .stage{aspect-ratio:4/4.35}
-    .score-glass{max-width:calc(100% - 24px);padding:10px 12px 10px 10px;gap:10px}
+    .score-glass{max-width:100%;padding:10px 12px 10px 10px;gap:10px}
     .ring{width:62px;height:62px}.ring .inner{width:49px;height:49px}
     .meta{font-size:11.5px}.layer-chips button{padding:4px 9px;font-size:11.5px}
     .ring .num{font-size:24px}.grade{font-size:16px}
     .zoom-btns{bottom:auto;top:52px}
     .actions button{flex:1 1 auto;white-space:nowrap;padding:11px 10px;font-size:14px}
     .checklist-card{padding:16px}.checklist-card td{font-size:13px}
+    .student-tools summary{padding:13px 12px}.student-tools .detail-body{padding:0 12px 13px}
+    .student-tools .guide-tabs button{flex:1 1 30%;padding:8px 6px}
+  }
+  @media print{
+    body{background:#fff;color:#17202e}.hero,.student-tools,.foot,#drop,.actions,.checks{display:none!important}
+    .main{margin:0;max-width:none;padding:0}.panel{box-shadow:none;padding:0}.stage{break-inside:avoid}
+    .result-actions,.layer-chips,.zoom-btns,.scan-chip{display:none!important}.score-glass{color:#17202e}
   }
 </style>
 </head>
@@ -171,7 +197,57 @@
     <div id="error" role="alert"></div>
     <div id="result"></div>
   </div>
-  <p class="foot">jlc-preflight v0.3.0 · 开源本地工具 ·
+  <section class="student-tools" aria-label="新手与下单指南">
+    <details open>
+      <summary>新手看这里：常见文件和工艺词</summary>
+      <div class="detail-body">
+        <p>第一次导出 Gerber 很容易漏文件。下面是下单页会遇到的词，按最短路径理解即可。</p>
+        <ul>
+          <li><b>Gerber</b>：每一层的图形文件，像“透明胶片”。顶层/底层铜箔、阻焊、丝印、板框都要各有一张。</li>
+          <li><b>板框（Edge.Cuts/Board Outline）</b>：工厂按它铣外形。没有闭合板框就无法确定哪里下刀。</li>
+          <li><b>钢网（Paste）</b>：给贴片焊盘开孔的薄片。只手焊可以不做，走 SMT 要导出。</li>
+          <li><b>坐标文件（CPL/Pick &amp; Place）</b>：告诉贴片机每个器件的 X/Y/角度。原点和旋转方向错会整板偏位。</li>
+          <li><b>立创编号（LCSC）</b>：BOM 中的 Cxxxx 料号。缺编号时需要工程师人工确认，SMT 可能无法直接报价。</li>
+          <li><b>阻焊、过孔盖油</b>：绿色保护层和盖住过孔的工艺。焊盘上的开窗必须保留，过孔是否盖油按焊接需求选择。</li>
+          <li><b>沉金/喷锡</b>：两种表面处理。细间距焊盘更平整可选沉金，普通板喷锡通常更省。</li>
+          <li><b>拼板/工艺边</b>：把小板排在一块大板上并留贴片机夹边。单边很小、要 SMT 时常常需要。</li>
+        </ul>
+      </div>
+    </details>
+    <details>
+      <summary>导出指南：立创EDA、KiCad、Altium</summary>
+      <div class="detail-body">
+        <div class="guide-tabs" role="tablist">
+          <button class="active" data-guide="eda">立创EDA</button><button data-guide="kicad">KiCad</button><button data-guide="altium">Altium</button>
+        </div>
+        <div class="guide-panel active" id="guide-eda"><h4>PCB-only（只打板）</h4><p>打开 PCB → <b>文件 → 导出 → Gerber</b>，勾选铜箔、阻焊、丝印、板框和钻孔，下载 ZIP。</p><h4>PCB + SMT（贴片）</h4><p>再从 PCB 的 <b>制造 → 生成 BOM</b> 和 <b>生成坐标文件</b> 导出 CSV。确认 BOM 有立创编号，CPL 原点选“板框原点”并检查角度。</p></div>
+        <div class="guide-panel" id="guide-kicad"><h4>PCB-only（只打板）</h4><p>PCB Editor → <b>文件 → 绘制 Gerber 文件</b>，选 F.Cu/B.Cu、F.Mask/B.Mask、F.SilkS/B.SilkS、Edge.Cuts，再点 <b>生成钻孔文件</b>，将全部文件压缩。</p><h4>PCB + SMT（贴片）</h4><p>从 <b>工具 → 生成物料清单</b> 导出 BOM；<b>文件 → 生成位置文件</b> 导出 CPL。统一单位为 mm，检查底面镜像和旋转。</p></div>
+        <div class="guide-panel" id="guide-altium"><h4>PCB-only（只打板）</h4><p>PCB 文档 → <b>File → Fabrication Outputs → Gerber Files</b>，同时在 <b>NC Drill Files</b> 导出钻孔。确认 Keep-Out/板框层随包提供。</p><h4>PCB + SMT（贴片）</h4><p><b>Reports → Bill of Materials</b> 导出 BOM，<b>File → Assembly Outputs → Generates Pick and Place Files</b> 导出 CPL。导出后补齐 LCSC 料号并核对原点。</p></div>
+        <p class="privacy-note">常见失误：只导 Gerber 没导钻孔、BOM 没有立创编号、CPL 旋转角或原点不一致。导入本页后看“必改/警告”，再把同一份文件上传嘉立创复核。</p>
+      </div>
+    </details>
+    <details>
+      <summary>免费打样资格（规则会变，以官网最新为准）</summary>
+      <div class="detail-body">
+        <p>嘉立创<a href="https://www.jlc.com/portal/server_guide_65083.html" target="_blank" rel="noreferrer">官网帮助页</a>（2026-12-17 核对）说明：每月 2 张免费打样券，FR-4、1–6 层，长宽均不超过 10cm，免费券表面处理为 OSP。上月付费 PCB 订单低于 ¥20 时仅 EDA 专用券，否则可选择通用券。券有效期 30 天，在 <a href="https://www.jlc.com/coupons" target="_blank" rel="noreferrer">jlc.com/coupons</a> 领取。</p>
+        <p>本工具只按尺寸和层数做范围提醒，不承诺免费。最终以嘉立创下单页和工程审核为准。</p>
+        <div id="freeEligibility" class="eligibility">导入板子后会显示这块板是否落在免费打样的尺寸/层数范围内。</div>
+      </div>
+    </details>
+    <details>
+      <summary>课程、电赛、毕设：下单前经验</summary>
+      <div class="detail-body"><ul>
+        <li>5 片通常够焊一版、留备件并预留调试损坏。第一次做关键答辩板可按预算多留 1–2 片。</li>
+        <li>贴片数量多，或有 QFN/BGA/0402，建议 SMT。少量 0805/直插且时间充足，手焊更灵活。</li>
+        <li>缺 LCSC 立创编号会拖慢 SMT 选料。只打裸板时可先不填，但要在 BOM 中保留封装和规格。</li>
+      </ul></div>
+    </details>
+    <details>
+      <summary>反馈、版本与隐私</summary>
+      <div class="detail-body"><p>当前版本 <b>v0.4.0</b>。本版加入更接近实物的预览、免费打样范围提醒、导出指南和新手解释。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9C%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。</p></div>
+    </details>
+  </section>
+  <p class="foot">jlc-preflight v0.4.0 · 开源本地工具 ·
     <a href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a><br>
     非嘉立创官方工具，最终以嘉立创工程审核为准 ·
     工艺阈值来源：<a href="https://www.jlc.com/portal/vtechnology.html">嘉立创工艺能力页</a></p>
@@ -805,6 +881,16 @@ function runChecks(files){ /* files: [{name, text}] */
         "按下单页要求填单板尺寸；与实际差零点几毫米时以板框为准");
     smallBoard = Math.max(boardSize[0], boardSize[1]) < 50;
   } else put("板子尺寸", "未能推算（缺板框）");
+  const freeRange = freePrototypeEligibility({boardSize, layerCount});
+  if (!freeRange.known)
+    put("免费打样资格（尺寸/层数）", "无法判断", freeRange.text + " 以嘉立创官网最新规则为准");
+  else if (freeRange.ok)
+    put("免费打样资格（尺寸/层数）", "在范围内",
+        "≤100×100mm、1–6 层；仍需 FR-4、OSP 和可用优惠券");
+  else
+    put("免费打样资格（尺寸/层数）", "超出范围", freeRange.text);
+  put("免费券提醒", "每月 2 张，券有效期 30 天",
+      "上月付费 PCB 订单少于 ¥20 时仅限原生立创EDA 的 EDA 专用券；到官网领取并以最新规则为准");
   put("最小孔径", drillSummary ? fmt(drillSummary.minD) + " mm" : "无钻孔文件",
       drillSummary ? "过孔推荐 0.2–0.3mm；<0.15mm 需 HDI 激光微孔" : "");
   if (minTrace) put("最小线宽（估算）", fmt(minTrace) + " mm",
@@ -842,7 +928,9 @@ function runChecks(files){ /* files: [{name, text}] */
   const grade = score >= 90 ? "优秀，可直接下单" : score >= 75 ? "基本可下单"
               : score >= 60 ? "建议修改后再下单" : "不建议下单，先修问题";
   return {findings:F, score, grade, layerCount, boardSize, drillSummary,
-          fileCount: files.length, checklist, board, minTrace};
+          fileCount: files.length, checklist, board, minTrace,
+          hasBom, hasCpl, bomMissingLcsc, bomCount: bomDes ? bomDes.length : 0,
+          cplCount: cplDes ? cplDes.length : 0};
 }
 
 
@@ -861,7 +949,9 @@ function sampleFiles(broken){
     ...pts.slice(1).map(([x,y]) => `X${c(x)}Y${c(y)}D01*`),
     `X${c(pts[0][0])}Y${c(pts[0][1])}D01*`, "G37*"];
   const HEADER = Array.from({length:8}, (_,i) => [8 + 4*i, 36]);
-  const MOUNT = [[4,4],[46,4],[46,36]];
+  const MOUNT = [[4,4],[46,4],[46,36],[4,36]];
+  const FIDUCIALS = [[3,3],[47,3]], TESTPOINTS = [[24,34],[43,24]];
+  const SENSOR_PADS = [[28.5,17],[30,17],[28.5,19],[30,19]];
   const q = Array.from({length:8}, (_,i) => 12.2 + 1.1*i);
   const QFN_T = q.map(x => [x, 25.4]), QFN_B = q.map(x => [x, 14.6]);
   const QFN_L = q.map((_,i) => [10.6, 16.2 + 1.1*i]);
@@ -869,24 +959,34 @@ function sampleFiles(broken){
   const PASSIVES = [[34,30],[34,26],[34,22],[34,16],[34,12]];
   const RC_PADS = [...PASSIVES.map(([x,y]) => [x-0.85, y]),
                    ...PASSIVES.map(([x,y]) => [x+0.85, y])];
-  let VIAS = [];
-  for (let i = 0; i < 36; i++){
-    const x = Math.round((6 + 4.4*(i%10)) * 10) / 10;
-    const y = Math.round((8 + 3.1*Math.floor(i/10) + (i%3)) * 10) / 10;
-    if (!(x > 9 && x < 23 && y > 13 && y < 27) && x < 47 && y < 34)
-      VIAS.push([x, y]);
-  }
-  const AP = ["%ADD10C,0.200*%","%ADD11C,1.000*%","%ADD12C,0.600*%",
+  /* Stitching follows routing corridors and the board edge. The irregular
+     offsets keep the field from reading as a generated grid while leaving
+     clearance around the QFN and sensor. */
+  const VIAS = [
+    [5.2,7.0],[9.2,7.6],[14.1,7.1],[19.8,7.8],[26.4,7.1],[32.8,7.9],[39.3,7.2],[45.0,7.8],
+    [5.8,12.0],[8.0,15.0],[7.1,20.4],[5.7,25.8],[7.8,30.8],[6.0,34.0],
+    [25.4,31.2],[29.2,29.8],[34.7,32.1],[40.1,30.5],[44.8,33.1],
+    [26.6,12.0],[29.8,10.5],[35.7,10.9],[41.8,12.4],[45.9,14.8],
+    [24.9,27.9],[27.2,24.8],[29.3,22.5],[33.0,24.1],[37.0,26.8],[42.1,27.3],
+    [11.4,11.0],[14.4,10.1],[18.6,10.9]
+  ];
+  /* Tented vias in the exposed thermal pad make the QFN centre read as a
+     manufactured footprint instead of a single featureless gold block. */
+  const THERMAL_VIAS = [[14.9,18.9],[17.1,18.9],[14.9,21.1],[17.1,21.1],[16,20]];
+  VIAS.push(...THERMAL_VIAS);
+  const AP = ["%ADD10C,0.200*%","%ADD11C,1.000*%","%ADD12C,0.500*%",
     "%ADD13R,0.900X0.450*%","%ADD14R,0.450X0.900*%","%ADD15R,1.000X0.900*%",
-    "%ADD16C,1.700*%","%ADD17C,4.600*%","%ADD18R,4.200X4.200*%",
+    "%ADD16C,1.700*%","%ADD17C,4.200*%","%ADD18R,3.400X3.400*%",
     "%ADD20C,0.350*%","%ADD21C,0.600*%"].join("\n");
   const topCopper = () => {
-    const b = [...region([[1.2,1.2],[48.8,1.2],[48.8,7.5],[26,7.5],[23,10.5],[1.2,10.5]])];
+    const b = [...region([[1.2,1.2],[48.8,1.2],[48.8,38.8],[1.2,38.8]])];
     HEADER.forEach(([hx,hy], i) => {
       const [tx,ty] = QFN_T[i];
-      b.push(...path([[hx,hy],[hx,30-i*0.7],[tx,30-i*0.7],[tx,ty]]));
+      const lane = 30 - i * 0.7, chamfer = 0.8;
+      b.push(...path([[hx,hy],[hx,lane],[hx+chamfer,lane-chamfer],
+                       [tx-chamfer,lane-chamfer],[tx,lane],[tx,ty]]));
     });
-    b.push(...path([[8,36],[6,36],[6,20],[10.6,20]], 21));
+    b.push(...path([[8,36],[6,36],[6,20],[7.2,18.8],[9.8,18.8],[10.6,20]], 21));
     PASSIVES.forEach(([px,py], i) => {
       const [sx,sy] = QFN_R[i+1];
       const bend = 24.5 + i*1.3;
@@ -897,13 +997,16 @@ function sampleFiles(broken){
     b.push(...path([[21.4,23.9],[28,23.9],[31,20.9],[44,20.9],[46.5,18.4]]));
     b.push(...path([[34.85,30],[40,30],[43,33],[46,33]]));
     b.push(...path([[34.85,12],[41,12],[44,9],[46.5,9]]));
+    b.push(...path([[21.4,18.4],[25,18.4],[27,17],[28.5,17]]));
+    b.push(...path([[30,19],[33,21],[38,21],[43,24]]));
     b.push(...flashes(HEADER,16), ...flashes(MOUNT,17),
            ...flashes([...QFN_T,...QFN_B],13), ...flashes([...QFN_L,...QFN_R],14),
-           ...flashes([[16,20]],18), ...flashes(RC_PADS,15), ...flashes(VIAS,12));
+           ...flashes([[16,20]],18), ...flashes(RC_PADS,15), ...flashes(SENSOR_PADS,15),
+           ...flashes(TESTPOINTS,11), ...flashes(FIDUCIALS,11), ...flashes(VIAS,12));
     return b;
   };
   const bottomCopper = () => {
-    const b = [...region([[1.2,32.5],[24,32.5],[27,29.5],[48.8,29.5],[48.8,38.8],[1.2,38.8]])];
+    const b = [...region([[1.2,1.2],[48.8,1.2],[48.8,38.8],[1.2,38.8]])];
     for (let i = 0; i < 6; i++){
       const y = 10 + i*3.4;
       b.push(...path([[5,y],[18+i*2,y],[24+i*2,y+3],[45,y+3]], i === 2 ? 20 : 10));
@@ -911,18 +1014,39 @@ function sampleFiles(broken){
     b.push(...path([[12,33],[12,14],[15,11],[30,11]]));
     b.push(...path([[40,34],[40,18],[37,15],[37,8]]));
     b.push(...flashes(HEADER,16), ...flashes(MOUNT,17), ...flashes(VIAS,12),
-           ...flashes([[33.15,12],[34.85,12]],15));
+           ...flashes([[33.15,12],[34.85,12]],15), ...flashes(TESTPOINTS,11));
     return b;
   };
   const FONT = {
+    A:[[[.05,0],[.4,1],[.75,0]],[[.2,.38],[.62,.38]]],
     J:[[[.7,1],[.7,.2],[.45,0],[.15,0],[0,.2]]],
     L:[[[.1,1],[.1,0],[.75,0]]],
     C:[[[.75,.85],[.45,1],[.15,.85],[.05,.5],[.15,.15],[.45,0],[.75,.15]]],
     "-":[[[.1,.5],[.7,.5]]],
     "0":[[[.2,0],[.6,0],[.75,.25],[.75,.75],[.6,1],[.2,1],[.05,.75],[.05,.25],[.2,0]]],
     "1":[[[.25,.8],[.5,1],[.5,0]]],
+    "2":[[[.1,.8],[.25,1],[.65,1],[.75,.8],[.1,.1],[.75,.1]]],
+    "3":[[[.1,.85],[.25,1],[.65,1],[.75,.85],[.55,.55],[.25,.55]],[[.55,.55],[.75,.2],[.6,0],[.2,0],[.05,.15]]],
+    "4":[[[.65,0],[.65,1]],[[.65,1],[.05,.35],[.75,.35]]],
+    "5":[[[.72,1],[.15,1],[.08,.55],[.6,.55],[.75,.4],[.68,.08],[.45,0],[.12,.08]]],
+    "6":[[[.7,.9],[.55,1],[.15,.8],[.05,.2],[.2,0],[.6,0],[.75,.2],[.6,.5],[.1,.5]]],
+    "7":[[[.08,1],[.75,1],[.2,0]]],
     U:[[[.1,1],[.1,.2],[.4,0],[.7,.2],[.7,1]]],
-    R:[[[.1,0],[.1,1],[.55,1],[.7,.8],[.55,.55],[.1,.55]],[[.45,.55],[.75,0]]]};
+    R:[[[.1,0],[.1,1],[.55,1],[.7,.8],[.55,.55],[.1,.55]],[[.45,.55],[.75,0]]],
+    S:[[[.75,.85],[.55,1],[.15,1],[.05,.8],[.65,.2],[.55,0],[.15,0],[.05,.2]]],
+    E:[[[.75,1],[.1,1],[.1,0],[.75,0]],[[.1,.5],[.6,.5]]],
+    B:[[[.1,0],[.1,1],[.55,1],[.72,.83],[.72,.62],[.55,.5],[.1,.5]],[[.55,.5],[.75,.35],[.72,.12],[.55,0],[.1,0]]],
+    D:[[[.1,0],[.1,1],[.48,1],[.75,.76],[.75,.24],[.48,0],[.1,0]]],
+    G:[[[.72,.82],[.55,1],[.2,1],[.05,.8],[.05,.2],[.2,0],[.6,0],[.75,.2],[.75,.45],[.42,.45]]],
+    I:[[[.1,1],[.7,1]],[[.4,1],[.4,0]],[[.1,0],[.7,0]]],
+    V:[[[.05,1],[.4,0],[.75,1]]],
+    X:[[[.05,1],[.75,0]],[[.75,1],[.05,0]]],
+    Y:[[[.05,1],[.4,.55],[.75,1]],[[.4,.55],[.4,0]]],
+    M:[[[.05,0],[.05,1],[.4,.55],[.75,1],[.75,0]]],
+    N:[[[.1,0],[.1,1],[.75,0],[.75,1]]],
+    O:[[[.2,0],[.6,0],[.75,.2],[.75,.8],[.6,1],[.2,1],[.05,.8],[.05,.2],[.2,0]]],
+    P:[[[.1,0],[.1,1],[.55,1],[.72,.82],[.72,.63],[.55,.5],[.1,.5]]],
+    T:[[[.05,1],[.75,1]],[[.4,1],[.4,0]]]};
   const silkText = (text, x, y, size=1.6) => {
     const b = [];
     for (const ch of text){
@@ -932,11 +1056,43 @@ function sampleFiles(broken){
     }
     return b;
   };
+  /* Keep reference designators centred on their footprint.  This avoids the
+     clipped/trailing characters that made the first sample read like a
+     schematic annotation instead of board silkscreen. */
+  const silkLabelCentered = (text, cx, y, size=.72) =>
+    silkText(text, cx - (text.length * size * .95) / 2, y, size);
   const topSilk = () => {
-    const b = [...rect(9.6,13.6,22.4,26.4), ...flashes([[10.4,25.6]],11)];
-    PASSIVES.forEach(([px,py]) => b.push(...rect(px-1.7,py-0.95,px+1.7,py+0.95)));
-    b.push(...rect(5.4,34.2,38.6,37.8), ...silkText("JLC-01",37.6,3.1,1.15),
-           ...silkText("U1",14.6,27.2,1.5), ...silkText("R1",37.2,29.4,1.2));
+    const b = [...rect(9.6,13.6,22.4,26.4), ...flashes([[10.4,25.6]],11),
+      ...rect(27.4,15.8,31.1,20.2), ...rect(22.8,33.1,25.2,34.9),
+      ...rect(41.8,23.1,44.2,24.9)];
+    /* MCU and sensor outlines.  The labels sit outside the body so every
+       character remains visible when the copper layer is enabled. */
+    b.push(...silkLabelCentered("U1", 16, 27.5, .95));
+    b.push(...silkLabelCentered("U2", 29.25, 21.4, .78),
+           ...silkLabelCentered("LDO", 29.25, 14.25, .64));
+    /* Crystal close to the MCU, with a compact keepout box and Y1 marker. */
+    b.push(...rect(23.2,26.5,26.8,28.7), ...silkLabelCentered("Y1", 25, 29.0, .68));
+    /* Five passives form a tight power/IO bank.  Put the reference designator
+       beside each body instead of leaving anonymous rectangles in open space. */
+    PASSIVES.forEach(([px,py], i) => {
+      b.push(...rect(px-1.7,py-0.95,px+1.7,py+0.95));
+      const ref = i < 3 ? `R${i+1}` : `C${i-2}`;
+      b.push(...silkLabelCentered(ref, px, py + 1.35, .68));
+    });
+    /* A small LED footprint sits near the right edge with its own refdes. */
+    b.push(...rect(40.8,20.8,44.6,22.7), ...silkLabelCentered("D1", 42.7, 23.0, .68));
+    /* Header context, pin-one marker and labels.  Keep the text below the
+       connector body so it does not collide with the board title row. */
+    b.push(...rect(5.4,34.15,38.6,37.8), ...rect(6.0,35.05,6.75,35.8));
+    const pinLabels = ["3V3", "GND", "TX", "RX", "SCL", "SDA", "5V", "GND"];
+    HEADER.forEach(([hx], i) => b.push(...silkLabelCentered(pinLabels[i], hx, 33.0, .54)));
+    /* Board identity is in the clear top margin, away from the score glass
+       and mounting holes.  Every glyph is inside the 50 x 40 mm outline. */
+    b.push(...silkText("SENSOR-01", 8.0, 38.45, .72),
+           ...silkText("REV B", 25.8, 38.45, .62),
+           ...silkText("2026-12", 35.5, 38.45, .62),
+           ...silkLabelCentered("TP1", 24, 35.0, .62),
+           ...silkLabelCentered("TP2", 43, 25.7, .62));
     return b;
   };
   const silkAp = "%ADD10C,0.150*%\n%ADD11C,0.600*%";
@@ -945,8 +1101,8 @@ function sampleFiles(broken){
     ["sample-BottomLayer.GBL", gerber("Copper,L2,Bot", bottomCopper(), AP)],
     ["sample-TopSolderMask.GTS", gerber("Soldermask,Top",
       [...flashes(HEADER,16), ...flashes([...QFN_T,...QFN_B],13),
-       ...flashes([...QFN_L,...QFN_R],14), ...flashes(RC_PADS,15),
-       ...flashes(MOUNT,17)], AP)],
+       ...flashes([...QFN_L,...QFN_R],14), ...flashes(RC_PADS,15), ...flashes(SENSOR_PADS,15),
+       ...flashes(TESTPOINTS,11), ...flashes(FIDUCIALS,11), ...flashes(MOUNT,17)], AP)],
     ["sample-BottomSolderMask.GBS", gerber("Soldermask,Bot",
       [...flashes(HEADER,16), ...flashes(MOUNT,17),
        ...flashes([[33.15,12],[34.85,12]],15)], AP)],
@@ -1061,7 +1217,8 @@ function drawBoard(ctx, rect, board, view, opts={}){
       ctx.roundRect(X(bb[0]), Y(bb[3]), S(bb[2]-bb[0]), S(bb[3]-bb[1]), r);
     }
   };
-  /* shadow + solder mask */
+  /* shadow + solder mask, with a thin FR4 edge that makes the board read as
+     a manufactured object rather than a schematic. */
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,.55)";
   ctx.shadowBlur = Math.min(46, rect.w * 0.06);
@@ -1070,18 +1227,28 @@ function drawBoard(ctx, rect, board, view, opts={}){
   const cx = X((bb[0]+bb[2])/2), cy = Y((bb[1]+bb[3])/2);
   const maskGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy,
                                             Math.max(rect.w, rect.h) * 0.62);
-  maskGrad.addColorStop(0, "#0d7a4c");
-  maskGrad.addColorStop(0.55, "#075c38");
-  maskGrad.addColorStop(1, "#03331f");
+  maskGrad.addColorStop(0, "#126b46");
+  maskGrad.addColorStop(0.52, "#0d5a3b");
+  maskGrad.addColorStop(1, "#063521");
   ctx.fillStyle = maskGrad;
   ctx.fill();
   ctx.restore();
 
+  /* exposed FR4 edge / bevel */
+  boardPath();
+  ctx.strokeStyle = "rgba(177,205,182,.62)";
+  ctx.lineWidth = Math.max(S(0.24), 2.2);
+  ctx.stroke();
+  boardPath();
+  ctx.strokeStyle = "rgba(4,25,17,.75)";
+  ctx.lineWidth = Math.max(S(0.08), 0.8);
+  ctx.stroke();
+
   ctx.save();
   boardPath();
   ctx.clip();
-  /* faint mask texture grid */
-  ctx.strokeStyle = "rgba(255,255,255,.045)";
+  /* very restrained laminate texture */
+  ctx.strokeStyle = "rgba(213,255,227,.035)";
   ctx.lineWidth = 1;
   const gridStep = Math.max(S(2.54), 9);
   ctx.beginPath();
@@ -1095,21 +1262,23 @@ function drawBoard(ctx, rect, board, view, opts={}){
 
   const byLayer = kind => board.gerbers.filter(g => g.layer === kind);
   const totalGeom = board.gerbers.reduce((s,g) => s + g.geometry.length, 0);
-  const glow = totalGeom < 9000;
+  const glow = false;
 
   const drawSegs = (kinds, color, glowColor, widthBoost=1) => {
     for (const kind of kinds) for (const g of byLayer(kind))
       for (const it of g.geometry){
         if (it.t !== "seg") continue;
         elements++;
+        /* Copper sits under the mask. Keep a soft, matte highlight and avoid
+           the neon effect used by the old diagram renderer. */
         if (glowColor && glow){
           ctx.strokeStyle = glowColor;
-          ctx.lineWidth = Math.max(S(it.w) * 2.6, 2.2);
+          ctx.lineWidth = Math.max(S(it.w) * 1.4, 1.1);
           ctx.beginPath(); ctx.moveTo(X(it.x1), Y(it.y1));
           ctx.lineTo(X(it.x2), Y(it.y2)); ctx.stroke();
         }
         ctx.strokeStyle = color;
-        ctx.lineWidth = Math.max(S(it.w) * widthBoost, 1);
+        ctx.lineWidth = Math.max(S(it.w) * widthBoost, 0.85);
         ctx.beginPath(); ctx.moveTo(X(it.x1), Y(it.y1));
         ctx.lineTo(X(it.x2), Y(it.y2)); ctx.stroke();
       }
@@ -1124,7 +1293,10 @@ function drawBoard(ctx, rect, board, view, opts={}){
                                         : ctx.moveTo(X(x), Y(y)));
         ctx.closePath();
         ctx.fillStyle = fill; ctx.fill();
-        ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(S(0.12), 1);
+        /* Poured copper has a visible boundary setback from the routed board
+           edge. The contrasting edge line gives the empty regions the same
+           depth cue as a real masked copper plane. */
+        ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(S(0.14), 1.15);
         ctx.stroke();
       }
   };
@@ -1147,16 +1319,81 @@ function drawBoard(ctx, rect, board, view, opts={}){
   };
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   if (layers.has("bottom")){
-    drawRegions(["bottom_copper"], "rgba(56,189,248,.08)", "rgba(56,189,248,.32)");
-    drawSegs(["bottom_copper"], "rgba(96,200,250,.45)", null);
-    drawFlashes(["bottom_copper"], "rgba(125,211,252,.55)", null);
+    /* A ground plane is mostly dark green copper visible through mask. */
+    drawRegions(["bottom_copper"], "rgba(28,122,79,.48)", "rgba(98,192,142,.42)");
+    drawSegs(["bottom_copper"], "rgba(3,35,22,.62)", null, 1.65);
+    drawSegs(["bottom_copper"], "rgba(92,181,143,.62)", null);
+    drawFlashes(["bottom_copper"], "rgba(186,133,49,.72)", null);
   }
   if (layers.has("top")){
-    drawRegions(["top_copper"], "rgba(52,245,165,.11)", "rgba(52,245,165,.4)");
-    drawSegs(["top_copper"], "#3df2a6", "rgba(52,245,165,.16)");
-    /* gold / ENIG pads */
-    drawFlashes(["top_copper"], "#f0bc4a", "rgba(146,96,16,.85)");
-    drawFlashes(["top_copper"], "rgba(255,244,200,.28)", null);
+    drawRegions(["top_copper"], "rgba(54,157,100,.58)", "rgba(134,220,161,.62)");
+    /* A real pour pulls back around routed copper. Paint a restrained mask
+       clearance first, then the exposed copper trace over it. */
+    drawSegs(["top_copper"], "rgba(3,35,22,.82)", null, 1.65);
+    drawSegs(["top_copper"], "#55bf91", "rgba(86,181,136,.20)", 1.08);
+    /* Mask clearances under exposed ENIG pads. The small dark halo is a
+       useful cue for real solder-mask openings around copper. */
+    for (const g of byLayer("top_copper")) for (const it of g.geometry){
+      if (it.t !== "flash") continue;
+      const w = Math.max(S(it.w), 1.4), h = Math.max(S(it.h), 1.4);
+      ctx.beginPath();
+      if (it.shape === "R" || it.shape === "O")
+        ctx.roundRect(X(it.x)-w/2-1.1, Y(it.y)-h/2-1.1, w+2.2, h+2.2,
+                      Math.min(w,h)*.24);
+      else ctx.arc(X(it.x), Y(it.y), Math.max(w,h)/2+1.1, 0, Math.PI*2);
+      ctx.fillStyle = "rgba(3,35,22,.78)"; ctx.fill();
+      /* thermal-relief gaps in a poured plane. Four fine mask spokes leave
+         copper connected while keeping the pad thermally solderable. */
+      /* Header pads have thermal connections. Mounting rings stay a clean
+         annulus unless their copper is explicitly routed to ground. */
+      if (it.shape !== "R" && it.shape !== "O" && it.w >= 1.5 && it.w < 3 && w > 5){
+        const rr = w / 2 + 1.5, end = rr + Math.max(S(.8), 3);
+        ctx.strokeStyle = "rgba(3,35,22,.82)";
+        ctx.lineWidth = Math.max(S(.22), 1.1);
+        for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+          ctx.beginPath(); ctx.moveTo(X(it.x)+dx*rr, Y(it.y)+dy*rr);
+          ctx.lineTo(X(it.x)+dx*end, Y(it.y)+dy*end); ctx.stroke();
+        }
+      }
+    }
+    /* ENIG gold with a directional gradient and a dark edge. */
+    for (const g of byLayer("top_copper")) for (const it of g.geometry){
+      if (it.t !== "flash") continue;
+      elements++;
+      const w = Math.max(S(it.w), 1.5), h = Math.max(S(it.h), 1.5);
+      /* Small 0.5mm stitching vias are tented under the solder mask. Render
+         them as low-contrast dimples instead of a second field of gold dots.
+         Header, test and QFN pads remain exposed ENIG. */
+      if (!it.shape && it.w <= 0.55){
+        ctx.beginPath(); ctx.arc(X(it.x), Y(it.y), Math.max(w * .46, 1.05), 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(18,84,58,.72)"; ctx.fill();
+        ctx.strokeStyle = "rgba(115,186,141,.38)";
+        ctx.lineWidth = Math.max(S(.08), .6); ctx.stroke();
+        continue;
+      }
+      if (!it.shape && w <= S(1.8)){
+        ctx.strokeStyle = "rgba(208,153,55,.62)";
+        ctx.lineWidth = Math.max(S(.10), .75);
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 2){
+          ctx.beginPath();
+          ctx.moveTo(X(it.x) + Math.cos(a) * (w / 2 + 1.2),
+                     Y(it.y) + Math.sin(a) * (w / 2 + 1.2));
+          ctx.lineTo(X(it.x) + Math.cos(a) * (w / 2 + 3.0),
+                     Y(it.y) + Math.sin(a) * (w / 2 + 3.0));
+          ctx.stroke();
+        }
+      }
+      const grad = ctx.createLinearGradient(X(it.x)-w/2, Y(it.y)-h/2,
+                                            X(it.x)+w/2, Y(it.y)+h/2);
+      grad.addColorStop(0, "#ffe09a"); grad.addColorStop(.42, "#dca844");
+      grad.addColorStop(1, "#8d5a1b");
+      ctx.beginPath();
+      if (it.shape === "R" || it.shape === "O")
+        ctx.roundRect(X(it.x)-w/2, Y(it.y)-h/2, w, h, Math.min(w,h)*.2);
+      else ctx.arc(X(it.x), Y(it.y), w/2, 0, Math.PI*2);
+      ctx.fillStyle = grad; ctx.fill();
+      ctx.strokeStyle = "rgba(93,55,12,.8)"; ctx.lineWidth = Math.max(0.55, S(.06)); ctx.stroke();
+    }
   }
   if (layers.has("silk")){
     drawSegs(["top_silk"], "rgba(255,255,255,.92)", null, 0.9);
@@ -1167,15 +1404,36 @@ function drawBoard(ctx, rect, board, view, opts={}){
   if (layers.has("drill")){
     for (const h of board.holes){
       elements++;
+      /* Keep the parsed 3.2mm M3 drill visible with a thin plated annulus.
+         The aperture itself is capped at 4.2mm, so the hole cannot dominate
+         the board like the earlier speaker-sized rendering. */
       const r = Math.max(S(h.d) / 2, 1.1);
-      if (h.d >= 0.5){           /* annular gold ring */
-        ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), r + Math.max(S(0.16), 1.2),
+      if (h.d >= 2.2){           /* plated mounting hole */
+        const outer = r + Math.max(S(.35), .9);
+        ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), outer,
                                  0, Math.PI*2);
-        ctx.fillStyle = "#e9b84a"; ctx.fill();
+        const ring = ctx.createRadialGradient(X(h.x)-r*.5, Y(h.y)-r*.5, r*.8,
+                                             X(h.x), Y(h.y), outer);
+        ring.addColorStop(0,"#d8a34d"); ring.addColorStop(.68,"#b77b27"); ring.addColorStop(1,"#654116");
+        ctx.fillStyle = ring; ctx.fill();
+        /* Trim the broad fill down to the compact 5.2–5.5mm pad envelope. */
+        ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), outer, 0, Math.PI*2);
+        ctx.strokeStyle = "rgba(230,181,86,.78)"; ctx.lineWidth = Math.max(S(.14), .9); ctx.stroke();
+      } else if (h.d >= 0.5){
+        /* plated through-hole or via */
+        ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), r + Math.max(S(.16), .65), 0, Math.PI*2);
+        ctx.fillStyle = "rgba(199,143,45,.58)"; ctx.fill();
       }
       ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), r, 0, Math.PI*2);
-      ctx.fillStyle = "#02120b"; ctx.fill();
-      ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = h.d >= 2.2 ? "#071b13" : "#02120b"; ctx.fill();
+      ctx.strokeStyle = h.d >= 2.2 ? "rgba(2,17,11,.85)" : "rgba(0,0,0,.65)";
+      ctx.lineWidth = 1; ctx.stroke();
+      if (h.d < 0.5){
+        /* tented via: a dim mask-coloured dimple rather than a bright pad */
+        ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), Math.max(S(.20), .9), 0, Math.PI*2);
+        ctx.fillStyle = "rgba(4,47,29,.88)"; ctx.fill();
+        ctx.strokeStyle = "rgba(93,163,122,.38)"; ctx.stroke();
+      }
     }
     /* problem markers: holes below the 0.15mm mechanical-drill limit */
     const pulse = 0.5 + 0.5 * Math.sin(time / 260);
@@ -1183,13 +1441,24 @@ function drawBoard(ctx, rect, board, view, opts={}){
       if (!(h.d > 0 && h.d < 0.15)) continue;
       const r = Math.max(S(h.d)/2, 2) + 4 + pulse * 5;
       ctx.beginPath(); ctx.arc(X(h.x), Y(h.y), r, 0, Math.PI*2);
-      ctx.strokeStyle = `rgba(248,60,60,${0.55 + pulse*0.45})`;
-      ctx.lineWidth = 2.2;
-      ctx.shadowColor = "rgba(248,60,60,.9)"; ctx.shadowBlur = 12;
+      ctx.strokeStyle = `rgba(248,76,76,${0.65 + pulse*0.3})`;
+      ctx.lineWidth = 1.5;
+      ctx.shadowColor = "rgba(248,76,76,.25)"; ctx.shadowBlur = 4;
       ctx.stroke(); ctx.shadowBlur = 0;
     }
+    /* Keep one explicit dimensional callout on the worst cluster so a
+       screenshot communicates why the board is blocked for production. */
+    const bad = board.holes.find(h => h.d > 0 && h.d < 0.15);
+    if (bad){
+      const bx = X(bad.x), by = Y(bad.y);
+      const lx = Math.min(X(bb[2]) - 42, bx + 30), ly = Math.max(Y(bb[1]) + 18, by - 22);
+      ctx.strokeStyle = "rgba(255,107,107,.95)"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(bx + 7, by - 7); ctx.lineTo(lx, ly); ctx.stroke();
+      ctx.font = "600 11px ui-sans-serif,system-ui,sans-serif";
+      ctx.fillStyle = "rgba(255,226,226,.98)"; ctx.fillText("0.1mm", lx + 4, ly - 3);
+    }
   }
-  /* diagonal sheen */
+  /* diagonal sheen, kept below silk and callouts */
   const sheen = ctx.createLinearGradient(X(bb[0]), Y(bb[3]), X(bb[2]), Y(bb[1]));
   sheen.addColorStop(0, "rgba(255,255,255,.10)");
   sheen.addColorStop(0.35, "rgba(255,255,255,0)");
@@ -1201,12 +1470,12 @@ function drawBoard(ctx, rect, board, view, opts={}){
     const sx = X(bb[0]) + S(bb[2]-bb[0]) * opts.scan;
     const band = ctx.createLinearGradient(sx - rect.w*0.16, 0, sx + rect.w*0.05, 0);
     band.addColorStop(0, "rgba(94,234,212,0)");
-    band.addColorStop(0.8, "rgba(94,234,212,.20)");
-    band.addColorStop(1, "rgba(167,243,208,.5)");
+    band.addColorStop(0.8, "rgba(94,234,212,.09)");
+    band.addColorStop(1, "rgba(167,243,208,.18)");
     ctx.fillStyle = band;
     ctx.fillRect(sx - rect.w*0.16, Y(bb[3]), rect.w*0.21, S(bb[3]-bb[1]));
     ctx.fillStyle = "rgba(190,255,225,.95)";
-    ctx.shadowColor = "rgba(52,245,165,1)"; ctx.shadowBlur = 16;
+    ctx.shadowColor = "rgba(52,180,125,.35)"; ctx.shadowBlur = 5;
     ctx.fillRect(sx - 1.2, Y(bb[3]), 2.4, S(bb[3]-bb[1]));
     ctx.shadowBlur = 0;
   }
@@ -1222,8 +1491,8 @@ function drawBoard(ctx, rect, board, view, opts={}){
     } else {
       const pulse = 0.55 + 0.45 * Math.sin(time / 300);
       ctx.strokeStyle = `rgba(248,60,60,${pulse})`;
-      ctx.lineWidth = 2.4;
-      ctx.setLineDash([9, 7]);
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([12, 8]);
       ctx.shadowColor = "rgba(248,60,60,.8)"; ctx.shadowBlur = 10;
       ctx.stroke();
       ctx.setLineDash([]); ctx.shadowBlur = 0;
@@ -1241,6 +1510,42 @@ function scoreColor(score){
   return score >= 90 ? "#22c55e" : score >= 75 ? "#eab308"
        : score >= 60 ? "#f97316" : "#ef4444";
 }
+function freePrototypeEligibility(report){
+  if (!report || !report.boardSize || !report.layerCount)
+    return {known:false, text:"暂时无法判断：需要闭合板框尺寸和铜箔层数。补齐板框/铜箔后重新导出。每月 2 张券、OSP、券有效期 30 天等资格请到官网确认。"};
+  const [a,b] = report.boardSize;
+  const overW = Math.max(0, a - 100), overH = Math.max(0, b - 100);
+  const overL = Math.max(0, report.layerCount - 6);
+  const ok = overW <= 1e-6 && overH <= 1e-6 && overL === 0;
+  if (ok) return {known:true, ok:true,
+    text:`尺寸 ${a}×${b} mm、${report.layerCount} 层，落在免费券的尺寸/层数范围内（每月 2 张、OSP、有效期 30 天等条件仍需官网确认，不代表一定获券）。`};
+  const reasons = [];
+  if (overW > 0) reasons.push(`长度超出 ${overW.toFixed(1)} mm`);
+  if (overH > 0) reasons.push(`宽度超出 ${overH.toFixed(1)} mm`);
+  if (overL > 0) reasons.push(`层数超出 ${overL} 层`);
+  return {known:true, ok:false,
+    text:`尺寸 ${a}×${b} mm、${report.layerCount} 层，${reasons.join("、")}。缩小到 10cm 内且不超过 6 层可走免费打样范围。每月 2 张券、OSP、有效期 30 天及 EDA/通用券资格以官网为准。`};
+}
+function noviceVerifyText(f){
+  if (f.level === "pass") return "怎么验证：重新导出后再次导入，确认这项仍显示“通过”。";
+  if (f.cat === "图层") return "怎么验证：解压 ZIP 看文件名和层数，顶/底铜、阻焊、丝印、板框、钻孔都应各有文件。";
+  if (f.cat === "钻孔") return "怎么验证：打开 .drl/Excellon 文件检查孔径表，再确认最小孔径符合下单页能力。";
+  if (f.cat === "BOM" || f.cat === "坐标") return "怎么验证：BOM 与 CPL 的位号一一对应，在 EDA 中随机抽查 3 个器件位置和角度。";
+  if (f.cat === "板框" || String(f.title || "").includes("板框")) return "怎么验证：在板框层逐段放大，轮廓首尾相连且没有断口，尺寸与下单页一致。";
+  return "怎么验证：改完后重新导出同一套文件，再导入检查，确认这项不再标红。";
+}
+function noviceWhyText(f){
+  if (f.level === "pass") return "为什么重要：这项已满足常见生产要求，保持导出设置一致即可。";
+  if (f.level === "fail") return "为什么重要：这是工程审核的硬条件，缺失可能无法报价、无法生产或贴片错位。";
+  if (f.level === "warn") return "为什么重要：这项可能增加加工风险、费用或调试时间，最好在下单前确认。";
+  return "为什么重要：这是给下单和复核用的提示，按项目需求取舍。";
+}
+function noviceFixText(f){
+  if (f.fix) return f.fix;
+  if (f.level === "fail") return "按上面的检查结果回到 EDA 修正，重新导出相关文件后再检查。";
+  if (f.level === "warn") return "结合板子用途确认是否接受这个风险，必要时回到 EDA 调整后重新导出。";
+  return "保持当前导出设置，并在下单页再次核对。";
+}
 const LAYER_CHIPS = [["top","顶层"],["bottom","底层"],["silk","丝印"],
                      ["drill","钻孔"],["outline","板框"]];
 function render(report, sourceName, opts={}){
@@ -1256,7 +1561,8 @@ function render(report, sourceName, opts={}){
       <span class="tag">${tag[f.level]}</span>
       <div><b>[${esc(f.cat)}] ${esc(f.title)}</b>
       ${f.detail ? `<p>${esc(f.detail)}</p>` : ""}
-      ${f.fix ? `<p class="fix">怎么改：${esc(f.fix)}</p>` : ""}</div></li>`)
+      <p class="fix">怎么改：${esc(noviceFixText(f))}</p>
+      <div class="finding-help"><b>新手看这里</b>　${esc(noviceWhyText(f))}<br>${esc(noviceVerifyText(f))}</div></div></li>`)
     .join("");
   const meta = [sourceName,
     report.layerCount ? report.layerCount + " 层" : "",
@@ -1276,30 +1582,30 @@ function render(report, sourceName, opts={}){
           `<button data-layer="${k}" class="on">${label}</button>`).join("")}
       </div>
       <div class="scan-chip" id="scanChip">正在扫描板子…</div>
-      <div class="score-glass">
-        <div class="ring" id="scoreRing" style="--c:${color}">
-          <div class="inner"><div class="num" id="scoreNum" style="color:${color}">0</div>
-          <div class="of">/ 100 分</div></div>
-        </div>
-        <div>
-          <p class="grade">${esc(report.grade)}</p>
-          <div class="meta">${esc(meta)}</div>
-          <div class="chips">
-            <span class="chip fail">必改 ${counts.fail}</span>
-            <span class="chip warn">警告 ${counts.warn}</span>
-            <span class="chip pass">通过 ${counts.pass}</span>
-            <span class="chip info">信息 ${counts.info}</span>
-          </div>
-        </div>
-      </div>
       <div class="zoom-btns">
         <button id="zoomIn" title="放大">＋</button>
         <button id="zoomOut" title="缩小">－</button>
         <button id="zoomFit" title="适配">⛶</button>
       </div>
     </div>
-    <p class="stage-caption">板子预览为本地近似渲染（顶层发光走线 + 金色焊盘，底层蓝色透视；
-      红圈 = 小于 0.15mm 的问题孔，红色虚线 = 缺板框）。滚轮缩放、拖拽平移，点图层按钮开关图层。
+    <div class="score-glass">
+      <div class="ring" id="scoreRing" style="--c:${color}">
+        <div class="inner"><div class="num" id="scoreNum" style="color:${color}">0</div>
+        <div class="of">/ 100 分</div></div>
+      </div>
+      <div>
+        <p class="grade">${esc(report.grade)}</p>
+        <div class="meta">${esc(meta)}</div>
+        <div class="chips">
+          <span class="chip fail">必改 ${counts.fail}</span>
+          <span class="chip warn">警告 ${counts.warn}</span>
+          <span class="chip pass">通过 ${counts.pass}</span>
+          <span class="chip info">信息 ${counts.info}</span>
+        </div>
+      </div>
+    </div>
+    <p class="stage-caption">板子预览是本地近似渲染（阻焊、铜箔、焊盘、丝印和问题标记用于辅助检查，不替代工厂 CAM）。
+      滚轮缩放、拖拽平移，点图层按钮开关图层。
       ${report.board.truncated ? "元素过多，预览已抽样。" : ""}</p>
     <ul>${items}</ul>
     <div class="checklist-card">
@@ -1308,8 +1614,11 @@ function render(report, sourceName, opts={}){
       <table>${checklistRows}</table>
       <div class="result-actions">
         <button class="btn-ghost" id="copyChecklistBtn">复制下单清单</button>
+        <button class="btn-ghost" id="printChecklistBtn">打印清单</button>
       </div>
     </div>
+    <div id="freeResult" class="eligibility"></div>
+    <div id="smtHint" class="privacy-note"></div>
     <div class="result-actions">
       <button class="btn-primary" id="pngBtn">导出报告海报 PNG</button>
       <button class="btn-ghost" id="copyBtn">复制文字摘要</button>
@@ -1317,6 +1626,24 @@ function render(report, sourceName, opts={}){
   el.style.display = "block";
   setupPreview(report, instant);
   animateScore(report.score, instant);
+  const eligibility = freePrototypeEligibility(report);
+  const freeEl = document.getElementById("freeResult");
+  freeEl.className = "eligibility" + (eligibility.ok === false ? " bad" : "");
+  freeEl.textContent = "免费打样范围提醒：" + eligibility.text;
+  const smtEl = document.getElementById("smtHint");
+  if (smtEl){
+    const n = report.bomCount || report.cplCount || 0;
+    const likelyMany = n >= 30;
+    const hasFine = report.findings.some(f => /QFN|BGA|0402/i.test((f.title || "") + (f.detail || "")));
+    smtEl.textContent = report.hasBom && report.hasCpl
+      ? `SMT 提示：已检测 BOM + CPL（约 ${n || "若干"} 个位号）。${likelyMany || hasFine ? "器件较多或封装偏细，建议 SMT。" : "若主要是 0805/直插且数量少，手焊也可行。"}${report.bomMissingLcsc ? `还有 ${report.bomMissingLcsc} 行缺立创编号。` : ""}`
+      : "SMT 提示：只打裸板可忽略 BOM/CPL；要贴片请同时提供 BOM 和坐标文件，并补齐立创编号。";
+  }
+  const globalFree = document.getElementById("freeEligibility");
+  if (globalFree){
+    globalFree.className = "eligibility" + (eligibility.ok === false ? " bad" : "");
+    globalFree.textContent = eligibility.text;
+  }
   document.getElementById("pngBtn").onclick = () => {
     const a = document.createElement("a");
     a.download = "jlc-preflight-report.png";
@@ -1333,9 +1660,11 @@ function render(report, sourceName, opts={}){
   const copyBtn = document.getElementById("copyBtn");
   copyBtn.dataset.label = copyBtn.textContent;
   copyBtn.onclick = () => copyText(copyBtn,
-    [`嘉立创打板前检查 ${report.score}/100 · ${report.grade}`,
+    [`嘉立创打板前检查（可转发群聊）`, `分数：${report.score}/100 · ${report.grade}`,
      ...report.findings.filter(f => f.level === "fail" || f.level === "warn")
        .map(f => `[${tag[f.level]}] ${f.title}`),
+     `免费打样范围：${eligibility.text}`,
+     "下单前：确认层数/尺寸、板框闭合、钻孔文件、BOM+CPL（贴片）、数量留出备件",
      "jlc-preflight 本地检查 · 文件未上传"].join("\n"), "已复制 ✓");
   const clBtn = document.getElementById("copyChecklistBtn");
   clBtn.dataset.label = clBtn.textContent;
@@ -1344,6 +1673,7 @@ function render(report, sourceName, opts={}){
      ...report.checklist.map(it =>
        `- ${it.item}：${it.value}${it.note ? `（${it.note}）` : ""}`)].join("\n"),
     "已复制 ✓");
+  document.getElementById("printChecklistBtn").onclick = () => window.print();
   if (!instant) el.scrollIntoView({behavior:"smooth", block:"nearest"});
 }
 function animateScore(score, instant){
@@ -1591,6 +1921,12 @@ if (typeof document !== "undefined"){
   };
   document.getElementById("demoGood").onclick = demo(false);
   document.getElementById("demoBad").onclick = demo(true);
+  document.querySelectorAll("[data-guide]").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll("[data-guide]").forEach(b => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".guide-panel").forEach(p => p.classList.toggle("active", p.id === "guide-" + btn.dataset.guide));
+    };
+  });
   /* Headless verification hook: ?autotest=good|bad runs a demo instantly,
      renders the preview and exports the poster. */
   const q = new URLSearchParams(location.search).get("autotest");
@@ -1609,7 +1945,7 @@ if (typeof document !== "undefined"){
 if (typeof module !== "undefined")
   module.exports = {parseZip, runChecks, identifyLayer, parseGerber, parseDrill,
                     sampleFiles, tableObjects, mapCols, drawBoard,
-                    outlineLoop, boardBBox};
+                    outlineLoop, boardBBox, freePrototypeEligibility};
 </script>
 </body>
 </html>

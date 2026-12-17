@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "examples"))
 
 from jlc_preflight import gerber as G
 from jlc_preflight.bomcpl import parse_bom, parse_cpl
-from jlc_preflight.checker import run_check
+from jlc_preflight.checker import free_prototype_eligibility, run_check
 from jlc_preflight.cli import main as cli_main
 from jlc_preflight.drill import parse_drill
 import make_sample
@@ -125,6 +125,31 @@ class TestEndToEnd(unittest.TestCase):
             zf.extractall(d)
         r = run_check(d)
         self.assertGreaterEqual(r.score, 90)
+
+
+class TestFreePrototypeEligibility(unittest.TestCase):
+    def test_exact_boundaries_are_in_range(self):
+        r = free_prototype_eligibility((100.0, 100.0), 6)
+        self.assertTrue(r["eligible"])
+        self.assertEqual(r["excess_mm"], {})
+
+    def test_size_just_over_limit_reports_excess(self):
+        r = free_prototype_eligibility((100.1, 100.0), 6)
+        self.assertFalse(r["eligible"])
+        self.assertAlmostEqual(r["excess_mm"]["length"], 0.1)
+        self.assertIn("0.1mm", r["hint"])
+
+    def test_layer_just_over_limit(self):
+        r = free_prototype_eligibility((100.0, 100.0), 7)
+        self.assertFalse(r["eligible"])
+        self.assertFalse(r["layers_ok"])
+        self.assertIn("7", r["hint"])
+
+    def test_unknown_size_does_not_promise_free_order(self):
+        r = free_prototype_eligibility(None, 6)
+        self.assertIsNone(r["eligible"])
+        self.assertIsNone(r["size_ok"])
+        self.assertEqual(r["status"], "unknown")
 
 
 if __name__ == "__main__":

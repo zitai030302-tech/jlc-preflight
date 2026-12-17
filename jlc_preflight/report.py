@@ -39,6 +39,15 @@ def render_text(report: Report) -> str:
             note = f"（{it['note']}）" if it.get("note") else ""
             lines.append(f"- {it['item']}：{it['value']}{note}")
         lines.append("")
+    if report.free_prototype:
+        fp = report.free_prototype
+        status = {True: "在尺寸/层数范围内", False: "超出尺寸/层数范围", None: "无法判断"}.get(
+            fp.get("eligible"), "无法判断")
+        lines.append(f"免费打样范围：{status}")
+        lines.append(f"    {fp.get('hint', '')}")
+        lines.append("    规则提醒：每月 2 张券、有效期 30 天，FR-4 1–6 层、长宽均 ≤100mm，免费券表面处理为 OSP；以官网最新规则为准。")
+        lines.append(f"    官方说明：{fp.get('official_url', 'https://www.jlc.com/portal/server_guide_65083.html')}")
+        lines.append("")
     s = report.summary()
     lines.append("下单前必改：" + ("、".join(s["下单前必改"]) or "无"))
     lines.append("建议改：" + ("、".join(s["建议改"]) or "无"))
@@ -65,8 +74,8 @@ def render_html(report: Report) -> str:
             if f.level != level:
                 continue
             detail = f"<p>{html.escape(f.detail)}</p>" if f.detail else ""
-        if f.fix:
-            detail += f'<p class="fix">怎么改：{html.escape(f.fix)}</p>'
+            if f.fix:
+                detail += f'<p class="fix">怎么改：{html.escape(f.fix)}</p>'
             rows.append(
                 f'<li class="{level}"><span class="tag">{_LABELS[level]}</span>'
                 f"<div><b>[{html.escape(f.category)}] {html.escape(f.title)}</b>"
@@ -103,6 +112,8 @@ def render_html(report: Report) -> str:
         ".checklist td{padding:6px 8px;border-bottom:1px solid #e6eaf0;vertical-align:top}"
         ".checklist td:first-child{font-weight:700;white-space:nowrap}"
         ".checklist .note{color:#6b7280}"
+        ".free{margin-top:20px;background:#ecfdf5;border:1px solid #bbf7d0;border-radius:12px;padding:12px 16px;font-size:14px}"
+        ".free.bad{background:#fff7ed;border-color:#fed7aa}"
     )
     checklist_html = ""
     if report.order_checklist:
@@ -115,6 +126,16 @@ def render_html(report: Report) -> str:
             for it in report.order_checklist)
         checklist_html = ('<div class="checklist"><h3>嘉立创下单参数清单'
                           f'</h3><table>{rows_c}</table></div>')
+    free_html = ""
+    if report.free_prototype:
+        fp = report.free_prototype
+        eligible = fp.get("eligible")
+        cls = "free" + (" bad" if eligible is False else "")
+        label = {True: "在尺寸/层数范围内", False: "超出尺寸/层数范围", None: "无法判断"}.get(eligible, "无法判断")
+        free_html = (f'<div class="{cls}"><b>免费打样范围提醒：{label}</b>'
+                     f'<div>{html.escape(fp.get("hint", ""))}</div>'
+                     '<div>每月 2 张券、有效期 30 天，FR-4 1–6 层、长宽均 ≤100mm，免费券表面处理为 OSP。以嘉立创官网最新规则为准。 '
+                     f'<a href="{html.escape(fp.get("official_url", "https://www.jlc.com/portal/server_guide_65083.html"))}">查看官方说明</a></div></div>')
     return (
         '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
@@ -126,7 +147,7 @@ def render_html(report: Report) -> str:
         f'<div class="meta">{html.escape(report.source)} · '
         f"{' · '.join(meta)}</div>\n"
         f"<ul>{''.join(rows)}</ul>\n"
-        f"{checklist_html}\n"
+        f"{checklist_html}{free_html}\n"
         '<div class="foot">jlc-preflight 本地生成 · 文件未上传任何服务器 · '
         "非嘉立创官方工具，最终以嘉立创工程审核为准。</div>\n"
         "</div></body></html>"
