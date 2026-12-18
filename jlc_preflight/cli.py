@@ -10,6 +10,8 @@ from .report import render_html, render_json, render_text
 from .panel import panelize_zip
 from .impedance import PRESETS, calculate as calculate_impedance, recommend_width
 from .diff import diff_archives, render_diff_text
+from .kicad import export_kicad_dru, export_altium_summary
+from .bomcpl import parse_bom, cleaned_bom_csv
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     chk.add_argument("path", help="Gerber .zip 文件或包含 Gerber 的文件夹")
     chk.add_argument("--bom", help="BOM 文件（CSV/XLSX），包内有 BOM 时可省略")
     chk.add_argument("--cpl", help="坐标/CPL 文件（CSV/XLSX）")
+    chk.add_argument("--profile", default="jlc", help="规则档案：jlc、hq、pcbway 或 JSON 文件（默认 jlc）")
     chk.add_argument("--html", metavar="FILE", help="另存一份 HTML 报告卡")
     chk.add_argument("--json", action="store_true", help="输出 JSON（适合脚本/CI）")
     chk.add_argument("--pack", metavar="FILE", help="生成本地整理的下单包 zip（Gerber/BOM/CPL/说明）")
@@ -40,6 +43,8 @@ def main(argv: list[str] | None = None) -> int:
     chk.add_argument("--panel-tool-holes", action="store_true", help="工艺边四角加入 3.2mm NPTH 工具孔")
     chk.add_argument("--panel-fiducials", action="store_true", help="工艺边加入 1mm 光学点及 2mm 阻焊开窗")
     chk.add_argument("--panel-tab-width", type=float, default=0.1, metavar="MM", help="邮票孔连接桥宽度")
+    chk.add_argument("--layer-role", action="append", metavar="文件名=角色",
+                     help="覆盖图层识别，可重复，例如 top.gbr=顶层铜 或 silk.gbr=顶丝印")
     chk.add_argument("-o", "--output", metavar="FILE", help="拼板输出 zip（配合 --panel）")
     imp = sub.add_parser("impedance", help="近似计算微带线阻抗（参考值）")
     imp.add_argument("--stackup", choices=sorted(PRESETS), default="4layer_1.6mm", help="叠层预设")
@@ -52,6 +57,13 @@ def main(argv: list[str] | None = None) -> int:
     dif.add_argument("old", help="旧版 zip/文件夹")
     dif.add_argument("new", help="新版 zip/文件夹")
     dif.add_argument("--json", action="store_true", help="输出 JSON")
+    rules = sub.add_parser("rules", help="导出 KiCad/Altium 规则摘要")
+    rules.add_argument("--format", choices=("kicad", "altium"), required=True, help="输出格式")
+    rules.add_argument("-o", "--output", required=True, metavar="FILE", help="输出文件")
+    rules.add_argument("--profile", default="jlc", help="规则档案：jlc、hq、pcbway 或 JSON 文件")
+    bomcmd = sub.add_parser("bom", help="导出清理合并后的 BOM CSV（本地）")
+    bomcmd.add_argument("input", help="输入 BOM CSV/XLSX")
+    bomcmd.add_argument("-o", "--output", required=True, metavar="FILE", help="清理后的 CSV 输出文件")
     # Panelization is also available as a standalone command so students can
     # generate a board archive without first running a report.
     pnl = sub.add_parser("panel", help="自动拼板并生成新的 Gerber zip")
@@ -79,6 +91,29 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         except (ValueError, KeyError) as e:
             print(f"阻抗计算失败：{e}", file=sys.stderr); return 2
+
+    if args.command == "rules":
+        try:
+            content = export_kicad_dru(args.profile) if args.format == "kicad" else export_altium_summary(args.profile)
+            with open(args.output, "w", encoding="utf-8") as fh:
+                fh.write(content)
+            print(f"规则文件已保存：{args.output}")
+            return 0
+        except (OSError, ValueError) as e:
+            print(f"规则导出失败：{e}", file=sys.stderr)
+            return 2
+
+    if args.command == "bom":
+        try:
+            with open(args.input, "rb") as fh:
+                info = parse_bom(args.input, fh.read())
+            with open(args.output, "w", encoding="utf-8-sig", newline="") as fh:
+                fh.write(cleaned_bom_csv(info))
+            print(f"清理 BOM 已保存：{args.output}")
+            return 0
+        except (OSError, ValueError) as e:
+            print(f"BOM 清理失败：{e}", file=sys.stderr)
+            return 2
 
     if args.command == "diff":
         try:
@@ -130,8 +165,22 @@ def main(argv: list[str] | None = None) -> int:
             print(f"拼板失败：{e}", file=sys.stderr)
             return 2
 
+    layer_roles = None
+    if getattr(args, "layer_role", None):
+        layer_roles = {}
+        for spec in args.layer_role:
+            if "=" not in spec:
+                print(f"图层角色格式错误：{spec}（应为 文件名=角色）", file=sys.stderr)
+                return 2
+            filename, role = spec.split("=", 1)
+            if not filename.strip() or not role.strip():
+                print(f"图层角色格式错误：{spec}（应为 文件名=角色）", file=sys.stderr)
+                return 2
+            layer_roles[filename.strip()] = role.strip()
+
     try:
-        report = run_check(args.path, bom_path=args.bom, cpl_path=args.cpl)
+        report = run_check(args.path, bom_path=args.bom, cpl_path=args.cpl,
+                           layer_roles=layer_roles, profile=args.profile)
     except FileNotFoundError as e:
         print(f"找不到文件：{e.filename or e}", file=sys.stderr)
         return 2

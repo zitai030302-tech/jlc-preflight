@@ -10,6 +10,7 @@ Thresholds follow JLC's published process capabilities
 from __future__ import annotations
 
 import io
+import math
 import os
 import zipfile
 from dataclasses import dataclass, field
@@ -17,9 +18,12 @@ from dataclasses import dataclass, field
 from . import gerber as G
 from .bomcpl import (BomInfo, CplInfo, decode_bytes, detect_table_kind,
                       parse_bom, parse_cpl)
-from .drill import DrillInfo, parse_drill
-from .assembly import component_statistics, estimate_price, orientation_csv
+from .drill import DrillInfo, aggregate_drill_chart, parse_drill
+from .assembly import component_statistics, estimate_price, orientation_csv, quote_facts
+from .stencil import stencil_info_card
 from .drc import findings_for_drc, run_drc
+from .profile import load_profile
+from .kicad import load_kicad, to_gerber_infos
 
 PASS, WARN, FAIL, INFO = "pass", "warn", "fail", "info"
 DEDUCTIONS = {FAIL: 15, WARN: 5, PASS: 0, INFO: 0}
@@ -161,6 +165,7 @@ class Report:
     free_prototype: dict = field(default_factory=dict)
     assembly: dict = field(default_factory=dict)
     price_estimate: dict = field(default_factory=dict)
+    quote_facts: dict = field(default_factory=dict)
     # Conservative geometry check for silkscreen ink crossing copper pads.
     # Kept separately so the web renderer can draw toggleable markers.
     silkscreen_over_pad: dict = field(default_factory=dict)
@@ -169,6 +174,12 @@ class Report:
     drc: dict = field(default_factory=dict)
     orientation_suggestions: list[dict] = field(default_factory=list)
     impedance: dict = field(default_factory=dict)
+    # Flattened rows for the offline viewer's drill chart.
+    drill_chart: list[dict] = field(default_factory=list)
+    # Active board-house capability profile used for advisory thresholds.
+    profile: dict = field(default_factory=lambda: load_profile("jlc"))
+    # Approximate paste-layer/stencil planning information.
+    stencil: dict = field(default_factory=dict)
 
     def add(self, level: str, category: str, title: str, detail: str = "",
             fix: str = ""):
@@ -181,7 +192,7 @@ class Report:
         # annotation, so it is reported without changing the headline score.
         return max(0, 100 - sum(
             DEDUCTIONS[f.level] for f in self.findings
-            if f.category != "DFM"))
+            if f.category not in ("DFM", "DFA")))
 
     @property
     def grade(self) -> str:
@@ -217,8 +228,12 @@ class Report:
                 "min_mm": self.drill.min_diameter,
                 "max_mm": self.drill.max_diameter,
                 "tools": {str(k): v for k, v in sorted(self.drill.tools.items())},
+                "chart": self.drill_chart,
             },
+            "drill_chart": self.drill_chart,
+            "profile": self.profile,
             "min_trace_mm": self.min_trace_mm,
+            "stencil": self.stencil,
             "summary": self.summary(),
             "order_checklist": self.order_checklist,
             "free_prototype": self.free_prototype,
@@ -232,12 +247,17 @@ class Report:
             "orientation_suggestions": self.orientation_suggestions,
             "impedance": self.impedance,
             "price_estimate": self.price_estimate,
+            "quote_facts": self.quote_facts,
             "bom": None if not self.bom else {
                 "filename": self.bom.filename,
                 "rows": self.bom.rows,
                 "designators": self.bom.designators,
                 "missing_lcsc": self.bom.missing_lcsc,
                 "missing_lcsc_links": self.bom.missing_lcsc_links,
+                "invalid_lcsc": self.bom.invalid_lcsc,
+                "merge_suggestions": self.bom.merge_suggestions,
+                "qty_mismatch": self.bom.qty_mismatch,
+                "dnp_rows": self.bom.dnp_rows,
                 "total_qty": self.bom.total_qty,
             },
             "cpl": None if not self.cpl else {
@@ -317,9 +337,52 @@ def collect_files(path: str) -> list[tuple[str, bytes]]:
         raise PreflightError(f"不是有效的 zip 文件：{os.path.basename(path)}") from e
 
 
+LAYER_ROLE_ALIASES = {
+    "顶层铜": G.TOP_CU, "顶层铜箔": G.TOP_CU, "top_copper": G.TOP_CU,
+    "底层铜": G.BOT_CU, "底层铜箔": G.BOT_CU, "bottom_copper": G.BOT_CU,
+    "内层": G.INNER_CU, "内层铜": G.INNER_CU, "inner_copper": G.INNER_CU,
+    "顶丝印": G.TOP_SILK, "顶层丝印": G.TOP_SILK, "top_silk": G.TOP_SILK,
+    "底丝印": G.BOT_SILK, "底层丝印": G.BOT_SILK, "bottom_silk": G.BOT_SILK,
+    "顶阻焊": G.TOP_MASK, "顶层阻焊": G.TOP_MASK, "top_mask": G.TOP_MASK,
+    "底阻焊": G.BOT_MASK, "底层阻焊": G.BOT_MASK, "bottom_mask": G.BOT_MASK,
+    "顶钢网": G.TOP_PASTE, "顶层钢网": G.TOP_PASTE, "top_paste": G.TOP_PASTE,
+    "底钢网": G.BOT_PASTE, "底层钢网": G.BOT_PASTE, "bottom_paste": G.BOT_PASTE,
+    "板框": G.OUTLINE, "板框/外形": G.OUTLINE, "外形": G.OUTLINE,
+    "钻孔": G.DRILL, "drill": G.DRILL, "忽略": G.IGNORE, "ignore": G.IGNORE,
+}
+
+
+def normalize_layer_role(role: str) -> str:
+    """Map the role labels shown by the UI to an internal layer constant."""
+    value = str(role or "").strip()
+    if value in LAYER_ROLE_ALIASES:
+        return LAYER_ROLE_ALIASES[value]
+    key = value.lower().replace("-", "_").replace(" ", "_")
+    if key in LAYER_ROLE_ALIASES:
+        return LAYER_ROLE_ALIASES[key]
+    raise ValueError(f"未知图层角色：{role}")
+
+
+def apply_layer_roles(gerbers: list[G.GerberInfo],
+                      layer_roles: dict[str, str] | None) -> None:
+    """Apply filename-to-role overrides in place, matching basename first."""
+    if not layer_roles:
+        return
+    by_name = {str(k).replace("\\", "/"): v for k, v in layer_roles.items()}
+    for g in gerbers:
+        candidates = (g.filename, os.path.basename(g.filename))
+        role = next((by_name[c] for c in candidates if c in by_name), None)
+        if role is None:
+            continue
+        g.layer = normalize_layer_role(role)
+
+
 def run_check(path: str, bom_path: str | None = None,
-              cpl_path: str | None = None) -> Report:
+              cpl_path: str | None = None,
+              layer_roles: dict[str, str] | None = None,
+              profile: str | dict | None = None) -> Report:
     report = Report(source=os.path.basename(path.rstrip("/")) or path)
+    report.profile = load_profile(profile)
     files = collect_files(path)
     report.file_count = len(files)
     _check_structure(report, files)
@@ -336,6 +399,46 @@ def run_check(path: str, bom_path: str | None = None,
             continue
         # Gerber/Excellon are ASCII; latin-1 decode is fast and lossless here.
         head = data[:8000].decode("latin-1")
+        # KiCad source boards are accepted directly and mapped to the same
+        # lightweight Gerber-like geometry used by the existing checks.
+        if lower.endswith(".kicad_pcb"):
+            try:
+                board = __import__("jlc_preflight.kicad", fromlist=["parse_kicad_pcb"]).parse_kicad_pcb(data.decode("utf-8", "replace"))
+                gerbers.extend(to_gerber_infos(board))
+                # Vias carry enough drill metadata for the existing hole/DFM
+                # checks, while keeping the source board untouched.
+                if board.get("vias"):
+                    kd = DrillInfo(filename=base, units="mm")
+                    for idx, via in enumerate(board["vias"], 1):
+                        dia = float(via.get("drill") or 0)
+                        if dia <= 0 or not via.get("at"):
+                            continue
+                        kd.tools[idx] = dia
+                        kd.used_tools[idx] = 1
+                        kd.holes.append((float(via["at"][0]), float(via["at"][1]), dia))
+                        kd.hole_count += 1
+                    if kd.hole_count:
+                        drills.append(kd)
+                # Through-hole footprint pads also carry drill metadata in a
+                # source board. Fold them into the same approximate drill
+                # stream used by the regular checks.
+                fp_drills = [p for fp in board.get("footprints", [])
+                             for p in fp.get("pads", []) if p.get("drill") and p.get("at")]
+                if fp_drills:
+                    kd = DrillInfo(filename=base + ":pads", units="mm")
+                    for idx, pad in enumerate(fp_drills, 1):
+                        dia = float(pad["drill"])
+                        kd.tools[idx] = dia
+                        kd.used_tools[idx] = 1
+                        kd.holes.append((float(pad["at"][0]), float(pad["at"][1]), dia))
+                        kd.hole_count += 1
+                    drills.append(kd)
+                report.add(INFO, "输入", "KiCad PCB 已近似导入",
+                           "近似导入，建议仍导出Gerber复核。仅覆盖板框、常见焊盘/走线/过孔、区域轮廓和位号文本。")
+                continue
+            except Exception as exc:
+                report.add(FAIL, "输入", f"KiCad PCB 解析失败：{base}", f"{type(exc).__name__}: {exc}")
+                continue
         table_kind = detect_table_kind(base, data)
         if table_kind == "bom" and bom_data is None:
             bom_data = (base, data)
@@ -369,15 +472,18 @@ def run_check(path: str, bom_path: str | None = None,
             else:
                 cpl_data = (os.path.basename(pth), data)
 
+    apply_layer_roles(gerbers, layer_roles)
     _check_layers(report, gerbers)
-    _check_units(report, gerbers)
-    _check_dimensions(report, gerbers)
-    _check_min_feature(report, gerbers)
+    active_gerbers = [g for g in gerbers if g.layer != G.IGNORE]
+    _check_units(report, active_gerbers)
+    _check_dimensions(report, active_gerbers)
+    _build_stencil_info(report, active_gerbers)
+    _check_min_feature(report, active_gerbers)
     jlc_eda_package = any(os.path.basename(n).lower() == "flyingprobetesting.json"
                           for n, _ in files)
     _check_drill(report, drills, jlc_eda_package=jlc_eda_package)
     # Geometry checks are advisory and excluded from score deductions.
-    _check_geometry_drc(report, gerbers)
+    _check_geometry_drc(report, active_gerbers)
     if bom_data:
         try:
             report.bom = parse_bom(*bom_data)
@@ -396,15 +502,89 @@ def run_check(path: str, bom_path: str | None = None,
             report.cpl = None
     if report.bom and report.cpl:
         _check_bom_cpl_cross(report)
-    _check_edge_clearance(report, gerbers)
-    _check_silkscreen_over_pad(report, gerbers)
+    _check_edge_clearance(report, active_gerbers)
+    _check_silkscreen_over_pad(report, active_gerbers)
     report.free_prototype = free_prototype_eligibility(
         report.board_size_mm, report.layer_count)
     report.assembly = component_statistics(report.bom, report.cpl)
+    # Gerber fiducials are often omitted from BOM/CPL. Pair a nominal 1 mm
+    # round copper flash with a same-location mask opening so the DFA count
+    # remains useful without requiring a FID* reference designator.
+    dfa = report.assembly.get("dfa", {})
+    if dfa.get("sampled"):
+        report.add(INFO, "DFA", "DFA 几何检查使用了采样",
+                   dfa.get("sampling_disclosure", "DFA 几何候选对达到上限，已抽样。"))
+    fid_count = 0
+    cu = [it for g in active_gerbers if g.layer in (G.TOP_CU, G.BOT_CU)
+          for it in g.geometry if it and it[0] == "flash" and
+          abs(float(it[3]) - 1.0) < 0.08 and abs(float(it[4]) - 1.0) < 0.08 and str(it[5]).upper() == "C"]
+    masks = [it for g in active_gerbers if g.layer in (G.TOP_MASK, G.BOT_MASK)
+             for it in g.geometry if it and it[0] == "flash"]
+    # Fiducial matching is also a geometry query. Bucket mask flashes by a
+    # 1mm grid so dense artwork cannot turn it into a copper×mask scan.
+    mask_grid: dict[tuple[int, int], list[int]] = {}
+    for mi, m in enumerate(masks):
+        mask_grid.setdefault((math.floor(float(m[1])), math.floor(float(m[2]))), []).append(mi)
+    fid_sampled = False
+    for item in cu:
+        ix, iy = math.floor(float(item[1])), math.floor(float(item[2]))
+        candidates = []
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                candidates.extend(mask_grid.get((ix + dx, iy + dy), ()))
+        if len(candidates) > 512:
+            candidates = candidates[:512]
+            fid_sampled = True
+        if any(abs(float(item[1]) - float(masks[mi][1])) < 0.02 and
+               abs(float(item[2]) - float(masks[mi][2])) < 0.02 and
+               float(masks[mi][3]) >= 1.0 and float(masks[mi][4]) >= 1.0
+               for mi in candidates):
+            fid_count += 1
+    if fid_count:
+        dfa["fiducials"] = [{"designator": "Gerber FID", "x": float(x[1]), "y": float(x[2])}
+                             for x in cu[:fid_count]]
+        dfa["fiducial_warning"] = bool(report.assembly.get("total") and fid_count < 2)
+        report.assembly["dfa"] = dfa
+    if fid_sampled:
+        dfa["sampled"] = True
+        dfa["candidate_pair_cap"] = dfa.get("candidate_pair_cap", 200_000)
+        dfa["sampling_disclosure"] = (
+            dfa.get("sampling_disclosure", "") +
+            " Fiducial 空间查询上限 512 个候选，已抽样。")
+        report.assembly["dfa"] = dfa
+    if dfa.get("sampled"):
+        report.add(INFO, "DFA", "DFA 几何使用了采样",
+                   dfa.get("sampling_disclosure", "几何采样上限已达到，结果为近似值。"))
+    if dfa.get("fiducial_warning"):
+        report.add(WARN, "DFA", "SMT 器件少于 2 个可识别 Fiducial",
+                   "根据 CPL/BOM 或 Gerber 1mm 圆盘近似识别，嘉立创也可按工艺添加定位点。",
+                   fix="建议在板角放置至少 2 个全局 Fiducial。")
+    # DFA is advisory. Surface only high-confidence or explicitly enriched
+    # checks in the headline list. Nominal package rectangles and polarity
+    # marks remain in the structured assembly report for review.
+    if report.cpl and dfa.get("cpl_overlaps"):
+        report.add(WARN, "DFA", f"CPL 坐标重叠 {len(dfa['cpl_overlaps'])} 对",
+                   "同面位号坐标相同或相距小于 0.1mm，可能是重复贴装记录。",
+                   fix="回到坐标文件删除重复行并确认位号。")
+    records = report.assembly.get("records", [])
+    enriched = any(any(k in r for k in ("pad_areas", "paste_areas", "body_width", "body_height"))
+                   for r in records)
+    if enriched:
+        for key, title, detail in (
+            ("paste_ratio", "锡膏开口面积比异常", "仅在输入提供焊盘/开口面积时计算，结果为近似预警。"),
+            ("tombstone", "立碑风险近似", "两焊盘面积或锡膏不对称超过 30%，仅作提醒。"),
+            ("collisions", "器件间距/碰撞近似", "按 CPL 坐标和标称封装外形估算，需在 EDA 中复核。"),
+        ):
+            vals = dfa.get(key, [])
+            if vals:
+                report.add(WARN, "DFA", f"{title} {len(vals)} 项", detail,
+                           fix="检查封装 courtyard、焊盘/钢网开口和旋转角度。")
     report.orientation_suggestions = report.assembly.get("orientation_recommendations", [])
     report.price_estimate = estimate_price(report.board_size_mm, report.layer_count,
                                            report.free_prototype)
-    report.order_checklist = _build_order_checklist(report, gerbers)
+    report.quote_facts = quote_facts(report.board_size_mm, report.layer_count,
+                                     report.drill, report.assembly)
+    report.order_checklist = _build_order_checklist(report, active_gerbers)
     return report
 
 
@@ -416,7 +596,7 @@ def _check_geometry_drc(report: Report, gerbers: list[G.GerberInfo]):
     measured values in text, HTML and JSON reports.
     """
     try:
-        report.drc = run_drc(gerbers, report.drill, report.layer_count)
+        report.drc = run_drc(gerbers, report.drill, report.layer_count, report.profile)
     except Exception as exc:  # malformed artwork must not break preflight
         report.drc = {"error": f"{type(exc).__name__}: {exc}"}
         report.add(INFO, "DFM", "几何 DRC 未完成",
@@ -469,11 +649,19 @@ def write_order_package(output_path: str, source_path: str,
         lines.extend("- " + item["item"] + "：" + item["value"] +
                      (("（" + item["note"] + "）") if item.get("note") else "")
                      for item in report.order_checklist)
+    if report.stencil:
+        card = report.stencil
+        layers = ",".join(k for k, v in card.get("paste_layers", {}).items() if v) or "未检测到"
+        lines.extend(["", "钢网信息卡：", f"- 钢网层：{layers}",
+                      f"- 开口数量约：{card.get('aperture_count_approx', 0)} 个",
+                      f"- 建议钢框：{card.get('suggested_frame', '未知')}（{card.get('frame', {}).get('basis', '')}）",
+                      f"- {card.get('half_etch_note', '')}",
+                      f"- {card.get('disclaimer', '')}"])
     lines.extend(["", "下单前必改：" + ("、".join(report.summary()["下单前必改"]) or "无")])
     risks = report.assembly.get("orientation_risks", []) if report.assembly else []
     if risks:
         lines.extend(["", "贴片方向风险清单（不做自动旋转纠正，请在嘉立创 SMT 预览核对）："])
-        lines.extend(f"- ⚠ {x.get('designator', '')}：{x.get('reason', '')}" for x in risks)
+        lines.extend(f"- 提醒 {x.get('designator', '')}：{x.get('reason', '')}" for x in risks)
         lines.append("极性/1脚方向以封装和 SMT 预览为准。")
     fp = report.free_prototype
     lines.extend(["", "免费打样资格（范围提示）：" +
@@ -504,6 +692,17 @@ def write_order_package(output_path: str, source_path: str,
             ext = os.path.splitext(bom_data[0])[1] or ".csv"
             zf.writestr("BOM_物料清单" + ext, bom_data[1])
             lines.append("- BOM_物料清单" + ext)
+            # Preserve the long-standing pack contents for ordinary BOMs.
+            # Add the optional cleaned export when the parser found rows that
+            # benefit from cleanup, such as DNP entries or merge groups.
+            try:
+                parsed_bom = parse_bom(*bom_data)
+                cleaned = cleaned_bom_csv(parsed_bom).encode("utf-8-sig")
+            except Exception:
+                parsed_bom, cleaned = None, b""
+            if cleaned and parsed_bom and (parsed_bom.dnp_rows or parsed_bom.merge_suggestions):
+                zf.writestr("BOM_清理合并.csv", cleaned)
+                lines.append("- BOM_清理合并.csv（排除 DNP，按值/封装/LCSC 合并建议）")
         else:
             lines.append("- 未找到 BOM（如需贴片请补充）")
         if cpl_data:
@@ -664,9 +863,13 @@ def _check_min_feature(report: Report, gerbers: list[G.GerberInfo]):
     smallest = min(g.min_draw_aperture_mm for g in copper)
     report.min_trace_mm = round(smallest, 3)
     layers = report.layer_count or 2
-    limit = 0.10 if layers <= 2 else 0.09
+    # The active profile is an editable reference. Keep the multilayer JLC
+    # public value for its default profile, while other profiles use their
+    # declared minimum trace capability.
+    profile_limit = float(report.profile.get("trace_mm", 0.10))
+    limit = profile_limit if report.profile.get("name") != "嘉立创" else (0.10 if layers <= 2 else 0.09)
     if smallest < limit - 1e-9:
-        report.add(WARN, "工艺", f"最细走线约 {smallest:.3f}mm，低于嘉立创 {layers} 层板线宽下限 {limit}mm（估算）",
+        report.add(WARN, "工艺", f"最细走线约 {smallest:.3f}mm，低于{report.profile.get('name','规则')}线宽下限 {limit}mm（估算）",
                    "按铜箔层最小圆形光圈估算；BGA 局部可到 3mil(0.076mm)，"
                    "若细线只在 BGA 区域可忽略，否则加粗或改 HDI 工艺。",
                    fix="把细线加粗到下限以上（EDA 设计规则里设最小线宽后重新布线）。")
@@ -696,12 +899,22 @@ def _check_drill(report: Report, drills: list[DrillInfo],
         merged.hole_count += d.hole_count
         merged.slot_count += d.slot_count
         merged.holes.extend(d.holes)
+        # Preserve routed-slot endpoints for the advisory DFM report.  The
+        # merged drill object historically retained only counts and holes,
+        # which made a valid G85 slot lose its length/diameter detail after
+        # multiple Excellon files were combined.
+        merged.slots.extend(d.slots)
         for t, dia in d.tools.items():
             merged.tools[offset + t] = dia
+            if t in d.tool_types:
+                merged.tool_types[offset + t] = d.tool_types[t]
+            if t in d.slot_tools:
+                merged.slot_tools[offset + t] = d.slot_tools[t]
         for t, n in d.used_tools.items():
             merged.used_tools[offset + t] = n
         offset += (max(d.tools) + 1) if d.tools else 100
     report.drill = merged
+    report.drill_chart = aggregate_drill_chart(drills)
     if len(drills) > 1:
         report.add(INFO, "钻孔", f"共 {len(drills)} 个钻孔文件（金属化/非金属化分开属正常）")
     if merged.min_diameter is not None:
@@ -710,8 +923,9 @@ def _check_drill(report: Report, drills: list[DrillInfo],
                    f"{merged.min_diameter:g}–{merged.max_diameter:g}mm"
                    + (f"，含 {merged.slot_count} 个槽孔"
                       if merged.slot_count else ""))
-    if merged.min_diameter is not None and merged.min_diameter < 0.15:
-        report.add(FAIL, "钻孔", f"最小孔径 {merged.min_diameter:g}mm 小于嘉立创机械钻下限 0.15mm",
+    hole_limit = float(report.profile.get("min_hole_mm", 0.15))
+    if merged.min_diameter is not None and merged.min_diameter < hole_limit:
+        report.add(FAIL, "钻孔", f"最小孔径 {merged.min_diameter:g}mm 小于{report.profile.get('name','规则')}机械钻下限 {hole_limit:g}mm",
                    "0.1mm 仅限 2–12 层且板厚 ≤1mm 的激光微孔（HDI）；"
                    "普通工艺请把孔径改到 ≥0.15mm（过孔推荐 0.2–0.3mm）。",
                    fix="改过孔内径到 0.2–0.3mm 后重新导出钻孔文件。")
@@ -751,6 +965,15 @@ def _check_bom(report: Report):
                        "；".join(f"{x['label']}：{x['url']}" for x in bom.missing_lcsc_links[:6]))
     else:
         report.add(PASS, "BOM", "BOM 每行都有立创编号")
+    if bom.invalid_lcsc:
+        shown = "；".join(f"{x.get('designator', '')}={x.get('code', '')}" for x in bom.invalid_lcsc[:6])
+        report.add(WARN, "BOM", f"{len(bom.invalid_lcsc)} 行立创编号格式异常",
+                   f"立创编号应为 C+数字，例如 C12345。示例：{shown}",
+                   fix="核对 LCSC/JLCPCB Part # 列，修正为 C 开头的数字编号。")
+    if bom.merge_suggestions:
+        shown = "；".join(f"{x.get('value') or '空值'} / {x.get('footprint') or '空封装'}：{','.join(x.get('designators', [])[:8])}" for x in bom.merge_suggestions[:5])
+        report.add(INFO, "BOM", f"发现 {len(bom.merge_suggestions)} 组同值同封装，可合并建议",
+                   shown + "。清理导出后可减少重复物料行。")
     if "footprint" not in cols:
         report.add(WARN, "BOM", "BOM 缺少封装列（Footprint/封装）")
     if bom.qty_mismatch:
@@ -863,17 +1086,18 @@ def _check_edge_clearance(report: Report, gerbers: list[G.GerberInfo]):
         return
     bbox = outline.bbox
     copper_d = _copper_edge_clearance(gerbers, bbox)
+    edge_limit = float(report.profile.get("edge_mm", 0.2))
     if copper_d is not None:
-        if copper_d < 0.2:
+        if copper_d < edge_limit:
             report.add(WARN, "工艺",
                        f"铜箔到板边距离约 {max(copper_d, 0):.2f}mm，"
-                       "小于建议值 0.2mm（估算）",
+                       f"小于{report.profile.get('name','规则')}建议值 {edge_limit:g}mm（估算）",
                        "铜太靠近板边铣切时容易露铜/毛刺；金手指、"
                        "邮票孔、软板等故意贴边的设计可忽略。",
-                       fix="把贴边走线/铺铜内缩 ≥0.2mm（立创EDA/KiCad 里改铺铜边距或走线）。")
+                       fix=f"把贴边走线/铺铜内缩 ≥{edge_limit:g}mm（立创EDA/KiCad 里改铺铜边距或走线）。")
         else:
             report.add(PASS, "工艺",
-                       f"铜箔到板边距离约 {copper_d:.2f}mm ≥ 建议值 0.2mm（估算）")
+                       f"铜箔到板边距离约 {copper_d:.2f}mm ≥ 建议值 {edge_limit:g}mm（估算）")
     if report.drill and report.drill.holes:
         drill_d = min(_edge_distance(x, y, bbox) - dia / 2
                       for x, y, dia in report.drill.holes)
@@ -945,7 +1169,8 @@ def _segment_point_distance(x1: float, y1: float, x2: float, y2: float,
     return ((px - qx) ** 2 + (py - qy) ** 2) ** 0.5
 
 
-def detect_silkscreen_over_pad(gerbers: list[G.GerberInfo]) -> dict:
+def detect_silkscreen_over_pad(gerbers: list[G.GerberInfo],
+                               silk_limit_mm: float = 0.10) -> dict:
     """Find conservative top/bottom silkscreen ink/copper-pad crossings.
 
     Copper traces are intentionally excluded. Only pad flashes are checked,
@@ -962,7 +1187,10 @@ def detect_silkscreen_over_pad(gerbers: list[G.GerberInfo]) -> dict:
     # Require a visible 0.10 mm penetration. This keeps deliberate outlines
     # around mounting holes from becoming false positives while still catching
     # text/strokes that actually sit on a pad.
-    tol = 0.10
+    try:
+        tol = max(0.01, float(silk_limit_mm))
+    except (TypeError, ValueError):
+        tol = 0.10
     for silk_kind, cu_kind, side in pairs:
         silks = by_layer.get(silk_kind, [])
         coppers = by_layer.get(cu_kind, [])
@@ -1034,7 +1262,8 @@ def detect_silkscreen_over_pad(gerbers: list[G.GerberInfo]) -> dict:
 
 
 def _check_silkscreen_over_pad(report: Report, gerbers: list[G.GerberInfo]):
-    result = detect_silkscreen_over_pad(gerbers)
+    result = detect_silkscreen_over_pad(
+        gerbers, report.profile.get("silk_mm", 0.10))
     report.silkscreen_over_pad = result
     if not result.get("count"):
         return
@@ -1045,6 +1274,23 @@ def _check_silkscreen_over_pad(report: Report, gerbers: list[G.GerberInfo]):
                f"位置示例：{shown}。丝印油墨盖住焊盘会影响焊接/贴片可靠性；"
                "这是保守的几何粗检，仍需在 EDA 和嘉立创预览确认。",
                fix="移动丝印文字/外框，或在 EDA 开启丝印避让焊盘（silkscreen clearance）后重新导出。")
+
+
+def _build_stencil_info(report: Report, gerbers: list[G.GerberInfo]) -> None:
+    """Populate the approximate stencil planning card from paste Gerbers."""
+    paste = [g for g in gerbers if g.layer in (G.TOP_PASTE, G.BOT_PASTE)]
+    layers = [("top" if g.layer == G.TOP_PASTE else "bottom") for g in paste]
+    apertures = sum(int(getattr(g, "flash_count", 0) or 0) for g in paste)
+    # Filled regions and draws can represent paste apertures too. Count them
+    # conservatively when flashes are absent.
+    apertures += sum(sum(1 for x in getattr(g, "geometry", []) if x and x[0] == "region") for g in paste)
+    report.stencil = stencil_info_card(paste_layers=layers,
+                                       aperture_count=apertures,
+                                       board_size_mm=report.board_size_mm)
+    if paste:
+        layer_text = "、".join(dict.fromkeys(layers))
+        report.add(INFO, "钢网", f"检测到{layer_text}钢网层，开口约 {apertures} 个",
+                   report.stencil.get("half_etch_note", "") + " " + report.stencil.get("disclaimer", ""))
 
 
 def _build_order_checklist(report: Report,
@@ -1121,4 +1367,9 @@ def _build_order_checklist(report: Report,
             "只打板可忽略；要贴片需另备 BOM + CPL")
     if G.TOP_PASTE not in kinds and G.BOT_PASTE not in kinds:
         put("钢网层", "未检测到", "SMT 贴片需要钢网层，确认导出已勾选")
+    elif report.stencil:
+        card = report.stencil
+        present = ",".join(k for k, v in card.get("paste_layers", {}).items() if v) or "未知"
+        put("钢网信息", f"{present}，开口约 {card.get('aperture_count_approx', 0)} 个",
+            f"建议钢框 {card.get('suggested_frame', '未知')}；{card.get('half_etch_note', '')}")
     return items

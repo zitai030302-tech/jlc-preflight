@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>嘉立创打板前检查 · jlc-preflight v1.1.0</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a0a0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>嘉立创打板前检查 · jlc-preflight v1.4.0</title>
 <meta name="description" content="本地解析 Gerber、BOM 与坐标文件，查看板面预览与下单前检查结果。文件不上传。">
 <style>
 :root{
@@ -36,7 +40,7 @@ button{border-radius:var(--radius-sm);padding:9px 14px;border:1px solid transpar
 ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:13px 2px;border-bottom:1px solid var(--line-soft);animation:rise .22s ease both}li:last-child{border-bottom:0}li b{font-size:14px}li p{margin:4px 0 0;color:var(--muted);font-size:13.5px;line-height:1.65}li p.fix{color:var(--accent)}.finding{width:100%}.finding summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:flex-start}.finding summary::-webkit-details-marker{display:none}.finding summary:after{content:'＋';margin-left:auto;color:var(--dim);font-size:16px;line-height:1}.finding[open] summary:after{content:'−'}.finding-body{padding:7px 26px 0 30px}.finding-body p{margin:4px 0}@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}.tag{flex:none;height:fit-content;padding:2px 0;border-radius:0;font-size:12px;font-weight:650}.fail .tag{color:var(--red)}.warn .tag{color:var(--amber)}.pass .tag{color:var(--green)}.info .tag{color:var(--muted)}
 .checklist-card,.order-pack,.finder-tools,.panel-tools,.estimate-card{margin-top:20px;border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;background:var(--surface-2);color:var(--text-2)}.checklist-card h3,.order-pack h3,.finder-tools h3,.panel-tools h3,.estimate-card h3{margin:0 0 5px;font-size:16px;color:var(--text);font-weight:620}.checklist-card .sub,.order-pack p,.finder-tools p,.panel-tools p{color:var(--muted);font-size:13px;margin:0 0 12px;line-height:1.65}.checklist-card table{border-collapse:collapse;width:100%;font-size:13.5px}.checklist-card td{padding:8px;border-bottom:1px solid var(--line-soft);vertical-align:top;line-height:1.55}.checklist-card td:first-child{font-weight:600;white-space:nowrap;color:var(--text-2)}.checklist-card .note{color:var(--muted);font-size:12.5px}.result-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.order-pack .pack-meta{margin-top:8px;color:var(--muted);font-size:12.5px}.order-pack button{margin-top:10px}
 .compare-box{margin-top:14px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:13.5px;line-height:1.65}.compare-box strong{color:var(--text)}.compare-box .delta-up{color:var(--green)}.compare-box .delta-down{color:var(--red)}.compare-box button{padding:4px 9px;font-size:12px;margin-left:8px;background:transparent;color:var(--muted);border-color:var(--line)}.bom-links{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.bom-links h4{margin:0 0 6px;font-size:14px}.bom-links ul{margin:4px 0}.bom-links li{padding:7px 0;font-size:13px}.bom-links a{color:var(--accent);text-decoration:none}.bom-links a:hover{text-decoration:underline}
-.student-tools{margin-top:24px;display:grid;gap:10px}.student-tools details{overflow:hidden;box-shadow:none}.student-tools summary{cursor:pointer;padding:16px 18px;font-weight:620;color:var(--text-2);list-style:none}.student-tools summary::-webkit-details-marker{display:none}.student-tools summary:after{content:'＋';float:right;color:var(--muted);font-weight:400}.student-tools details[open] summary:after{content:'−'}.student-tools .detail-body{padding:0 18px 18px;color:var(--muted);font-size:13.5px;line-height:1.75}.student-tools .detail-body h4{margin:10px 0 4px;color:var(--text-2);font-size:14px}.student-tools .detail-body ul{margin:6px 0 0;padding-left:18px;list-style:disc}.student-tools .detail-body li{display:list-item;padding:2px 0;border:0;animation:none}.student-tools .guide-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.student-tools .guide-tabs button{padding:7px 11px;font-size:13px;background:transparent;color:var(--muted);border-color:var(--line)}.student-tools .guide-tabs button.active{background:rgba(125,211,178,.12);color:var(--accent-strong);border-color:rgba(125,211,178,.4)}.guide-panel{display:none}.guide-panel.active{display:block}.eligibility{position:relative;border-radius:var(--radius-sm);padding:11px 13px 11px 29px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);margin-top:8px}.eligibility:before{content:"";position:absolute;left:14px;top:16px;width:6px;height:6px;border-radius:50%;background:var(--accent)}.eligibility.bad{background:var(--surface-2);border-color:var(--line);color:var(--text-2)}.eligibility.bad:before{background:var(--amber)}.estimate-card{margin-top:12px;color:var(--muted);position:relative}.estimate-card h3:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 8px 2px 0}.estimate-card p{margin:4px 0;font-size:13px;line-height:1.65}.estimate-card strong{color:var(--text-2);font-weight:620}.privacy-note{color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:9px 12px;margin-top:10px}.finding-help{margin-top:7px;border-left:2px solid rgba(125,211,178,.45);padding-left:10px;color:var(--muted);font-size:12.5px}.finder-row,.panel-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.finder-row input,.panel-row input,.panel-row select{border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px;color:var(--text);font:inherit;background:var(--surface-3);min-width:90px}.finder-row input{flex:1;min-width:180px}.component-results{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}.component-results button{padding:6px 9px;font-size:12px;background:transparent;color:var(--muted);border-color:var(--line)}.component-results button.selected{background:rgba(125,211,178,.12);color:var(--accent-strong);border-color:rgba(125,211,178,.4)}.component-info{margin-top:9px;padding:9px 11px;border-radius:var(--radius-sm);background:var(--surface-3);border:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.6;display:none}.component-table{width:100%;border-collapse:collapse;margin-top:9px;font-size:12.5px;background:var(--surface-3);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}.component-table th,.component-table td{padding:7px;border-bottom:1px solid var(--line-soft);text-align:left}.component-table th{color:var(--muted);background:rgba(255,255,255,.025);font-weight:560}.component-table tr{cursor:pointer}.component-table tr:hover,.component-table tr.selected{background:rgba(125,211,178,.07)}.component-table .polar{color:var(--amber);font-weight:600}.finder-progress{margin-top:8px;font-weight:600;color:var(--muted);font-size:13px}.panel-preview{margin-top:10px;border-radius:var(--radius-sm);overflow:hidden;background:#101617;height:320px;position:relative;border:1px solid var(--line)}.panel-preview canvas{width:100%;height:100%;display:block}.panel-warning{margin-top:8px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.55}.panel-warning b{color:var(--text)}.foot{color:var(--dim);font-size:12.5px;margin-top:28px;line-height:1.8;text-align:center}.foot a{color:var(--muted)}
+.student-tools{margin-top:24px;display:grid;gap:10px}.student-tools details{overflow:hidden;box-shadow:none}.student-tools summary{cursor:pointer;padding:16px 18px;font-weight:620;color:var(--text-2);list-style:none}.student-tools summary::-webkit-details-marker{display:none}.student-tools summary:after{content:'＋';float:right;color:var(--muted);font-weight:400}.student-tools details[open] summary:after{content:'−'}.student-tools .detail-body{padding:0 18px 18px;color:var(--muted);font-size:13.5px;line-height:1.75}.student-tools .detail-body h4{margin:10px 0 4px;color:var(--text-2);font-size:14px}.student-tools .detail-body ul{margin:6px 0 0;padding-left:18px;list-style:disc}.student-tools .detail-body li{display:list-item;padding:2px 0;border:0;animation:none}.student-tools .guide-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.student-tools .guide-tabs button{padding:7px 11px;font-size:13px;background:transparent;color:var(--muted);border-color:var(--line)}.student-tools .guide-tabs button.active{background:rgba(125,211,178,.12);color:var(--accent-strong);border-color:rgba(125,211,178,.4)}.guide-panel{display:none}.guide-panel.active{display:block}.eligibility{position:relative;border-radius:var(--radius-sm);padding:11px 13px 11px 29px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);margin-top:8px}.eligibility:before{content:"";position:absolute;left:14px;top:16px;width:6px;height:6px;border-radius:50%;background:var(--accent)}.eligibility.bad{background:var(--surface-2);border-color:var(--line);color:var(--text-2)}.eligibility.bad:before{background:var(--amber)}.estimate-card{margin-top:12px;color:var(--muted);position:relative}.estimate-card h3:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 8px 2px 0}.estimate-card p{margin:4px 0;font-size:13px;line-height:1.65}.estimate-card strong{color:var(--text-2);font-weight:620}.privacy-note{color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:9px 12px;margin-top:10px}.finding-help{margin-top:7px;border-left:2px solid rgba(125,211,178,.45);padding-left:10px;color:var(--muted);font-size:12.5px}.finder-row,.panel-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.finder-row input,.panel-row input,.panel-row select{border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px;color:var(--text);font:inherit;background:var(--surface-3);min-width:90px}.finder-row input{flex:1;min-width:180px}.component-results{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}.component-results button{padding:6px 9px;font-size:12px;background:transparent;color:var(--muted);border-color:var(--line)}.component-results button.selected{background:rgba(125,211,178,.12);color:var(--accent-strong);border-color:rgba(125,211,178,.4)}.component-info{margin-top:9px;padding:9px 11px;border-radius:var(--radius-sm);background:var(--surface-3);border:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.6;display:none}.component-table{width:100%;border-collapse:collapse;margin-top:9px;font-size:12.5px;background:var(--surface-3);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:auto;display:block;max-width:100%}.component-table th,.component-table td{padding:7px;border-bottom:1px solid var(--line-soft);text-align:left}.component-table th{color:var(--muted);background:rgba(255,255,255,.025);font-weight:560}.component-table tr{cursor:pointer}.component-table tr:hover,.component-table tr.selected{background:rgba(125,211,178,.07)}.component-table .polar{color:var(--amber);font-weight:600}.finder-progress{margin-top:8px;font-weight:600;color:var(--muted);font-size:13px}.panel-preview{margin-top:10px;border-radius:var(--radius-sm);overflow:hidden;background:#101617;height:320px;position:relative;border:1px solid var(--line)}.panel-preview canvas{width:100%;height:100%;display:block}.panel-warning{margin-top:8px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.55}.panel-warning b{color:var(--text)}.foot{color:var(--dim);font-size:12.5px;margin-top:28px;line-height:1.8;text-align:center}.foot a{color:var(--muted)}
 @media (max-width:640px){.summary-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-stat:last-child{grid-column:span 2}}
 @media (max-width:640px){.hero{padding:0 16px 80px}.hero h1{font-size:30px;margin-top:58px}.main{margin:-42px auto 0;padding:0 14px 42px}.panel{padding:18px}.topbar{height:58px}.stage{aspect-ratio:4/4.35}.score-glass{padding:11px 12px;gap:10px}.ring{width:64px;height:64px}.ring .inner{width:56px;height:56px}.ring .num{font-size:24px}.grade{font-size:16px}.meta{font-size:11.5px}.layer-chips button{padding:5px 8px;font-size:11.5px}.actions button{flex:1 1 auto;white-space:nowrap;padding:10px;font-size:13.5px}.checklist-card{padding:16px}.checklist-card td{font-size:13px}.student-tools summary{padding:14px}.student-tools .detail-body{padding:0 14px 14px}}
 /* Keep the toolbar in the stage on wide screens. On narrow screens it becomes
@@ -54,6 +58,9 @@ ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:
   .stage-toolbar .zoom-btns{position:static;grid-area:zoom;justify-self:end;gap:6px}
   .stage-toolbar .scan-chip{display:none!important}
 }
+
+.viewer-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2);color:var(--muted);font-size:12px}.viewer-controls label{display:inline-flex;align-items:center;gap:5px}.viewer-controls select,.viewer-controls input{background:var(--surface-3);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:5px 7px;font-size:12px}.viewer-controls button{padding:6px 9px;font-size:12px;background:transparent;color:var(--muted);border-color:var(--line)}.viewer-controls button.active{color:var(--accent-strong);border-color:rgba(125,211,178,.45);background:rgba(125,211,178,.11)}.measure-hud{position:absolute;left:14px;bottom:14px;z-index:4;display:none;padding:8px 10px;border-radius:8px;background:rgba(10,10,11,.82);border:1px solid var(--line);color:var(--text-2);font-size:12px;pointer-events:none;white-space:pre-line}.measure-hud.show{display:block}.drill-chart{margin-top:14px;overflow:auto}.drill-chart table,.role-table{width:100%;border-collapse:collapse;font-size:12.5px}.drill-chart th,.drill-chart td,.role-table th,.role-table td{padding:7px 8px;border-bottom:1px solid var(--line-soft);text-align:left;white-space:nowrap}.drill-chart th,.role-table th{color:var(--muted);font-weight:560;background:rgba(255,255,255,.025)}.issue-marker{font-weight:700;color:#ffd7d7}.tour-controls{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.layer-solo-hint{font-size:11px;color:var(--dim)}
+.profile-grid{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.profile-grid label{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:12px}.profile-grid input{width:72px;background:var(--surface-3);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:5px 6px;font-size:12px}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 @media print{body{background:#fff;color:#17202e}.hero,.student-tools,.foot,#drop,.actions,.checks{display:none!important}.main{margin:0;max-width:none;padding:0}.panel{box-shadow:none;padding:0;background:#fff;border:0}.stage{break-inside:avoid}.result-actions,.layer-chips,.zoom-btns,.scan-chip{display:none!important}.score-glass{color:#17202e;background:#fff}}
 </style>
@@ -62,7 +69,7 @@ ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:
 <header class="hero"><div class="wrap">
   <nav class="topbar" aria-label="主导航">
     <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5h6v6H5zM13 13h6v6h-6zM13 5h6v6h-6zM5 13h6v6H5z" stroke="currentColor" stroke-width="1.6"/><path d="M11 8h2M8 11v2M16 11v2M11 16h2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-    <span class="brand-name">jlc-preflight</span><span class="brand-version">v1.1.0</span>
+    <span class="brand-name">jlc-preflight</span><span class="brand-version">v1.4.0</span>
     <a class="github" href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a>
   </nav>
   <h1>下单前，先确认这块板子</h1>
@@ -79,12 +86,12 @@ ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:
 <div class="main">
   <div class="panel">
     <div id="drop" role="button" tabindex="0" aria-label="选择或拖放 Gerber 文件">
-      <div class="big">拖放 Gerber .zip 到这里，或点击选择</div>
+      <div class="big">拖放 Gerber .zip 或 KiCad .kicad_pcb 到这里，或点击选择</div>
       <div class="small">BOM / 坐标文件（CSV）和板子照片（JPG / PNG / WebP）可以一起拖；也可以直接拖一堆 Gerber 文件<br>
       支持立创EDA / KiCad / Altium 导出的常见命名与 X2 属性，照片只在浏览器本地处理</div>
     </div>
     <input type="file" id="picker" multiple
-           accept=".zip,.csv,.txt,.pos,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gtp,.gbp,.gko,.gm1,.drl,.gbr,image/jpeg,image/png,image/webp" hidden>
+           accept=".zip,.kicad_pcb,.csv,.txt,.pos,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gtp,.gbp,.gko,.gm1,.drl,.gbr,image/jpeg,image/png,image/webp" hidden>
     <input type="file" id="photoPicker" accept="image/jpeg,image/png,image/webp" hidden>
     <div class="actions">
       <button class="btn-primary" id="pickBtn">选择文件</button>
@@ -96,7 +103,17 @@ ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:
       <span>板子预览</span><span>图层完整性</span><span>板框与尺寸</span><span>钻孔孔径</span>
       <span>铜到板边</span><span>最细走线估算</span><span>BOM×坐标对齐</span><span>下单参数清单</span>
     </div>
+    <div class="panel-tools" style="margin-top:14px;padding:12px 14px">
+      <label>规则档案 <select id="profilePicker"><option value="jlc">嘉立创</option><option value="hq">华秋</option><option value="pcbway">PCBWay</option><option value="custom">自定义</option></select></label>
+      <span id="profileFields" class="panel-row" style="display:inline-flex;margin:0"><label>线宽 <input data-profile-key="trace_mm" type="number" min="0.01" step="0.01" style="width:72px"></label><label>线距 <input data-profile-key="spacing_mm" type="number" min="0.01" step="0.01" style="width:72px"></label><label>最小孔 <input data-profile-key="min_hole_mm" type="number" min="0.01" step="0.01" style="width:72px"></label><label>环宽 <input data-profile-key="annular_mm" type="number" min="0.01" step="0.01" style="width:72px"></label><label>到板边 <input data-profile-key="edge_mm" type="number" min="0.01" step="0.01" style="width:72px"></label><label>丝印 <input data-profile-key="silk_mm" type="number" min="0.01" step="0.01" style="width:72px"></label></span>
+      <button class="btn-ghost" id="profileExport" type="button">导出规则 JSON</button>
+      <button class="btn-ghost" id="kicadRulesExport" type="button">下载 KiCad 规则</button>
+      <button class="btn-ghost" id="altiumRulesExport" type="button">下载 Altium 摘要</button>
+      <label class="btn-ghost" style="display:inline-block">导入规则 JSON<input id="profileImport" type="file" accept=".json" hidden></label>
+      <span class="layer-solo-hint">参考值以厂商当前能力为准，设置保存在本机</span>
+    </div>
     <div id="error" role="alert"></div>
+    <div id="shareBanner" class="privacy-note" role="status" style="display:none"></div>
     <div id="result"></div>
   </div>
   <section class="student-tools" aria-label="新手与下单指南">
@@ -123,7 +140,7 @@ ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:
           <button class="active" data-guide="eda">立创EDA</button><button data-guide="kicad">KiCad</button><button data-guide="altium">Altium</button>
         </div>
         <div class="guide-panel active" id="guide-eda"><h4>PCB-only（只打板）</h4><p>打开 PCB → <b>文件 → 导出 → Gerber</b>，勾选铜箔、阻焊、丝印、板框和钻孔，下载 ZIP。</p><h4>PCB + SMT（贴片）</h4><p>再从 PCB 的 <b>制造 → 生成 BOM</b> 和 <b>生成坐标文件</b> 导出 CSV。确认 BOM 有立创编号，CPL 原点选“板框原点”并检查角度。</p></div>
-        <div class="guide-panel" id="guide-kicad"><h4>PCB-only（只打板）</h4><p>PCB Editor → <b>文件 → 绘制 Gerber 文件</b>，选 F.Cu/B.Cu、F.Mask/B.Mask、F.SilkS/B.SilkS、Edge.Cuts，再点 <b>生成钻孔文件</b>，将全部文件压缩。</p><h4>PCB + SMT（贴片）</h4><p>从 <b>工具 → 生成物料清单</b> 导出 BOM；<b>文件 → 生成位置文件</b> 导出 CPL。统一单位为 mm，检查底面镜像和旋转。</p></div>
+        <div class="guide-panel" id="guide-kicad"><h4>PCB-only（只打板）</h4><p>PCB Editor → <b>文件 → 绘制 Gerber 文件</b>，选 F.Cu/B.Cu、F.Mask/B.Mask、F.SilkS/B.SilkS、Edge.Cuts，再点 <b>生成钻孔文件</b>，将全部文件压缩。v1.4 也可直接拖入或用 CLI 检查 `.kicad_pcb`，这是近似子集导入，仍建议导出 Gerber 复核。</p><h4>PCB + SMT（贴片）</h4><p>从 <b>工具 → 生成物料清单</b> 导出 BOM；<b>文件 → 生成位置文件</b> 导出 CPL。统一单位为 mm，检查底面镜像和旋转。</p></div>
         <div class="guide-panel" id="guide-altium"><h4>PCB-only（只打板）</h4><p>PCB 文档 → <b>File → Fabrication Outputs → Gerber Files</b>，同时在 <b>NC Drill Files</b> 导出钻孔。确认 Keep-Out/板框层随包提供。</p><h4>PCB + SMT（贴片）</h4><p><b>Reports → Bill of Materials</b> 导出 BOM，<b>File → Assembly Outputs → Generates Pick and Place Files</b> 导出 CPL。导出后补齐 LCSC 料号并核对原点。</p></div>
         <p class="privacy-note">常见失误：只导 Gerber 没导钻孔、BOM 没有立创编号、CPL 旋转角或原点不一致。导入本页后看“必改/警告”，再把同一份文件上传嘉立创复核。</p>
       </div>
@@ -146,10 +163,10 @@ ul{list-style:none;padding:0;margin:14px 0 4px}li{display:flex;gap:10px;padding:
     </details>
     <details>
       <summary>反馈、版本与隐私</summary>
-      <div class="detail-body"><p>当前版本 <b>v1.1.0</b>。本版保留裸板 Gerber 预览、问题标记、图层开关、自动拼板、焊接找位号和海报导出。现在可添加自己的板子照片或 EDA 3D 截图，照片只在浏览器本地处理。照片与 Gerber 不做位置对齐，问题标记只显示在 Gerber 预览中。拼板需在嘉立创预览确认，V-cut 规则以嘉立创下单页为准，异形板按包围盒处理。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9E%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。本地只保存分数、问题标题和时间，不保存设计文件。</p></div>
+      <div class="detail-body"><p>当前版本 <b>v1.4.0</b>。本版保留裸板 Gerber 预览、问题标记、图层开关、自动拼板、焊接找位号和海报导出。现在可添加自己的板子照片或 EDA 3D 截图，照片只在浏览器本地处理。照片与 Gerber 不做位置对齐，问题标记只显示在 Gerber 预览中。拼板需在嘉立创预览确认，V-cut 规则以嘉立创下单页为准，异形板按包围盒处理。</p><p>遇到兼容性问题可在 <a href="https://github.com/zitai030302-tech/jlc-preflight/issues/new?title=%E5%85%BC%E5%AE%B9%E6%80%A7%E9%97%AE%E9%A2%98&body=EDA%E8%BD%AF%E4%BB%B6%E5%8F%8A%E7%89%88%E6%9C%AC%EF%BC%9A%0A%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%9A%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%9A%0A%E5%AE%9E%E9%99%85%E7%BB%93%E6%9E%9E%EF%BC%9A" target="_blank" rel="noreferrer">GitHub 提交兼容性问题</a>，请填写 EDA 软件及版本、导出文件名列表、期望与实际结果。不要上传私有设计文件。</p><p class="privacy-note">隐私承诺：文件在浏览器本地解析，课程/毕设 IP 不上传服务器，也不需要账号。本地只保存分数、问题标题和时间，不保存设计文件。</p></div>
     </details>
   </section>
-  <p class="foot">jlc-preflight v1.1.0 · 开源本地工具 ·
+  <p class="foot">jlc-preflight v1.4.0 · 开源本地工具 ·
     <a href="https://github.com/zitai030302-tech/jlc-preflight">GitHub</a><br>
     非嘉立创官方工具，最终以嘉立创工程审核为准 ·
     工艺阈值来源：<a href="https://www.jlc.com/portal/vtechnology.html">嘉立创工艺能力页</a></p>
@@ -286,7 +303,7 @@ function panelGerber(kind, geoms, apertures){
   body.splice(3,0,...apLines); body.push("M02*",""); return body.join("\n");
 }
 function panelDrill(holes){
-  const ds=[...new Set(holes.map(h=>Number(h.d).toFixed(4)))].sort((a,b)=>+a-+b), body=["M48",";DRILL file generated by jlc-preflight v1.1.0","; NPTH tool holes included; verify drill type in JLC preview",";METRIC,TZ","%"];
+  const ds=[...new Set(holes.map(h=>Number(h.d).toFixed(4)))].sort((a,b)=>+a-+b), body=["M48",";DRILL file generated by jlc-preflight v1.4.0","; NPTH tool holes included; verify drill type in JLC preview",";METRIC,TZ","%"];
   ds.forEach((d,i)=>body.push(`T${String(i+1).padStart(2,"0")}C${d}`)); body.push("%");
   const by=new Map(ds.map((d,i)=>[d,i+1])); let last=""; for(const h of holes){const t=String(by.get(Number(h.d).toFixed(4))); if(t!==last){body.push(`T${String(t).padStart(2,"0")}`);last=t;} body.push(`X${Number(h.x).toFixed(3)}Y${Number(h.y).toFixed(3)}`);} body.push("M30",""); return body.join("\n");
 }
@@ -364,6 +381,50 @@ function identifyLayer(name, head){
 }
 
 /* ================= BOM / CPL tables ================= */
+/* ================= BOM v1.4 helpers ================= */
+function isValidLcscCodeJS(value){ return /^C\d+$/i.test(String(value||"").trim()); }
+function lcscSearchUrlJS(value){ return "https://so.szlcsc.com/global.html?k=" + encodeURIComponent(String(value||"")); }
+function cleanedBomCsvJS(rows=[]){
+  const groups = new Map();
+  for (const row of rows || []) {
+    const blob = Object.values(row||{}).join(" ").toLowerCase();
+    const des = String(row.designator || row.Designator || "").trim();
+    if (!des || /\bdnp\b|(?:^|[^a-z])n\/?c(?:$|[^a-z])|不贴|空贴|不装|不焊/.test(blob)) continue;
+    const value = String(row.value || row.Value || "").trim();
+    const footprint = String(row.footprint || row.Footprint || "").trim();
+    const lcsc = String(row.lcsc || row["LCSC Part #"] || "").trim();
+    const key = [value.toLowerCase(), footprint.toLowerCase(), lcsc.toUpperCase()].join("\u0001");
+    if (!groups.has(key)) groups.set(key,{designators:[],value,footprint,lcsc});
+    const g = groups.get(key);
+    g.designators.push(...splitDes(des));
+  }
+  const lines = ["Designator,Quantity,Value,Footprint,LCSC Part #"];
+  for (const g of groups.values()) {
+    const refs = [...new Set(g.designators)];
+    const q = [refs.join(","), String(refs.length), g.value, g.footprint, g.lcsc]
+      .map(x => `"${String(x||"").replace(/"/g,'""')}"`).join(",");
+    lines.push(q);
+  }
+  return lines.join("\n") + "\n";
+}
+function stencilInfoCardJS({pasteLayers=[],apertureCount=0,boardSize=null,panelSize=null,minPitch=null}={}){
+  const ls = new Set((pasteLayers||[]).map(x=>String(x||"").toLowerCase()));
+  const top = [...ls].some(x => ["top","f","front","顶","顶层","top_paste","顶层钢网"].includes(x) || ((x.includes("paste")||x.includes("stencil")||x.includes("钢网")) && (/^(f|top|front)/.test(x)||x.includes("顶"))));
+  const bottom = [...ls].some(x => ["bottom","b","back","底","底层","bottom_paste","底层钢网"].includes(x) || ((x.includes("paste")||x.includes("stencil")||x.includes("钢网")) && (/^(b|bot|bottom|back)/.test(x)||x.includes("底"))));
+  const size = panelSize || boardSize;
+  let frame = [370,470];
+  if (size && Number.isFinite(Number(size[0])) && Number.isFinite(Number(size[1]))) {
+    const w=Math.max(Number(size[0]),Number(size[1])), h=Math.min(Number(size[0]),Number(size[1]));
+    frame = w<=300 && h<=400 ? [370,470] : w<=350 && h<=450 ? [400,500] : w<=400 && h<=500 ? [450,550] : [500,600];
+  }
+  const fine = minPitch !== null && Number.isFinite(Number(minPitch)) && Number(minPitch)<.5;
+  return {paste_layers:{top,bottom},top_present:top,bottom_present:bottom,
+    aperture_count_approx:Math.max(0,Number(apertureCount)||0),suggested_frame_size_mm:frame,
+    suggested_frame:`${frame[0]}×${frame[1]} mm`,fine_pitch:fine,min_pitch_mm:minPitch,
+    half_etch_note:fine?"细间距焊盘可考虑半蚀刻/阶梯钢网，开口与厚度需在钢网预览确认。":"普通间距可按常规钢网开口，仍以钢网预览为准。",
+    disclaimer:"钢网尺寸、开口数量和半蚀刻建议均为近似值，最终以嘉立创下单页与钢网预览为准。"};
+}
+
 function parseDelimited(text, delim){
   const rows = []; let row = [], cell = "", quoted = false;
   for (let i = 0; i < text.length; i++){
@@ -444,6 +505,16 @@ function mapCols(headers){
 }
 const splitDes = cell => (cell||"").split(/[,;、\s]+/).filter(Boolean);
 const fmt = v => (Math.round(v * 1000) / 1000).toString();
+/* Keep the small viewer calculations directly testable in Node and mirror
+   the Python helpers exposed by the CLI. */
+function measurePoints(a, b){
+  const dx=Number(b[0])-Number(a[0]), dy=Number(b[1])-Number(a[1]);
+  const distance=Math.hypot(dx,dy);
+  return {dx_mm:dx,dy_mm:dy,distance_mm:distance,distance_mil:distance/0.0254};
+}
+function mirrorPoint(point, boardWidth, originX=0){
+  return [Number(originX)+Number(boardWidth)-(Number(point[0])-Number(originX)), Number(point[1])];
+}
 
 /* ================= placement metadata classifier =================
    This deliberately stays a small, transparent pattern table.  Footprints
@@ -543,6 +614,78 @@ function orientationCsv(components=[]) {
     rows.map(r=>[r.designator,r.footprint,r.current_angle,r.suggested_angle,r.angle_offset,r.confidence,r.reason].map(escCsv).join(",")).join("\n")+"\n";
 }
 
+/* Advisory DFA pass shared by the browser report. Standard CPL exports carry
+   no pad geometry, so paste/tombstone checks consume optional enriched fields
+   when present and otherwise stay silent. */
+/* Shared DFM geometry constants and helpers. Keep these before every DFM/DFA pass. */
+const RADIUS=.5,CELL=1,MAX_PAIRS=2000000,DFM_MAX_PAIRS=200000,GEOMETRY_CAP=60000,TOUCH=.001;
+const asShape=it=>{
+  if(!it)return null;
+  if(it.t==="seg")return {k:"seg",v:[+it.x1,+it.y1,+it.x2,+it.y2,+(it.w||.1)]};
+  if(it.t==="flash")return {k:"flash",v:[+it.x,+it.y,+(it.w||0),+(it.h||it.w||0)]};
+  if(Array.isArray(it)&&it[0]==="seg")return {k:"seg",v:it.slice(1,6).map(Number)};
+  if(Array.isArray(it)&&it[0]==="flash")return {k:"flash",v:it.slice(1,5).map(Number)};
+  return null;
+};
+const pointSeg=(a,p)=>{const dx=a[2]-a[0],dy=a[3]-a[1],dd=dx*dx+dy*dy;if(dd<1e-18)return Math.hypot(p[0]-a[0],p[1]-a[1]);const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/dd));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);};
+const orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+const on=(a,b,p)=>Math.min(a[0],b[0])-1e-9<=p[0]&&p[0]<=Math.max(a[0],b[0])+1e-9&&Math.min(a[1],b[1])-1e-9<=p[1]&&p[1]<=Math.max(a[1],b[1])+1e-9;
+const hit=(a,b)=>{const a1=a.slice(0,2),a2=a.slice(2,4),b1=b.slice(0,2),b2=b.slice(2,4),o=[orient(a1,a2,b1),orient(a1,a2,b2),orient(b1,b2,a1),orient(b1,b2,a2)];return o[0]*o[1]<0&&o[2]*o[3]<0||Math.abs(o[0])<1e-9&&on(a1,a2,b1)||Math.abs(o[1])<1e-9&&on(a1,a2,b2)||Math.abs(o[2])<1e-9&&on(b1,b2,a1)||Math.abs(o[3])<1e-9&&on(b1,b2,a2);};
+const segSeg=(a,b)=>hit(a,b)?0:Math.min(pointSeg(b,[a[0],a[1]]),pointSeg(b,[a[2],a[3]]),pointSeg(a,[b[0],b[1]]),pointSeg(a,[b[2],b[3]]));
+const pointRect=(x,y,r)=>Math.hypot(Math.max(r[0]-x,0,x-r[2]),Math.max(r[1]-y,0,y-r[3]));
+const segRect=(a,r)=>{const e=[[r[0],r[1],r[2],r[1]],[r[2],r[1],r[2],r[3]],[r[2],r[3],r[0],r[3]],[r[0],r[3],r[0],r[1]]];if(e.some(x=>hit(a,x)))return 0;return Math.min(pointRect(a[0],a[1],r),pointRect(a[2],a[3],r),...[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]].map(p=>pointSeg(a,p)));};
+const pair=(a,b)=>{if(a.k==="seg"&&b.k==="seg")return [Math.max(0,segSeg(a.v,b.v)-a.v[4]/2-b.v[4]/2),(a.v[0]+a.v[2])/2,(a.v[1]+a.v[3])/2];if(a.k==="flash"&&b.k==="seg")return pair(b,a);if(a.k==="seg"){const raw=segRect(a.v,[b.v[0]-b.v[2]/2,b.v[1]-b.v[3]/2,b.v[0]+b.v[2]/2,b.v[1]+b.v[3]/2]);return [Math.max(0,raw-a.v[4]/2),b.v[0],b.v[1]];}const A=[a.v[0]-a.v[2]/2,a.v[1]-a.v[3]/2,a.v[0]+a.v[2]/2,a.v[1]+a.v[3]/2],B=[b.v[0]-b.v[2]/2,b.v[1]-b.v[3]/2,b.v[0]+b.v[2]/2,b.v[1]+b.v[3]/2];return [Math.hypot(Math.max(A[0]-B[2],B[0]-A[2],0),Math.max(A[1]-B[3],B[1]-A[3],0)),(a.v[0]+b.v[0])/2,(a.v[1]+b.v[1])/2];};
+const bbox=(s,m=0)=>s.k==="seg"?[Math.min(s.v[0],s.v[2])-s.v[4]/2-m,Math.min(s.v[1],s.v[3])-s.v[4]/2-m,Math.max(s.v[0],s.v[2])+s.v[4]/2+m,Math.max(s.v[1],s.v[3])+s.v[4]/2+m]:[s.v[0]-s.v[2]/2-m,s.v[1]-s.v[3]/2-m,s.v[0]+s.v[2]/2+m,s.v[1]+s.v[3]/2+m];
+const openingShape=it=>{const s=asShape(it);if(s)return s;const pts=it&&it.t==="region"?it.pts:(Array.isArray(it)&&it[0]==="region"?it[1]:null);if(!Array.isArray(pts)||pts.length<3)return null;const xs=pts.map(p=>+p[0]),ys=pts.map(p=>+p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);return x1>x0&&y1>y0?{k:"flash",v:[(x0+x1)/2,(y0+y1)/2,x1-x0,y1-y0]}:null;};
+const inside=(x,y,s)=>s.k==="flash"?Math.abs(x-s.v[0])<=s.v[2]/2&&Math.abs(y-s.v[1])<=s.v[3]/2:pointSeg(s.v,[x,y])<=s.v[4]/2;
+const pointGrid=(shapes,cell=CELL,cap=DFM_MAX_PAIRS)=>{const bins=new Map(),large=[],index={shapes,bins,large,sampled:false,cap,queryCap:512};for(let i=0;i<shapes.length;i++){const b=bbox(shapes[i],0),x0=Math.floor(b[0]/cell),x1=Math.floor(b[2]/cell),y0=Math.floor(b[1]/cell),y1=Math.floor(b[3]/cell),n=(x1-x0+1)*(y1-y0+1);if(n>128){if(large.length<cap)large.push(i);else index.sampled=true;continue;}for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=x+","+y;if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i);}}return index;};
+const pointGridHas=(index,x,y)=>{const ids=(index.bins.get(Math.floor(x/CELL)+","+Math.floor(y/CELL))||[]),seen=new Set(),all=ids.concat(index.large);let n=0;for(const i of all){if(seen.has(i))continue;seen.add(i);if(++n>index.queryCap){index.sampled=true;break;}if(inside(x,y,index.shapes[i]))return true;}return false;};
+const pointGridIds=(index,x,y)=>{const ids=(index.bins.get(Math.floor(x/CELL)+","+Math.floor(y/CELL))||[]),seen=new Set(),out=[];for(const i of ids.concat(index.large)){if(seen.has(i))continue;seen.add(i);if(out.length>=index.queryCap){index.sampled=true;break;}out.push(i);}return out;};
+const gridPairs=(shapes,radius=RADIUS,cap=MAX_PAIRS)=>{const bins=new Map(),pairs=[];for(let i=0;i<shapes.length;i++){const b=bbox(shapes[i],radius),x0=Math.floor(b[0]/CELL),x1=Math.floor(b[2]/CELL),y0=Math.floor(b[1]/CELL),y1=Math.floor(b[3]/CELL);if((x1-x0+1)*(y1-y0+1)>cap)return [[],true];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=x+","+y;if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i);}}for(const ids of bins.values())if(ids.length*(ids.length-1)/2>=cap)return [[],true];const seen=new Set();for(const ids of bins.values())for(let a=0;a<ids.length;a++)for(let b=a+1;b<ids.length;b++){const i=ids[a],j=ids[b],k=i<j?i+","+j:j+","+i;if(seen.has(k))continue;seen.add(k);pairs.push(i<j?[i,j]:[j,i]);if(pairs.length>=cap)return [pairs,true];}return [pairs,false];};
+const spacing=(shapes,limit)=>{const [pairs,sampled]=gridPairs(shapes),parent=shapes.map((_,i)=>i),rank=shapes.map(()=>0),find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;},union=(a,b)=>{a=find(a);b=find(b);if(a===b)return;if(rank[a]<rank[b]){const t=a;a=b;b=t;}parent[b]=a;if(rank[a]===rank[b])rank[a]++;},measured=[];for(const [i,j] of pairs){const z=pair(shapes[i],shapes[j]);if(z[0]<=TOUCH)union(i,j);else if(z[0]<RADIUS)measured.push([i,j,z]);}let best=null;const bad=[];for(const [i,j,z] of measured){if(find(i)===find(j))continue;if(!best||z[0]<best[0])best=z;if(z[0]+1e-7<limit)bad.push({distance_mm:+z[0].toFixed(4),limit_mm:limit,x:+z[1].toFixed(4),y:+z[2].toFixed(4)});}return [best,bad,sampled];};
+const edgeDist=(a,b)=>{const A=bbox(a,0),B=bbox(b,0);return Math.hypot(Math.max(A[0]-B[2],B[0]-A[2],0),Math.max(A[1]-B[3],B[1]-A[3],0));};
+const endpointPairs=(segs,cell=.01,cap=DFM_MAX_PAIRS)=>{const bins=new Map(),pairs=[],seen=new Set(),add=(x,y,i)=>{const k=Math.floor(x/cell)+","+Math.floor(y/cell);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i);};for(let i=0;i<segs.length;i++){add(segs[i][0],segs[i][1],i);add(segs[i][2],segs[i][3],i);}for(let i=0;i<segs.length;i++)for(const e of [[segs[i][0],segs[i][1]],[segs[i][2],segs[i][3]]]){const cx=Math.floor(e[0]/cell),cy=Math.floor(e[1]/cell);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const j of bins.get((cx+dx)+","+(cy+dy))||[])if(j>i){const k=i+","+j;if(seen.has(k))continue;seen.add(k);pairs.push([i,j]);if(pairs.length>=cap)return [pairs,true];}}return [pairs,false];};
+const segmentCoords=it=>it&&it.t==="seg"?[+it.x1,+it.y1,+it.x2,+it.y2]:Array.isArray(it)&&it[0]==="seg"?it.slice(1,5).map(Number):null;
+const regionPoints=it=>it&&it.t==="region"?it.pts:Array.isArray(it)&&it[0]==="region"?it[1]:null;
+const geometryBox=it=>{const pts=regionPoints(it);if(pts&&pts.length)return [Math.min(...pts.map(p=>p[0])),Math.min(...pts.map(p=>p[1])),Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))];const s=segmentCoords(it);if(s)return [Math.min(s[0],s[2]),Math.min(s[1],s[3]),Math.max(s[0],s[2]),Math.max(s[1],s[3])];if(it&&it.t==="flash")return [it.x-it.w/2,it.y-it.h/2,it.x+it.w/2,it.y+it.h/2];if(Array.isArray(it)&&it[0]==="flash")return [it[1]-it[3]/2,it[2]-it[4]/2,it[1]+it[3]/2,it[2]+it[4]/2];return null;};
+const allShapes=(gerbers,layers,openings=false,cap=0)=>{const out=[];let truncated=false;for(const g of gerbers)if(layers.includes(g.layer))for(const it of(g.geometry||[])){const s=openings?openingShape(it):asShape(it);if(!s)continue;if(cap&&out.length>=cap){truncated=true;continue;}out.push(s);}out.truncated=truncated;return out;};
+function runDfaChecks(components=[]){
+  const num=v=>{ const n=Number(String(v??"").replace(/mm$/i,"").trim()); return Number.isFinite(n)?n:null; };
+  const arr=(c, kind)=>{
+    let v=c[`${kind}_areas`] ?? c[`${kind}_area`] ?? c[`${kind}Area`];
+    if (v==null && Array.isArray(c.pads)) v=c.pads.map(p=>p?.[`${kind}_area`] ?? p?.area).filter(x=>x!=null);
+    if (Array.isArray(v)) return v.map(num).filter(x=>x!=null);
+    if (typeof v === "string") return v.split(/[,;\s]+/).map(num).filter(x=>x!=null);
+    const n=num(v); return n==null?[]:[n];
+  };
+  const kind=c=>String(c.type||"").toLowerCase();
+  const collisions=[], cpl_overlaps=[], paste_ratio=[], tombstone=[], polarity=[], fiducials=[];
+  const side=c=>/^(b|bot|bottom|反面|底层)/i.test(String(c.layer||""))?"bottom":"top";
+  for(const c of components){
+    const des=String(c.designator||""), k=kind(c), blob=`${c.footprint||""} ${c.value||""} ${des}`;
+    const pa=arr(c,"pad"), ps=arr(c,"paste");
+    if(pa.length&&ps.length){ const p=ps.reduce((a,b)=>a+b,0), q=pa.reduce((a,b)=>a+b,0), r=q?p/q:null;
+      if(r!=null&&(r<.5||r>1.3)) paste_ratio.push({designator:des,ratio:+r.toFixed(3),severity:"warning"}); }
+    if(["resistor","capacitor","inductor"].includes(k)&&pa.length===2){ const r=Math.abs(pa[0]-pa[1])/Math.max(pa[0],pa[1]); if(r>.3)tombstone.push({designator:des,pad_areas:pa,reason:"两焊盘面积差超过30%，存在立碑风险",severity:"warning"}); }
+    if(["resistor","capacitor","inductor"].includes(k)&&ps.length===2){ const r=Math.abs(ps[0]-ps[1])/Math.max(ps[0],ps[1]); if(r>.3)tombstone.push({designator:des,paste_areas:ps,reason:"两侧锡膏面积不对称，存在立碑风险",severity:"warning"}); }
+    if((/^fid/i.test(des)||/fiducial|光学定位/i.test(blob))) fiducials.push({designator:des,x:num(c.x),y:num(c.y)});
+    const pol=["led","electrolytic","qfn","qfp","soic","sot","sensor","usb"].includes(k)||/^[dD]\d/.test(des)||/^[uU]\d/.test(des)||/(diode|zener|tvs|electrolytic|tantalum|发光|二极管|电解|钽)/i.test(blob);
+    if(pol&&!/[+·•.1]|dot|plus|mark|阴极|正|负/i.test(String(c.silkscreen||c.silk||c.polarity_mark||c.polarity||c.marker||""))) polarity.push({designator:des,reason:"未从输入中找到附近极性/1脚丝印标记（近似）",severity:"warning"});
+  }
+  for(let i=0;i<components.length;i++) for(let j=i+1;j<components.length;j++){
+    const a=components[i],b=components[j]; if(side(a)!==side(b))continue;
+    const ax=num(a.x),ay=num(a.y),bx=num(b.x),by=num(b.y); if([ax,ay,bx,by].some(v=>v==null))continue;
+    const aw=Number(a.w)||1, ah=Number(a.h)||1, bw=Number(b.w)||1,bh=Number(b.h)||1;
+    const gx=Math.abs(ax-bx)-(aw+bw)/2, gy=Math.abs(ay-by)-(ah+bh)/2;
+    if((gx<0&&gy<0)||(Math.max(gx,gy)>=0&&Math.max(gx,gy)<.3)) collisions.push({a:String(a.designator||""),b:String(b.designator||""),layer:side(a),gap_mm:+Math.max(gx,gy).toFixed(3),overlap:gx<0&&gy<0,severity:"warning"});
+    const d=Math.hypot(ax-bx,ay-by); if(d<.1)cpl_overlaps.push({a:String(a.designator||""),b:String(b.designator||""),layer:side(a),distance_mm:+d.toFixed(4),severity:"warning"});
+  }
+  const smt=components.filter(c=>!["header","button","usb"].includes(kind(c))).length;
+  const fiducial_warning=!!(smt&&fiducials.length<2);
+  return {collisions,component_collisions:collisions,cpl_overlaps,paste_aperture:paste_ratio,paste_ratio,tombstone,tombstone_risk:tombstone,fiducials,fiducial_warning,polarity,warnings:collisions.length+cpl_overlaps.length+paste_ratio.length+tombstone.length+polarity.length+(fiducial_warning?1:0),disclaimer:"DFA 结果为基于CPL/BOM和标称封装尺寸的近似预警，需在贴片预览与设计工具中复核"};
+}
+const dfaChecks = runDfaChecks;
+
 /* ============ Gerber / Excellon parsing (geometry retained) ============ */
 const MAX_GEOMETRY = 60000;
 function parseGerber(name, text){
@@ -631,8 +774,11 @@ function parseGerber(name, text){
   return info;
 }
 function parseDrill(name, text){
-  const info = {name, tools:{}, used:{}, holes:0, slots:0, holeList:[]};
+  const info = {name, tools:{}, used:{}, holes:0, slots:0, holeList:[], slotList:[], slotTools:new Set(), slotCounts:{}};
   const head = text.slice(0, 4000);
+  const drillHeader = `${name}\n${head}`.toUpperCase();
+  info.type = /NPTH|NON[ _-]?PLATED|NONPLATED|TYPE\s*=\s*NP/.test(drillHeader)
+    ? "非金属化" : "金属化";
   const scale = /INCH/i.test(head) ? 25.4 : 1;
   let intD = scale === 1 ? 3 : 2, decD = scale === 1 ? 3 : 4, tz = false;
   const ff = head.match(/FILE_FORMAT\s*=\s*(\d+)\s*[:.](\d+)/i);
@@ -664,10 +810,12 @@ function parseDrill(name, text){
     if (sel){ cur = sel[1]; body = true; continue; }
     if (!body || !cur) continue;
     if (line.includes("G85")){
-      info.slots++; info.holes++; info.used[cur] = (info.used[cur]||0)+1;
-      for (const m of line.matchAll(/X(-?[\d.]+)Y(-?[\d.]+)/g)){
-        lastX = coord(m[1]); lastY = coord(m[2]); addHole();
+      info.slots++; info.slotTools.add(cur); info.slotCounts[cur]=(info.slotCounts[cur]||0)+1;
+      info.holes++; info.used[cur] = (info.used[cur]||0)+1;
+      const points=[]; for (const m of line.matchAll(/X(-?[\d.]+)Y(-?[\d.]+)/g)){
+        lastX = coord(m[1]); lastY = coord(m[2]); points.push([lastX,lastY]); addHole();
       }
+      if(points.length>=2){const a=points[0],b=points[points.length-1];info.slotList.push({length_mm:Math.hypot(b[0]-a[0],b[1]-a[1]),diameter_mm:info.tools[cur]||0,x:(a[0]+b[0])/2,y:(a[1]+b[1])/2});}
     } else if (/X-?[\d.]+Y-?[\d.]+/.test(line) || /^(?:G0?8[125])?[XY]-?[\d.]+$/.test(line)){
       info.holes++; info.used[cur] = (info.used[cur]||0)+1;
       const xm = line.match(/X(-?[\d.]+)/), ym = line.match(/Y(-?[\d.]+)/);
@@ -688,35 +836,38 @@ function geomBox(it){
   if(it.t==="region"&&it.pts&&it.pts.length) return [Math.min(...it.pts.map(p=>p[0])),Math.min(...it.pts.map(p=>p[1])),Math.max(...it.pts.map(p=>p[0])),Math.max(...it.pts.map(p=>p[1]))];
   return null;
 }
-function silkPadOverlaps(gerbers){
+function silkPadOverlaps(gerbers, profile={}){
   const out=[];
+  const tol=Math.max(.01,Number(profile.silk_mm||.10));
   for(const side of ["top","bottom"]){ const silk=gerbers.filter(g=>g.layer===side+"_silk").flatMap(g=>g.geometry||[]), pads=gerbers.filter(g=>g.layer===side+"_copper").flatMap(g=>g.geometry||[]).filter(g=>g.t==="flash");
-    for(const s of silk){ const sb=geomBox(s); if(!sb) continue; const sw=(s.w||0); if(s.t!=="flash" && sw<.24) continue; for(const p of pads){const pb=geomBox(p); if(!pb) continue; const ix=Math.min(sb[2],pb[2])-Math.max(sb[0],pb[0]), iy=Math.min(sb[3],pb[3])-Math.max(sb[1],pb[1]); const ia=Math.max(0,ix)*Math.max(0,iy), pa=Math.max(.01,(pb[2]-pb[0])*(pb[3]-pb[1])); if(ix>.12&&iy>.12&&ia/pa>.15){out.push({side,x:p.x,y:p.y}); if(out.length>=200) return out;} } }
+    for(const s of silk){ const sb=geomBox(s); if(!sb) continue; const sw=(s.w||0); if(s.t!=="flash" && sw<.24) continue; for(const p of pads){const pb=geomBox(p); if(!pb) continue; const ix=Math.min(sb[2],pb[2])-Math.max(sb[0],pb[0]), iy=Math.min(sb[3],pb[3])-Math.max(sb[1],pb[1]); const ia=Math.max(0,ix)*Math.max(0,iy), pa=Math.max(.01,(pb[2]-pb[0])*(pb[3]-pb[1])); if(ix>tol&&iy>tol&&ia/pa>.15){out.push({side,x:p.x,y:p.y}); if(out.length>=200) return out;} } }
   } return out;
 }
 function polarizedComponent(c){ const d=String(c.designator||"").toUpperCase(), v=String(c.value||"").toLowerCase(), fp=String(c.footprint||"").toLowerCase(); return /^D|^LED|^U|^IC/.test(d)||c.type==="electrolytic"||/electrolytic|tantal|钽|极性|diode|二极管|led/.test(v+" "+fp); }
-/* v1.1 conservative geometry mirror.  Gerber has no net names, so touching
+/* v1.4 conservative geometry mirror. Gerber has no net names, so touching
    primitives are treated as connected and regions are skipped. */
-/* v1.1 spacing mirror. Regions are skipped because Gerber regions have no net data. */
-function runGeometryDrc(gerbers, drills, layerCount){
-  const RADIUS=.5,CELL=1,MAX_PAIRS=2000000,GEOMETRY_CAP=60000,TOUCH=.001,limit=(layerCount||2)<=2?.1:.09;
-  const geometryTruncated=gerbers.some(g=>g.truncated||g.geometry_truncated),out={spacing_limit_mm:limit,spacing_min_mm:null,spacing_location:null,spacing_layers:[],spacing_violations:[],annular_ring_min_mm:null,annular_ring:[],drill_to_copper_min_mm:null,drill_to_copper_location:null,sampled:geometryTruncated,geometry_truncated:geometryTruncated,candidate_sampled:false,sample_cap:GEOMETRY_CAP,candidate_pair_cap:MAX_PAIRS,spacing_status:"advisory",notes:["近似几何，区域填充未纳入间距统计；请以 EDA DRC 和嘉立创工程审核为准。"]};
-  const asShape=it=>{if(!it)return null;if(it.t==="seg")return {k:"seg",v:[+it.x1,+it.y1,+it.x2,+it.y2,+(it.w||.1)]};if(it.t==="flash")return {k:"flash",v:[+it.x,+it.y,+(it.w||0),+(it.h||it.w||0)]};return null;};
-  const pointSeg=(a,p)=>{const dx=a[2]-a[0],dy=a[3]-a[1],dd=dx*dx+dy*dy;if(dd<1e-18)return Math.hypot(p[0]-a[0],p[1]-a[1]);const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/dd));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);};
-  const orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-  const on=(a,b,p)=>Math.min(a[0],b[0])-1e-9<=p[0]&&p[0]<=Math.max(a[0],b[0])+1e-9&&Math.min(a[1],b[1])-1e-9<=p[1]&&p[1]<=Math.max(a[1],b[1])+1e-9;
-  const hit=(a,b)=>{const a1=a.slice(0,2),a2=a.slice(2,4),b1=b.slice(0,2),b2=b.slice(2,4),o=[orient(a1,a2,b1),orient(a1,a2,b2),orient(b1,b2,a1),orient(b1,b2,a2)];return o[0]*o[1]<0&&o[2]*o[3]<0||Math.abs(o[0])<1e-9&&on(a1,a2,b1)||Math.abs(o[1])<1e-9&&on(a1,a2,b2)||Math.abs(o[2])<1e-9&&on(b1,b2,a1)||Math.abs(o[3])<1e-9&&on(b1,b2,a2);};
-  const segSeg=(a,b)=>hit(a,b)?0:Math.min(pointSeg(b,[a[0],a[1]]),pointSeg(b,[a[2],a[3]]),pointSeg(a,[b[0],b[1]]),pointSeg(a,[b[2],b[3]]));
-  const pointRect=(x,y,r)=>Math.hypot(Math.max(r[0]-x,0,x-r[2]),Math.max(r[1]-y,0,y-r[3]));
-  const segRect=(a,r)=>{const e=[[r[0],r[1],r[2],r[1]],[r[2],r[1],r[2],r[3]],[r[2],r[3],r[0],r[3]],[r[0],r[3],r[0],r[1]]];if(e.some(x=>hit(a,x)))return 0;return Math.min(pointRect(a[0],a[1],r),pointRect(a[2],a[3],r),...[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]].map(p=>pointSeg(a,p)));};
-  const pair=(a,b)=>{if(a.k==="seg"&&b.k==="seg")return [Math.max(0,segSeg(a.v,b.v)-a.v[4]/2-b.v[4]/2),(a.v[0]+a.v[2])/2,(a.v[1]+a.v[3])/2];if(a.k==="flash"&&b.k==="seg")return pair(b,a);if(a.k==="seg"){const raw=segRect(a.v,[b.v[0]-b.v[2]/2,b.v[1]-b.v[3]/2,b.v[0]+b.v[2]/2,b.v[1]+b.v[3]/2]);return [Math.max(0,raw-a.v[4]/2),b.v[0],b.v[1]];}const A=[a.v[0]-a.v[2]/2,a.v[1]-a.v[3]/2,a.v[0]+a.v[2]/2,a.v[1]+a.v[3]/2],B=[b.v[0]-b.v[2]/2,b.v[1]-b.v[3]/2,b.v[0]+b.v[2]/2,b.v[1]+b.v[3]/2];return [Math.hypot(Math.max(A[0]-B[2],B[0]-A[2],0),Math.max(A[1]-B[3],B[1]-A[3],0)),(a.v[0]+b.v[0])/2,(a.v[1]+b.v[1])/2];};
-  const bbox=(s,m)=>s.k==="seg"?[Math.min(s.v[0],s.v[2])-s.v[4]/2-m,Math.min(s.v[1],s.v[3])-s.v[4]/2-m,Math.max(s.v[0],s.v[2])+s.v[4]/2+m,Math.max(s.v[1],s.v[3])+s.v[4]/2+m]:[s.v[0]-s.v[2]/2-m,s.v[1]-s.v[3]/2-m,s.v[0]+s.v[2]/2+m,s.v[1]+s.v[3]/2+m];
-  const gridPairs=ss=>{const bins=new Map(),pairs=[];for(let i=0;i<ss.length;i++){const b=bbox(ss[i],RADIUS),x0=Math.floor(b[0]/CELL),x1=Math.floor(b[2]/CELL),y0=Math.floor(b[1]/CELL),y1=Math.floor(b[3]/CELL);if((x1-x0+1)*(y1-y0+1)>MAX_PAIRS)return [[],true];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=x+","+y;if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i);}}for(const ids of bins.values())if(ids.length*(ids.length-1)/2>=MAX_PAIRS)return [[],true];const seen=new Set();for(const ids of bins.values())for(let a=0;a<ids.length;a++)for(let b=a+1;b<ids.length;b++){const i=ids[a],j=ids[b],k=i<j?i+","+j:j+","+i;if(seen.has(k))continue;seen.add(k);pairs.push(i<j?[i,j]:[j,i]);if(pairs.length>=MAX_PAIRS)return [pairs,true];}return [pairs,false];};
-  const spacing=ss=>{const gp=gridPairs(ss),pairs=gp[0],parent=ss.map((_,i)=>i),rank=ss.map(()=>0),find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;},union=(a,b)=>{a=find(a);b=find(b);if(a===b)return;if(rank[a]<rank[b]){const t=a;a=b;b=t;}parent[b]=a;if(rank[a]===rank[b])rank[a]++;},measured=[];for(const q of pairs){const z=pair(ss[q[0]],ss[q[1]]);if(z[0]<=TOUCH)union(q[0],q[1]);else if(z[0]<RADIUS)measured.push([q[0],q[1],z]);}let best=null;const bad=[];for(const q of measured){const z=q[2];if(find(q[0])===find(q[1]))continue;if(!best||z[0]<best[0])best=z;if(z[0]+1e-7<limit)bad.push({distance_mm:+z[0].toFixed(4),limit_mm:limit,x:+z[1].toFixed(4),y:+z[2].toFixed(4)});}return [best,bad,gp[1]];};
-  for(const layer of ["top_copper","bottom_copper","inner_copper"]){const ss=[];for(const g of gerbers)if(g.layer===layer)for(const it of(g.geometry||[])){const s=asShape(it);if(s)ss.push(s);}if(!ss.length)continue;const z=spacing(ss),best=z[0],bad=z[1];if(z[2]){out.sampled=true;out.candidate_sampled=true;}if(best){if(out.spacing_min_mm===null||best[0]<out.spacing_min_mm){out.spacing_min_mm=+best[0].toFixed(4);out.spacing_location={x:+best[1].toFixed(4),y:+best[2].toFixed(4)};}out.spacing_layers.push({layer,min_mm:+best[0].toFixed(4)});}else out.spacing_layers.push({layer,min_mm:null});for(const v of bad){v.layer=layer;out.spacing_violations.push(v);}}
-  const hs=[];for(const d of(drills||[]))for(const h of(d.holeList||[]))hs.push([+h.x,+h.y,+h.d||0]);const pads=[],all=[];for(const g of gerbers)if(["top_copper","bottom_copper","inner_copper"].includes(g.layer))for(const it of(g.geometry||[])){const s=asShape(it);if(s){all.push(s);if(s.k==="flash")pads.push(s.v);}}
-  for(const h of hs){if(!h[2])continue;let own=null;for(const p of pads)if(Math.hypot(h[0]-p[0],h[1]-p[1])<=Math.max(p[2],p[3])/2+.06){const ring=(Math.min(p[2],p[3])-h[2])/2;out.annular_ring.push({ring_mm:+ring.toFixed(4),drill_mm:+h[2].toFixed(4),x:p[0],y:p[1]});if(out.annular_ring_min_mm===null||ring<out.annular_ring_min_mm)out.annular_ring_min_mm=+ring.toFixed(4);own=p;break;}if(all.length>100)continue;for(const s of all){if(own&&s.k==="flash"&&s.v===own)continue;const raw=s.k==="seg"?pointSeg(s.v,[h[0],h[1]]):Math.hypot(h[0]-s.v[0],h[1]-s.v[1])-Math.max(s.v[2],s.v[3])/2,edge=raw-(s.k==="seg"?s.v[4]/2:0)-h[2]/2;if(edge<TOUCH)continue;if(out.drill_to_copper_min_mm===null||edge<out.drill_to_copper_min_mm){out.drill_to_copper_min_mm=+edge.toFixed(4);out.drill_to_copper_location={x:+h[0].toFixed(4),y:+h[1].toFixed(4)};}}}
-  out.annular_ring_violations=out.annular_ring.filter(x=>x.ring_mm<.05);out.spacing_status=out.spacing_violations.length?"warn":(out.spacing_min_mm===null?"advisory":"pass");out.markers=out.spacing_violations.map(x=>({kind:"spacing",...x}));out.sampling_disclosure=out.candidate_sampled&&out.geometry_truncated?"解析几何已截断，且候选几何对达到 200 万上限，间距结果为已采样的近似值。":out.candidate_sampled?"候选几何对达到 200 万上限，间距结果为已采样的近似值。":out.geometry_truncated?"解析几何已截断，间距结果为已采样的近似值。":"采用 0.5mm 空间网格搜索并排除连通分量；区域填充未纳入间距统计。";out.metrics={"同层铜间距":{measured_mm:out.spacing_min_mm,limit_mm:limit,status:out.spacing_violations.length?"warn":(out.spacing_min_mm===null?"advisory":"pass"),position:out.spacing_location},"环宽":{measured_mm:out.annular_ring_min_mm,limit_mm:.05,status:out.annular_ring_violations.length?"warn":(out.annular_ring_min_mm===null?"advisory":"pass")},"孔边到铜":{measured_mm:out.drill_to_copper_min_mm,limit_mm:.1,status:out.drill_to_copper_min_mm===null?"advisory":(out.drill_to_copper_min_mm<.1?"warn":"pass"),position:out.drill_to_copper_location}};return out;
+function runGeometryDrcBase(gerbers, drills, layerCount, profile={}){
+  const limit=(profile.name||"嘉立创")==="嘉立创"?((layerCount||2)<=2?.1:.09):Number(profile.spacing_mm||.1),ringLimit=Number(profile.annular_mm||.05);
+  const geometryTruncated=gerbers.some(g=>g.truncated||g.geometry_truncated);
+  const out={spacing_limit_mm:limit,spacing_min_mm:null,spacing_location:null,spacing_layers:[],spacing_violations:[],annular_ring_min_mm:null,annular_ring:[],drill_to_copper_min_mm:null,drill_to_copper_location:null,sampled:geometryTruncated,geometry_truncated:geometryTruncated,candidate_sampled:false,sample_cap:GEOMETRY_CAP,candidate_pair_cap:MAX_PAIRS,spacing_status:"advisory",notes:["近似几何，区域填充未纳入间距统计；请以 EDA DRC 和嘉立创工程审核为准。"]};
+  for(const layer of ["top_copper","bottom_copper","inner_copper"]){const ss=[];for(const g of gerbers)if(g.layer===layer)for(const it of(g.geometry||[])){const s=asShape(it);if(!s)continue;if(ss.length>=GEOMETRY_CAP){out.dfm_sampled=true;continue;}ss.push(s);}if(!ss.length)continue;const [best,bad,sampled]=spacing(ss,limit);if(sampled){out.sampled=true;out.candidate_sampled=true;}if(best){if(out.spacing_min_mm===null||best[0]<out.spacing_min_mm){out.spacing_min_mm=+best[0].toFixed(4);out.spacing_location={x:+best[1].toFixed(4),y:+best[2].toFixed(4)};}out.spacing_layers.push({layer,min_mm:+best[0].toFixed(4)});}else out.spacing_layers.push({layer,min_mm:null});for(const v of bad){v.layer=layer;out.spacing_violations.push(v);}}
+  const hs=[];for(const d of(drills||[]))for(const h of(d.holeList||[]))hs.push([+h.x,+h.y,+h.d||0]);
+  const pads=[],all=[];for(const g of gerbers)if(["top_copper","bottom_copper","inner_copper"].includes(g.layer))for(const it of(g.geometry||[])){const s=asShape(it);if(!s)continue;if(all.length>=GEOMETRY_CAP){out.dfm_sampled=true;continue;}all.push(s);if(s.k==="flash")pads.push(s);}
+  const padGrid=pointGrid(pads);for(const h of hs){if(!h[2])continue;let own=null;for(const pi of pointGridIds(padGrid,h[0],h[1])){const p=pads[pi].v;if(Math.hypot(h[0]-p[0],h[1]-p[1])<=Math.max(p[2],p[3])/2+.06){const ring=(Math.min(p[2],p[3])-h[2])/2;out.annular_ring.push({ring_mm:+ring.toFixed(4),drill_mm:+h[2].toFixed(4),x:p[0],y:p[1]});if(out.annular_ring_min_mm===null||ring<out.annular_ring_min_mm)out.annular_ring_min_mm=+ring.toFixed(4);own=p;break;}}if(padGrid.sampled)out.dfm_sampled=true;if(all.length>100)continue;for(const s of all){if(own&&s.k==="flash"&&s.v===own)continue;const raw=s.k==="seg"?pointSeg(s.v,[h[0],h[1]]):Math.hypot(h[0]-s.v[0],h[1]-s.v[1])-Math.max(s.v[2],s.v[3])/2,edge=raw-(s.k==="seg"?s.v[4]/2:0)-h[2]/2;if(edge<TOUCH)continue;if(out.drill_to_copper_min_mm===null||edge<out.drill_to_copper_min_mm){out.drill_to_copper_min_mm=+edge.toFixed(4);out.drill_to_copper_location={x:+h[0].toFixed(4),y:+h[1].toFixed(4)};}}}
+  out.annular_ring_violations=out.annular_ring.filter(x=>x.ring_mm<ringLimit);out.annular_ring_limit_mm=ringLimit;out.spacing_status=out.spacing_violations.length?"warn":(out.spacing_min_mm===null?"advisory":"pass");out.markers=out.spacing_violations.map(x=>({kind:"spacing",...x}));out.sampling_disclosure=out.candidate_sampled&&out.geometry_truncated?"解析几何已截断，且候选几何对达到 200 万上限，间距结果为已采样的近似值。":out.candidate_sampled?"候选几何对达到 200 万上限，间距结果为已采样的近似值。":out.geometry_truncated?"解析几何已截断，间距结果为已采样的近似值。":"采用 0.5mm 空间网格搜索并排除连通分量；区域填充未纳入间距统计。";out.metrics={"同层铜间距":{measured_mm:out.spacing_min_mm,limit_mm:limit,status:out.spacing_violations.length?"warn":(out.spacing_min_mm===null?"advisory":"pass"),position:out.spacing_location},"环宽":{measured_mm:out.annular_ring_min_mm,limit_mm:ringLimit,status:out.annular_ring_violations.length?"warn":(out.annular_ring_min_mm===null?"advisory":"pass")},"孔边到铜":{measured_mm:out.drill_to_copper_min_mm,limit_mm:.1,status:out.drill_to_copper_min_mm===null?"advisory":(out.drill_to_copper_min_mm<.1?"warn":"pass"),position:out.drill_to_copper_location}};return out;
+}
+/* Extra v1.4 geometry checks. They use lightweight envelopes and remain advisory. */
+function runGeometryDrc(gerbers, drills, layerCount, profile={}){
+  const out=runGeometryDrcBase(gerbers,drills,layerCount,profile), all=(layers,openings=false)=>allShapes(gerbers,layers,openings,GEOMETRY_CAP);
+  const mask={};
+  for(const [side,layer] of [["top","top_mask"],["bottom","bottom_mask"]]){const ss=all([layer],true),bad=[],gp=gridPairs(ss,.5,DFM_MAX_PAIRS),min=gp[0].length?Math.min(...gp[0].map(q=>edgeDist(ss[q[0]],ss[q[1]]))):null;for(const q of gp[0]){const d=edgeDist(ss[q[0]],ss[q[1]]);if(d>1e-7&&d<.1)bad.push({side,distance_mm:+d.toFixed(4),x:+((ss[q[0]].v[0]+ss[q[1]].v[0])/2).toFixed(4),y:+((ss[q[0]].v[1]+ss[q[1]].v[1])/2).toFixed(4)});}mask[side]={min_mm:min==null?null:+min.toFixed(4),violations:bad,sampled:!!ss.truncated||gp[1]};if(mask[side].sampled)out.dfm_sampled=true;}
+  out.mask_sliver=mask;out.mask_sliver_violations=[...(mask.top?.violations||[]),...(mask.bottom?.violations||[])];out.mask_sliver_min_mm=Math.min(...Object.values(mask).map(x=>x.min_mm).filter(Number.isFinite));if(!Number.isFinite(out.mask_sliver_min_mm))out.mask_sliver_min_mm=null;
+  const holes=(drills||[]).flatMap(d=>d.holeList||[]),via=[],openIndex={};for(const [pl,ml] of [["top_paste","top_mask"],["bottom_paste","bottom_mask"]]){const paste=all([pl],true),maskShapes=all([ml],true);openIndex[pl]=pointGrid(paste);openIndex[ml]=pointGrid(maskShapes);if(paste.truncated||maskShapes.truncated||openIndex[pl].sampled||openIndex[ml].sampled)out.dfm_sampled=true;}for(const h of holes)for(const [pl,ml] of [["top_paste","top_mask"],["bottom_paste","bottom_mask"]])if(pointGridHas(openIndex[pl],+h.x,+h.y)&&pointGridHas(openIndex[ml],+h.x,+h.y)){via.push({x:+h.x,y:+h.y,drill_mm:+h.d});break;}if(Object.values(openIndex).some(x=>x.sampled))out.dfm_sampled=true;out.via_in_pad=via;out.via_in_pad_count=via.length;
+  const acute=[];for(const g of gerbers.filter(g=>["top_copper","bottom_copper","inner_copper"].includes(g.layer))){const ss=(g.geometry||[]).map(asShape).filter(s=>s&&s.k==="seg").slice(0,GEOMETRY_CAP),gp=gridPairs(ss,.5,DFM_MAX_PAIRS);if(gp[1])out.dfm_sampled=true;for(const [i,j] of gp[0]){const a=ss[i].v,b=ss[j].v;for(const [x,y,ux,uy,vx,vy] of [[a[2],a[3],a[0]-a[2],a[1]-a[3],b[0]-a[2],b[1]-a[3]],[a[0],a[1],a[2]-a[0],a[3]-a[1],b[2]-a[0],b[3]-a[1]]]){if(Math.hypot(ux,uy)<1e-9||Math.hypot(vx,vy)<1e-9||Math.hypot(x-b[0],y-b[1])>.001&&Math.hypot(x-b[2],y-b[3])>.001)continue;const q=Math.acos(Math.max(-1,Math.min(1,(ux*vx+uy*vy)/Math.hypot(ux*ux+uy*uy,vx*vx+vy*vy))))*180/Math.PI;if(q<30)acute.push({layer:g.layer,angle_deg:+q.toFixed(2),x:+x.toFixed(4),y:+y.toFixed(4)});}}}out.copper_acute_junctions=acute;out.copper_sliver={acute_junctions:acute,spacing_subset:out.spacing_violations||[],approximate:true};
+  const outlineGs=gerbers.filter(g=>g.layer==="outline"),outlineBox=it=>{const q=geometryBox(it);return q?q:(it&&it.t==="seg"?[Math.min(it.x1,it.x2),Math.min(it.y1,it.y2),Math.max(it.x1,it.x2),Math.max(it.y1,it.y2)]:null);},deriveBbox=()=>{const b=[];for(const g of outlineGs)for(const it of g.geometry||[]){const q=outlineBox(it);if(q)b.push(q);}return b.length?[Math.min(...b.map(x=>x[0])),Math.min(...b.map(x=>x[1])),Math.max(...b.map(x=>x[2])),Math.max(...b.map(x=>x[3]))]:null;};
+  const og=outlineGs.find(g=>g.bbox),bb=og&&og.bbox||deriveBbox(),cutouts=[];for(const g of outlineGs)for(const it of g.geometry||[]){const pts=regionPoints(it);if(!pts||pts.length<3||!bb)continue;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),b=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];if(b[0]>bb[0]+.01&&b[1]>bb[1]+.01&&b[2]<bb[2]-.01&&b[3]<bb[3]-.01&&cutouts.length<GEOMETRY_CAP)cutouts.push({width_mm:+(b[2]-b[0]).toFixed(4),height_mm:+(b[3]-b[1]).toFixed(4),x:+((b[0]+b[2])/2).toFixed(4),y:+((b[1]+b[3])/2).toFixed(4)});}
+  const loopSegs=[];for(const g of outlineGs)for(const it of g.geometry||[]){const q=segmentCoords(it);if(q)loopSegs.push(q);}if(loopSegs.length>GEOMETRY_CAP){loopSegs.length=GEOMETRY_CAP;out.dfm_sampled=true;}const lp=loopSegs.map((_,i)=>i),lf=i=>{while(lp[i]!==i){lp[i]=lp[lp[i]];i=lp[i];}return i;},lu=(a,b)=>{a=lf(a);b=lf(b);if(a!==b)lp[b]=a;},ln=(a,b)=>Math.min(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(a[0]-b[2],a[1]-b[3]),Math.hypot(a[2]-b[0],a[3]-b[1]),Math.hypot(a[2]-b[2],a[3]-b[3]))<=.001;const loopPairs=endpointPairs(loopSegs,.01,DFM_MAX_PAIRS);if(loopPairs[1])out.dfm_sampled=true;for(const [i,j] of loopPairs[0])if(ln(loopSegs[i],loopSegs[j]))lu(i,j);const lg=new Map();for(let i=0;i<loopSegs.length;i++){const k=lf(i);if(!lg.has(k))lg.set(k,[]);lg.get(k).push(loopSegs[i]);}for(const group of lg.values()){if(group.length<3||!bb)continue;const xs=group.flatMap(q=>[q[0],q[2]]),ys=group.flatMap(q=>[q[1],q[3]]),b=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];if(b[0]<=bb[0]+.01||b[1]<=bb[1]+.01||b[2]>=bb[2]-.01||b[3]>=bb[3]-.01)continue;const x=(b[0]+b[2])/2,y=(b[1]+b[3])/2;if(cutouts.length<GEOMETRY_CAP&&!cutouts.some(c=>Math.abs(c.x-x)<.001&&Math.abs(c.y-y)<.001))cutouts.push({width_mm:+(b[2]-b[0]).toFixed(4),height_mm:+(b[3]-b[1]).toFixed(4),x:+x.toFixed(4),y:+y.toFixed(4)});}
+  const slotRows=[];for(const d of drills||[])for(const h of d.slotList||[])slotRows.push(h);out.slots_routs={count:(drills||[]).reduce((n,d)=>n+(d.slots||0),0),slots:slotRows,internal_cutouts:cutouts,cutout_count:cutouts.length,approximate:true};out.slot_count=out.slots_routs.count;out.internal_cutout_count=cutouts.length;const cast=[];if(bb)for(const h of holes){const e=Math.min(Math.abs(h.x-bb[0]),Math.abs(h.x-bb[2]),Math.abs(h.y-bb[1]),Math.abs(h.y-bb[3]));if(e<=h.d/2+.03)cast.push({x:h.x,y:h.y,drill_mm:h.d});}out.castellated={flagged:cast.length>0,holes:cast,count:cast.length,approximate:true};out.castellated_count=cast.length;out.dfm_sampled=!!out.dfm_sampled;if(out.dfm_sampled){out.sampled=true;out.sampling_disclosure=(out.sampling_disclosure||"")+` 几何采样上限 ${GEOMETRY_CAP} 个图元或 ${DFM_MAX_PAIRS} 对，已抽样。`;out.info_items=[...(out.info_items||[]),`几何采样上限 ${GEOMETRY_CAP} 个图元或 ${DFM_MAX_PAIRS} 对，已抽样。`];}out.metrics["阻焊桥"]={measured_mm:out.mask_sliver_min_mm,limit_mm:.1,status:out.mask_sliver_violations.length?"warn":"advisory"};return out;
 }
 const IMPEDANCE_PRESETS={"2layer_1.6mm":{name:"2 层 1.6mm FR4",h:1.50,er:4.3,t:.035},"4layer_1.6mm":{name:"4 层 1.6mm JLC04161H 类",h:.11,er:4.2,t:.035},"4layer_1.2mm":{name:"4 层 1.2mm FR4",h:.12,er:4.3,t:.035}};
 function impedanceMicrostrip(w,h,er=4.3,t=.035){const we=w+t/Math.PI;return Math.max(.001,87/Math.sqrt(er+1.41)*Math.log(5.98*h/(.8*we+1e-12)));}
@@ -736,7 +887,43 @@ function detectTableKind(filename,text){
   }catch{}
   return null;
 }
-function runChecks(files){ /* files: [{name, text}] */
+/* KiCad PCB subset, mapped to viewer geometry. */
+function parseKicadPCB(text){
+  const tok=String(text||"").match(/\(|\)|"(?:\\.|[^"\\])*"|[^\s()]+/g)||[], root=[], stack=[], atom=s=>{s=String(s);if(s[0]==='"'&&s[s.length-1]==='"')return s.slice(1,-1);const n=Number(s);return Number.isFinite(n)?n:s;};
+  let cur=null; for(const t of tok){if(t==='('){const n=[];if(cur){cur.push(n);stack.push(cur);}else{root.push(n);stack.push(root);}cur=n;}else if(t===')'){if(stack.length)cur=stack.pop();}else{if(cur)cur.push(atom(t));else root.push(atom(t));}}
+  const r=root.length===1&&Array.isArray(root[0])?root[0]:root, child=(n,k)=>(n||[]).filter(x=>Array.isArray(x)&&x[0]===k), one=(n,k)=>child(n,k)[0], num=v=>Number(v)||0, xy=(n,k)=>{const q=one(n,k);return q&&q.length>2?[num(q[1]),num(q[2])]:null}, layer=n=>{const q=one(n,"layer");return q&&q.length>1?String(q[1]):""};
+  const mapLayer=l=>l==='F.Cu'||l==='F.Adhes'?'top_copper':l==='B.Cu'||l==='B.Adhes'?'bottom_copper':l==='F.Mask'?'top_mask':l==='B.Mask'?'bottom_mask':l==='F.Paste'?'top_paste':l==='B.Paste'?'bottom_paste':l==='Edge.Cuts'?'outline':l==='F.SilkS'?'top_silk':l==='B.SilkS'?'bottom_silk':/\.Cu$/.test(String(l||''))?'inner_copper':'other';
+  const board={format:"kicad_pcb",outline:[],footprints:[],segments:[],vias:[],zones:[],gerbers:[],bbox:null}, gs={}, pts=[];
+  const add=(lay,g)=>{(gs[lay]||(gs[lay]=[])).push(g);}; const seg=(a,b,w,lay)=>{if(a&&b){add(lay,{t:"seg",x1:a[0],y1:a[1],x2:b[0],y2:b[1],w:w||.1});pts.push(a,b);}};
+  const stroke=n=>{const s=one(n,"stroke"),i=s?s.indexOf("width"):-1;return i>=0?num(s[i+1]):.1;};
+  const tx=(p,o,a)=>{const z=(a||0)*Math.PI/180,c=Math.cos(z),s=Math.sin(z);return[o[0]+p[0]*c-p[1]*s,o[1]+p[0]*s+p[1]*c];};
+  for(const n of r){if(!Array.isArray(n))continue;const k=n[0];
+    if(k==='gr_line'&&layer(n)==='Edge.Cuts'){const a=xy(n,'start'),b=xy(n,'end');seg(a,b,stroke(n),'outline');board.outline.push({kind:'line',start:a,end:b});}
+    else if(k==='gr_rect'&&layer(n)==='Edge.Cuts'){const a=xy(n,'start'),b=xy(n,'end');if(a&&b){const q=[[a[0],a[1]],[b[0],a[1]],[b[0],b[1]],[a[0],b[1]]];q.forEach((p,i)=>seg(p,q[(i+1)%4],stroke(n),'outline'));pts.push(...q);board.outline.push({kind:'rect',start:a,end:b});}}
+    else if(k==='gr_arc'&&layer(n)==='Edge.Cuts'){const a=xy(n,'start'),b=xy(n,'end');seg(a,b,stroke(n),'outline');board.outline.push({kind:'arc',start:a,mid:xy(n,'mid'),end:b});}
+    else if(k==='segment'){const a=xy(n,'start'),b=xy(n,'end'),w=num((one(n,'width')||[])[1]);seg(a,b,w,mapLayer(layer(n)));board.segments.push({start:a,end:b,width:w,layer:layer(n)});}
+    else if(k==='via'){const a=xy(n,'at'),sz=num((one(n,'size')||[])[1]),dr=num((one(n,'drill')||[])[1]);board.vias.push({at:a,size:sz,drill:dr,layers:(one(n,'layers')||[]).slice(1)});if(a){add('top_copper',{t:'flash',x:a[0],y:a[1],w:sz,h:sz,shape:'C'});add('bottom_copper',{t:'flash',x:a[0],y:a[1],w:sz,h:sz,shape:'C'});pts.push(a);}}
+    else if(k==='footprint'||k==='module'){const o=xy(n,'at')||[0,0],at=one(n,'at'),ang=at&&at.length>3?num(at[3]):0,fp={name:String(n[1]||''),at:o,angle:ang,layer:layer(n),reference:'',value:'',pads:[]};for(const t of child(n,'fp_text'))if(t.length>2&&(t[1]==='reference'||t[1]==='value'))fp[t[1]]=String(t[2]);for(const p of child(n,'pad')){const pp=tx(xy(p,'at')||[0,0],o,ang),sn=one(p,'size'),sz=sn?[num(sn[1]),num(sn[2]===undefined?sn[1]:sn[2])]:[0,0],dn=one(p,'drill'),dr=dn&&typeof dn[1]==='number'?num(dn[1]):null,lays=(one(p,'layers')||[]).slice(1).map(String),row={number:String(p[1]||''),at:pp,size:sz,drill:dr,layers:lays};fp.pads.push(row);pts.push(pp);const ls=dr!==null||lays.some(x=>x==='*.Cu'||x.includes('*.'))?['top_copper','bottom_copper']:[layer(n).startsWith('F.')?'top_copper':'bottom_copper'];ls.forEach(l=>add(l,{t:'flash',x:pp[0],y:pp[1],w:sz[0],h:sz[1],shape:'R'}));for(const ly of lays){const ml=mapLayer(ly);if(['top_mask','bottom_mask','top_paste','bottom_paste'].includes(ml))add(ml,{t:'flash',x:pp[0],y:pp[1],w:sz[0],h:sz[1],shape:'R'});}}board.footprints.push(fp);}
+    else if(k==='zone'){const poly=one(n,'polygon'), ps=poly?one(poly,'pts'):null, q=[];for(const p of child(ps,'xy'))if(p.length>2)q.push([num(p[1]),num(p[2])]);if(!q.length&&poly)for(const p of child(poly,'xy'))if(p.length>2)q.push([num(p[1]),num(p[2])]);if(q.length){board.zones.push({layer:layer(n),points:q});add(mapLayer(layer(n)),{t:'region',pts:q});pts.push(...q);}}
+  }
+  if(pts.length){const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);board.bbox=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];}
+  board.tracks=board.segments;
+  for(const [lay,g] of Object.entries(gs)){const q=[];for(const it of g){const b=it.t==='seg'?[it.x1,it.y1,it.x2,it.y2]:it.t==='flash'?[it.x,it.y]:it.pts.flat();for(let i=0;i<b.length;i+=2)q.push([b[i],b[i+1]]);}const xs=q.map(p=>p[0]),ys=q.map(p=>p[1]);board.gerbers.push({name:`kicad-${lay}.gbr`,layer:lay,units:'mm',bbox:q.length?[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]:null,geometry:g,hasX2:true});}
+  return board;
+}
+
+const RULE_PROFILES = {
+  jlc:{name:"嘉立创",trace_mm:.10,spacing_mm:.10,min_hole_mm:.15,annular_mm:.05,edge_mm:.20,silk_mm:.15},
+  hq:{name:"华秋",trace_mm:.10,spacing_mm:.10,min_hole_mm:.20,annular_mm:.05,edge_mm:.20,silk_mm:.15},
+  pcbway:{name:"PCBWay",trace_mm:.10,spacing_mm:.10,min_hole_mm:.20,annular_mm:.05,edge_mm:.25,silk_mm:.15}
+};
+function activeProfile(){try{const k=localStorage.getItem("jlc-preflight-profile")||"jlc",c=JSON.parse(localStorage.getItem("jlc-preflight-custom-profile")||"null");return k==="custom"&&c?c:(RULE_PROFILES[k]||RULE_PROFILES.jlc);}catch{return RULE_PROFILES.jlc;}}
+function exportKicadDru(profile){const p=profile||activeProfile();return `(version 1)\n(rule "jlc-preflight"\n  (constraint track_width (min ${Number(p.trace_mm||.1).toFixed(3)}))\n  (constraint clearance (min ${Number(p.spacing_mm||.1).toFixed(3)}))\n  (constraint hole (min ${Number(p.min_hole_mm||.15).toFixed(3)}))\n  (constraint edge_clearance (min ${Number(p.edge_mm||.2).toFixed(3)}))\n  (constraint silk_clearance (min ${Number(p.silk_mm||.15).toFixed(3)}))\n)\n`;}
+function exportAltiumSummary(profile){const p=profile||activeProfile();return `jlc-preflight Altium 规则摘要（近似参考）\n规则项目\t数值(mm)\n最小线宽\t${p.trace_mm}\n最小间距\t${p.spacing_mm}\n最小孔径\t${p.min_hole_mm}\n边缘间距\t${p.edge_mm}\n丝印间距\t${p.silk_mm}\n环宽参考\t${p.annular_mm}\n说明：数值来自当前规则档案，最终以板厂下单页和工程审核为准。\n`;}
+function runChecks(files, options={}){ /* files: [{name, text}] */
+  const profile=options.profile||activeProfile();
+  const roleOverrides = options.layerRoles ||
+    ((typeof window !== "undefined" && window.__layerRoleOverrides) || {});
   const F = [];
   const add = (level, cat, title, detail="", fix="") => F.push({level, cat, title, detail, fix});
   const gerbers = [], drills = [];
@@ -756,6 +943,28 @@ function runChecks(files){ /* files: [{name, text}] */
     const base = f.name.split(/[\\/]/).pop(), lower = base.toLowerCase();
     if (lower === "flyingprobetesting.json") jlcEda = true;
     if (!f.text){ add("fail","文件结构",`文件为空（0 字节）：${base}`,"重新导出这一层。"); continue; }
+    if (lower.endsWith(".kicad_pcb")) {
+      try {
+        const kb=parseKicadPCB(f.text);
+        for (const g of kb.gerbers) gerbers.push(g);
+        if (kb.vias && kb.vias.length) {
+          const kd={name:base,type:"金属化",tools:{},used:{},holes:0,slots:0,holeList:[],slotList:[],slotTools:new Set(),slotCounts:{}};
+          kb.vias.forEach((v,i)=>{const d=Number(v.drill)||0;if(!d||!v.at)return;const key=String(i+1);kd.tools[key]=d;kd.used[key]=1;kd.holes++;kd.holeList.push({x:Number(v.at[0]),y:Number(v.at[1]),d});});
+          const ds=Object.values(kd.tools).filter(Number.isFinite);kd.minD=ds.length?Math.min(...ds):null;kd.maxD=ds.length?Math.max(...ds):null;drills.push(kd);
+        }
+        const kPads=[];
+        for (const fp of (kb.footprints||[])) for (const p of (fp.pads||[]))
+          if (p.at && Number.isFinite(Number(p.drill)) && Number(p.drill)>0)
+            kPads.push({x:Number(p.at[0]),y:Number(p.at[1]),d:Number(p.drill)});
+        if (kPads.length){
+          const kd={name:`${base}（焊盘钻孔）`,type:"金属化",tools:{},used:{},holes:0,slots:0,holeList:[],slotList:[],slotTools:new Set(),slotCounts:{}};
+          kPads.forEach((h,i)=>{const key=String(i+1);kd.tools[key]=h.d;kd.used[key]=1;kd.holes++;kd.holeList.push(h);});
+          const ds=Object.values(kd.tools).filter(Number.isFinite);kd.minD=Math.min(...ds);kd.maxD=Math.max(...ds);drills.push(kd);
+        }
+        add("info","输入","KiCad PCB 已近似导入","近似导入，建议仍导出Gerber复核。仅覆盖板框、常见焊盘/走线/过孔、区域轮廓和位号文本。");
+      } catch (e) { add("fail","输入",`KiCad PCB 解析失败：${base}`,String(e)); }
+      continue;
+    }
     const tableKind=detectTableKind(base,f.text);
     if (tableKind === "bom" && !bom){
       bom = {name:base, text:f.text}; continue;
@@ -764,13 +973,19 @@ function runChecks(files){ /* files: [{name, text}] */
       cpl = {name:base, text:f.text}; continue;
     }
     const head = f.text.slice(0, 8000);
-    if (/(^|\n)M48\b/.test(head) || head.includes(";FILE_FORMAT")
+    const forcedRole = roleOverrides[f.name] || roleOverrides[base];
+    if (forcedRole === "钻孔") {
+      const dd=parseDrill(base, f.text); if(/非金属|non.?plated|npth/i.test(base)) dd.type="非金属化"; drills.push(dd);
+    } else if (forcedRole === "忽略") {
+      continue;
+    } else if (/(^|\n)M48\b/.test(head) || head.includes(";FILE_FORMAT")
         || identifyLayer(base, head) === "drill"){
-      drills.push(parseDrill(base, f.text));
+      if ((roleOverrides[base]||"") === "忽略") continue;
+      const dd=parseDrill(base, f.text); const drillOverride=roleOverrides[f.name]||roleOverrides[base]; if(drillOverride==="非金属"||drillOverride==="非金属化") dd.type="非金属化"; else if(/非金属|non.?plated|npth/i.test(base)) dd.type="非金属化"; drills.push(dd);
     } else if (head.includes("%FS") || head.includes("%MO") || head.includes("%TF")
                || head.includes("%ADD")
                || /\.(gtl|gbl|gts|gbs|gto|gbo|gtp|gbp|gko|gm1|gbr|ger|pho)$/.test(lower)){
-      gerbers.push(parseGerber(base, f.text));
+      const gg=parseGerber(base, f.text); const override=forcedRole; if(override){ const rr=override; const map={"顶层铜":"top_copper","底层铜":"bottom_copper","内层":"inner_copper","顶丝印":"top_silk","底丝印":"bottom_silk","顶阻焊":"top_mask","底阻焊":"bottom_mask","顶钢网":"top_paste","底钢网":"bottom_paste","板框":"outline","钻孔":"drill","忽略":"ignore"}; gg.layer=map[rr]||rr; } gerbers.push(gg);
     } else if (/\.(png|jpe?g|gif|bmp|pdf|docx?)$/.test(lower)){
       add("warn","文件结构",`压缩包里有无关文件：${base}`,"建议下单包只保留 Gerber 与钻孔文件。");
     } else if (/\.(json|txt|md)$/.test(lower)){
@@ -783,7 +998,8 @@ function runChecks(files){ /* files: [{name, text}] */
     }
   }
   const byKind = {};
-  for (const g of gerbers) (byKind[g.layer] = byKind[g.layer] || []).push(g);
+  for (const g of gerbers) if (g.layer !== "ignore")
+    (byKind[g.layer] = byKind[g.layer] || []).push(g);
   const inner = (byKind.inner_copper || []).length;
   const hasTop = !!byKind.top_copper, hasBot = !!byKind.bottom_copper;
   const layerCount = hasTop && hasBot ? 2 + inner : (hasTop || hasBot ? 1 + inner : null);
@@ -816,6 +1032,8 @@ function runChecks(files){ /* files: [{name, text}] */
           byKind[kind].map(g=>g.name).join("、") + " —— 同一层多个文件容易混版，只保留最新一个。");
   if (["top_copper","bottom_copper","top_mask","bottom_mask","outline"].every(k => byKind[k]))
     add("pass","图层","关键图层齐全（铜箔/阻焊/板框）");
+  const pasteLayers = [byKind.top_paste ? "top" : "", byKind.bottom_paste ? "bottom" : ""].filter(Boolean);
+  const apertureCount = pasteLayers.reduce((n,k) => n + (byKind[k === "top" ? "top_paste" : "bottom_paste"]||[]).reduce((m,g)=>m + (g.geometry||[]).filter(it=>it && (it.t==="flash" || it.t==="region")).length,0),0);
 
   const units = new Set(gerbers.map(g => g.units).filter(Boolean));
   if (units.size > 1) add("warn","格式","Gerber 单位不统一（mm 与 inch 混用）","混用单位是尺寸出错的常见原因，建议全部导出为 mm。","导出设置里单位统一选 mm 后重新导出全部层。");
@@ -825,8 +1043,8 @@ function runChecks(files){ /* files: [{name, text}] */
     add("info","格式","Gerber 无 X2 属性（%TF.FileFunction）","只能靠文件名识别图层；导出时开启 X2 属性可减少认错层。");
 
   let boardSize = null;
-  const outline = gerbers.find(g => g.layer === "outline" && g.bbox);
-  const ref = outline || gerbers.find(g => g.layer === "top_copper" && g.bbox);
+  const outline = gerbers.find(g => g.layer !== "ignore" && g.layer === "outline" && g.bbox);
+  const ref = outline || gerbers.find(g => g.layer !== "ignore" && g.layer === "top_copper" && g.bbox);
   if (ref){
     const w = ref.bbox[2]-ref.bbox[0], h = ref.bbox[3]-ref.bbox[1];
     boardSize = [Math.round(w*100)/100, Math.round(h*100)/100];
@@ -855,7 +1073,7 @@ function runChecks(files){ /* files: [{name, text}] */
   if (copper.length){
     const smallest = Math.min(...copper.map(g => g.minDraw));
     minTrace = Math.round(smallest * 1000) / 1000;
-    const limit = (layerCount || 2) <= 2 ? 0.10 : 0.09;
+    const limit = profile.name === "嘉立创" && (layerCount || 2) > 2 ? 0.09 : Number(profile.trace_mm||.10);
     if (smallest < limit - 1e-9)
       add("warn","工艺",`最细走线约 ${smallest.toFixed(3)}mm，低于嘉立创 ${layerCount||2} 层板线宽下限 ${limit}mm（估算）`,
           "按铜箔层最小圆形光圈估算；BGA 局部可到 3mil(0.076mm)，若细线只在 BGA 区域可忽略，否则加粗或改 HDI 工艺。","把细线加粗到下限以上（EDA 设计规则里设最小线宽后重新布线）。");
@@ -885,7 +1103,8 @@ function runChecks(files){ /* files: [{name, text}] */
       drillSummary = {holes, slots, minD, maxD, diameters};
       add("info","钻孔",`共 ${holes} 个孔，孔径 ${fmt(minD)}–${fmt(maxD)}mm`
           + (slots ? `，含 ${slots} 个槽孔` : ""));
-      if (minD < 0.15) add("fail","钻孔",`最小孔径 ${fmt(minD)}mm 小于嘉立创机械钻下限 0.15mm`,
+      const holeLimit=Number(profile.min_hole_mm||.15);
+      if (minD < holeLimit) add("fail","钻孔",`最小孔径 ${fmt(minD)}mm 小于${profile.name||"当前规则"}机械钻下限 ${fmt(holeLimit)}mm`,
         "0.1mm 仅限 2–12 层且板厚 ≤1mm 的激光微孔（HDI）；普通工艺请把孔径改到 ≥0.15mm（过孔推荐 0.2–0.3mm）。","改过孔内径到 0.2–0.3mm 后重新导出钻孔文件。");
       else if (minD < 0.2) add("warn","钻孔",`最小孔径 ${fmt(minD)}mm 偏小（<0.2mm）`,
         "能做但可能加价且断针风险高，过孔建议 ≥0.2mm。","过孔内径改到 ≥0.2mm 可省加价。");
@@ -896,6 +1115,7 @@ function runChecks(files){ /* files: [{name, text}] */
 
   let bomDes = null, cplDes = null, bomMissingLcsc = 0, hasBom = false, hasCpl = false;
   const bomSearchRows = [], cplCoords = [], bomParts = new Map();
+  const bomInvalidLcsc = [], bomQtyMismatch = [], bomCleanRows = [], bomMergeGroups = new Map();
   let cplUnitSuspect = false, cplUnitHint = "";
   if (bom){
     hasBom = true;
@@ -906,21 +1126,28 @@ function runChecks(files){ /* files: [{name, text}] */
       bomDes = []; const seen = {}; let missingLcsc = 0, qtyBad = 0, total = 0, dnp = 0;
       for (const r of rows){
         const des = splitDes(r[cols.designator]);
-        const qty = cols.quantity && r[cols.quantity]
-          ? parseInt(r[cols.quantity], 10) : des.length;
+        const qtyRaw = cols.quantity ? String(r[cols.quantity] || "").trim() : "";
+        const qtyNum = qtyRaw === "" ? des.length : Number(qtyRaw);
+        const qty = Number.isFinite(qtyNum) ? Math.trunc(qtyNum) : des.length;
         const blob = Object.values(r).join(" ").toLowerCase();
-        if (des.length && (qty === 0 || blob.includes("dnp")
-            || blob.includes("不贴") || blob.includes("空贴"))){ dnp++; continue; }
+        if (des.length && (qty === 0 || /\bdnp\b|(?:^|[^a-z])n\/?c(?:$|[^a-z])|不贴|空贴|不装|不焊|不安装|do\s*not\s*populate/.test(blob))){ dnp++; continue; }
         bomDes.push(...des);
+        const rowValue = cols.value ? (r[cols.value] || "") : "";
+        const rowFootprint = cols.footprint ? (r[cols.footprint] || "") : "";
+        const rowLcsc = cols.lcsc ? String(r[cols.lcsc] || "").trim() : "";
         des.forEach(d => bomParts.set(d, {
-          designator:d,
-          value: cols.value ? (r[cols.value] || "") : "",
-          footprint: cols.footprint ? (r[cols.footprint] || "") : "",
-          lcsc: cols.lcsc ? (r[cols.lcsc] || "") : ""
+          designator:d, value:rowValue, footprint:rowFootprint, lcsc:rowLcsc
         }));
+        bomCleanRows.push({designator:des.join(","),quantity:qty,value:rowValue,footprint:rowFootprint,lcsc:rowLcsc});
+        if (rowLcsc && !isValidLcscCodeJS(rowLcsc)) bomInvalidLcsc.push({designator:des.join(","),code:rowLcsc,value:rowValue});
+        const mergeKey = `${String(rowValue).trim().toLowerCase()}\u0001${String(rowFootprint).trim().toLowerCase()}`;
+        if (des.length && mergeKey !== "\u0001") {
+          const mg = bomMergeGroups.get(mergeKey) || {value:rowValue,footprint:rowFootprint,designators:[],lcsc_codes:[]};
+          mg.designators.push(...des); if (rowLcsc && !mg.lcsc_codes.includes(rowLcsc)) mg.lcsc_codes.push(rowLcsc); bomMergeGroups.set(mergeKey,mg);
+        }
         des.forEach(d => seen[d] = (seen[d]||0)+1);
-        total += isNaN(qty) ? des.length : qty;
-        if (des.length && qty !== des.length) qtyBad++;
+        total += qty;
+        if (des.length && qty !== des.length) { qtyBad++; bomQtyMismatch.push(`${des.slice(0,6).join(",")} 数量列=${qty} 但位号 ${des.length} 个`); }
         if (des.length && (!cols.lcsc || !r[cols.lcsc])){
           missingLcsc++;
           const value = cols.value ? (r[cols.value] || "") : "";
@@ -937,8 +1164,13 @@ function runChecks(files){ /* files: [{name, text}] */
       else if (missingLcsc) add("warn","BOM",`${missingLcsc} 行物料缺立创编号`,
         "缺编号的料贴片时无法自动匹配，需手动选型或自备料。","逐行补立创编号；没有的料改为自备料并在下单时说明。");
       else add("pass","BOM","BOM 每行都有立创编号");
+      if (bomInvalidLcsc.length) add("warn","BOM",`${bomInvalidLcsc.length} 行立创编号格式异常`,
+        `立创编号应为 C+数字，例如 C12345。示例：${bomInvalidLcsc.slice(0,6).map(x=>`${x.designator}=${x.code}`).join("；")}`,
+        "核对 LCSC/JLCPCB Part # 列，修正为 C 开头的数字编号。");
+      if (bomMergeGroups.size) add("info","BOM",`发现 ${bomMergeGroups.size} 组同值同封装，可合并建议`,
+        [...bomMergeGroups.values()].slice(0,5).map(x=>`${x.value||"空值"} / ${x.footprint||"空封装"}：${[...new Set(x.designators)].slice(0,8).join(",")}`).join("；") + "。清理导出后可减少重复物料行。");
       if (!cols.footprint) add("warn","BOM","BOM 缺少封装列（Footprint/封装）");
-      if (qtyBad) add("warn","BOM",`${qtyBad} 行数量与位号个数不一致`);
+      if (qtyBad) add("warn","BOM",`${qtyBad} 行数量与位号个数不一致`,bomQtyMismatch.slice(0,6).join("；"));
       const dup = Object.keys(seen).filter(d => seen[d] > 1);
       if (dup.length) add("fail","BOM",`BOM 位号重复：${dup.slice(0,10).join(", ")}`,
         "同一位号出现多次，贴片会冲突，检查导出是否合并了多份 BOM。","删掉重复行，确认 BOM 只导出一次、位号不重名。");
@@ -1009,7 +1241,7 @@ function runChecks(files){ /* files: [{name, text}] */
      overlap (>0.08 mm in both axes) between a silk primitive and a copper
      pad flash on the same side. Tiny text anti-aliasing and nearby traces are
      intentionally ignored to keep false positives low. */
-  const silkPadHits = silkPadOverlaps(gerbers);
+  const silkPadHits = silkPadOverlaps(gerbers, profile);
   if (silkPadHits.length){
     const bySide = silkPadHits.reduce((m,h)=>(m[h.side]=(m[h.side]||0)+1,m),{});
     add("warn","DFM",`丝印压焊盘 ${silkPadHits.length} 处`,
@@ -1061,12 +1293,13 @@ function runChecks(files){ /* files: [{name, text}] */
       }
     }
     if (copperD !== null){
-      if (copperD < 0.2) add("warn","工艺",
-        `铜箔到板边距离约 ${Math.max(copperD,0).toFixed(2)}mm，小于建议值 0.2mm（估算）`,
+      const edgeLimit=Number(profile.edge_mm||.2);
+      if (copperD < edgeLimit) add("warn","工艺",
+        `铜箔到板边距离约 ${Math.max(copperD,0).toFixed(2)}mm，小于${profile.name||"当前规则"}建议值 ${fmt(edgeLimit)}mm（估算）`,
         "铜太靠近板边铣切时容易露铜/毛刺；金手指、邮票孔、软板等故意贴边的设计可忽略。",
-        "把贴边走线/铺铜内缩 ≥0.2mm（立创EDA/KiCad 里改铺铜边距或走线）。");
+        `把贴边走线/铺铜内缩 ≥${fmt(edgeLimit)}mm（立创EDA/KiCad 里改铺铜边距或走线）。`);
       else add("pass","工艺",
-        `铜箔到板边距离约 ${copperD.toFixed(2)}mm ≥ 建议值 0.2mm（估算）`);
+        `铜箔到板边距离约 ${copperD.toFixed(2)}mm ≥ 建议值 ${fmt(edgeLimit)}mm（估算）`);
     }
     if (holeList.length){
       const drillD = Math.min(...holeList.map(h => edgeDist(h.x, h.y) - h.d/2));
@@ -1095,7 +1328,8 @@ function runChecks(files){ /* files: [{name, text}] */
     else if (segCount >= 3) add("pass","板框","板框轮廓闭合（粗检）");
   }
 
-  const drc = runGeometryDrc(gerbers, drills, layerCount);
+  const drc = runGeometryDrc(gerbers, drills, layerCount, profile);
+  if (drc.dfm_sampled) add("info", "DFM", "几何采样上限已启用", drc.sampling_disclosure || "部分几何已抽样，请以 EDA DRC 复核。");
   if (drc.spacing_min_mm !== null)
     add(drc.spacing_violations.length ? "warn" : "pass", "DFM",
       `同层铜最小间距约 ${drc.spacing_min_mm}mm（限值 ${drc.spacing_limit_mm}mm）`,
@@ -1106,8 +1340,20 @@ function runChecks(files){ /* files: [{name, text}] */
       "未找到可测的独立铜几何对，最小间距记为 null，可理解为 ≥0.5mm。区域填充未统计。" + (drc.sampled ? " " + drc.sampling_disclosure : ""));
   if (drc.annular_ring_min_mm !== null)
     add(drc.annular_ring_violations.length ? "warn" : "pass", "DFM",
-      `最小焊盘环宽约 ${drc.annular_ring_min_mm}mm（建议 ≥0.05mm）`,
+      `最小焊盘环宽约 ${drc.annular_ring_min_mm}mm（建议 ≥${drc.annular_ring_limit_mm||0.05}mm）`,
       "过孔/焊盘与钻孔同心匹配的近似结果，经验值仅供检查。");
+  if (drc.mask_sliver_violations?.length)
+    add("warn", "DFM", `阻焊桥近似小于 0.1mm（${drc.mask_sliver_violations.length} 处）`,
+      "同面阻焊开窗按矩形/线段包络估算，结果为保守近似，请在 EDA 中复核。");
+  else add("info", "DFM", "阻焊桥检查为近似值", "仅统计可解析的阻焊开窗几何，区域与真实膨胀未建模。");
+  if (drc.via_in_pad?.length)
+    add("warn", "DFM", `疑似 Via-in-pad（${drc.via_in_pad.length} 处）`, "钻孔中心落在同面钢网/阻焊开窗内，请确认是否有意设计。");
+  if (drc.copper_acute_junctions?.length)
+    add("info", "DFM", `疑似铜箔锐角/酸陷阱（${drc.copper_acute_junctions.length} 处）`, "按线段端点小于 30° 的近似筛选，未使用网络信息，可能包含合法转角；铜箔窄颈只复用间距子集。");
+  if ((drc.slots_routs?.count||0)+(drc.slots_routs?.cutout_count||0))
+    add("info", "DFM", `槽孔/内部切口 ${(drc.slots_routs.count||0)+(drc.slots_routs.cutout_count||0)} 处`, "包含 Excellon G85 槽孔和板框内部区域，尺寸来自解析包络。");
+  if (drc.castellated?.flagged)
+    add("warn", "DFM", `检测到板边相交金属化孔（${drc.castellated.count} 处）`, "依据板框包围盒与钻孔直径近似判断，可能是拼板或异形边。");
 
   /* ---- 嘉立创下单参数清单 ---- */
   const checklist = [];
@@ -1156,19 +1402,42 @@ function runChecks(files){ /* files: [{name, text}] */
   else put("SMT 贴片资料", "未提供 BOM/坐标文件", "只打板可忽略；要贴片需另备 BOM + CPL");
   if (!byKind.top_paste && !byKind.bottom_paste)
     put("钢网层", "未检测到", "SMT 贴片需要钢网层，确认导出已勾选");
+  else {
+    const sc = stencilInfoCardJS({pasteLayers,apertureCount,boardSize});
+    put("钢网信息", `${pasteLayers.join("、") || "未知"}，开口约 ${sc.aperture_count_approx} 个`, `建议钢框 ${sc.suggested_frame}；${sc.half_etch_note}`);
+  }
 
   const components = cplCoords.flatMap(p => p.designators.map(d => {
     const b = bomParts.get(d) || {designator:d, value:p.value || "", footprint:p.footprint || ""};
     const c = componentClassify(b.footprint || p.footprint, b.value || p.value, d);
     return {...c, x:p.x, y:p.y, rotation:p.rotation || 0, layer:p.layer};
   }));
-  const board = {gerbers, holes: holeList, outline: outline || null,
+  const dfa = runDfaChecks(components);
+  const board = {gerbers: gerbers.filter(g => g.layer !== "ignore"), sourceGerbers: gerbers, drills, holes: holeList, outline: outline || null,
                  refBbox: ref ? ref.bbox : null,
                  truncated: gerbers.some(g => g.truncated), components,
-                 hasPlacements: components.length > 0};
+                 hasPlacements: components.length > 0, dfa};
+
+  /* DFA findings are advisory. They deliberately do not affect the score,
+     since nominal body rectangles and optional pad metadata are approximate. */
+  const dfaEnriched = components.some(c => ["pad_areas","paste_areas","body_width","body_height"].some(k => c[k] != null));
+  if (dfaEnriched && dfa.collisions.length) add("warn", "DFA", `器件间距/碰撞近似发现 ${dfa.collisions.length} 对`,
+    "按 CPL 坐标和标称封装外形估算，重叠或间距小于 0.3mm 的器件需在 EDA 中复核。", "检查封装 courtyard、旋转角度和拼板规则。 ");
+  if (dfa.cpl_overlaps.length) add("warn", "DFA", `CPL 坐标重叠 ${dfa.cpl_overlaps.length} 对`,
+    "同面位号坐标相同或相距小于 0.1mm，可能是重复贴装记录。", "回到坐标文件删除重复行并确认位号。 ");
+  if (dfa.paste_ratio.length) add("warn", "DFA", `锡膏开口面积比异常 ${dfa.paste_ratio.length} 项`,
+    "仅在输入提供焊盘/开口面积时计算，结果为近似预警。", "在封装库和钢网层中复核开口比例。 ");
+  if (dfa.tombstone.length) add("warn", "DFA", `立碑风险近似 ${dfa.tombstone.length} 项`,
+    "两焊盘面积或锡膏不对称超过 30%，仅作提醒。", "检查封装焊盘、钢网开口和回流焊设置。 ");
+  const geometricFiducial = gerbers.some(g => g.layer === "top_copper" && (g.geometry||[]).some(it => it.t === "flash" && Math.abs(Number(it.w)-1)<.08 && Math.abs(Number(it.h)-1)<.08 && String(it.shape||"").toUpperCase()==="C"));
+  if (geometricFiducial) { dfa.fiducials = dfa.fiducials.length ? dfa.fiducials : [{designator:"Gerber FID"}]; dfa.fiducial_warning = false; }
+  if (dfa.fiducial_warning && !geometricFiducial) add("warn", "DFA", "SMT 器件少于 2 个可识别 Fiducial",
+    "根据位号/封装文字近似识别，嘉立创也可按工艺添加定位点。", "建议在板角放置至少 2 个全局 Fiducial。 ");
+  if (dfaEnriched && dfa.polarity.length) add("warn", "DFA", `极性/1脚丝印未识别 ${dfa.polarity.length} 项`,
+    "仅检查 BOM/CPL 附带的丝印标记字段，Gerber 中无法可靠判断附近标记。", "在丝印层和贴片预览中逐个确认方向。 ");
 
   const score = Math.max(0, 100 - F.reduce((s,f) =>
-    s + (f.level === "fail" ? 15 : f.level === "warn" && f.cat !== "DFM" ? 5 : 0), 0));
+    s + (f.level === "fail" ? 15 : f.level === "warn" && !["DFM","DFA"].includes(f.cat) ? 5 : 0), 0));
   const grade = score >= 90 ? "优秀，可直接下单" : score >= 75 ? "基本可下单"
               : score >= 60 ? "建议修改后再下单" : "不建议下单，先修问题";
   const polarized = components.filter(polarizedComponent);
@@ -1176,10 +1445,13 @@ function runChecks(files){ /* files: [{name, text}] */
   for (const [designator, row] of bomParts.entries()) bomRows[designator] = {value: row.value || "", footprint: row.footprint || "", lcsc: row.lcsc || ""};
   const cplRows = {};
   for (const p of cplCoords) for (const designator of p.designators) cplRows[designator] = {value: p.value || "", footprint: p.footprint || "", x: p.x, y: p.y, layer: p.layer, rotation: p.rotation};
-  return {findings:F, score, grade, layerCount, boardSize, drillSummary, drc,
+  return {findings:F, score, grade, layerCount, boardSize, drillSummary, drc, profile,
           fileCount: files.length, checklist, board, minTrace,
           hasBom, hasCpl, bomMissingLcsc, bomCount: bomDes ? bomDes.length : 0,
           cplCount: cplDes ? cplDes.length : 0, bomSearchRows, bomRows, cplRows, cplCoords, cplUnitSuspect,
+          bomInvalidLcsc, bomQtyMismatch, bomCleanRows, bomMergeSuggestions:[...bomMergeGroups.values()].map(x=>({...x,designators:[...new Set(x.designators)]})),
+          cleanedBomCsv: hasBom ? cleanedBomCsvJS(bomCleanRows) : "",
+          stencil: stencilInfoCardJS({pasteLayers,apertureCount,boardSize}),
           silkPadHits, polarized};
 }
 
@@ -1494,6 +1766,53 @@ C12,28,26,Top,0
   return files.map(([name, text]) => ({name, text}));
 }
 
+/* ============ compact share summary (no design data) ============ */
+function shareBase64Url(bytes){
+  let raw="";
+  for(const b of bytes) raw += String.fromCharCode(b);
+  let out="";
+  for(let i=0;i<raw.length;i+=3){
+    const a=raw.charCodeAt(i), b=i+1<raw.length?raw.charCodeAt(i+1):0, c=i+2<raw.length?raw.charCodeAt(i+2):0;
+    const n=(a<<16)|(b<<8)|c;
+    out += "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"[(n>>>18)&63];
+    out += "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"[(n>>>12)&63];
+    out += i+1<raw.length ? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"[(n>>>6)&63] : "=";
+    out += i+2<raw.length ? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"[n&63] : "=";
+  }
+  return out.replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+}
+function shareUnbase64Url(text){
+  const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const s=String(text||"").replace(/-/g,"+").replace(/_/g,"/") + "===";
+  const raw=[];
+  for(let i=0;i<s.length;i+=4){
+    const a=alphabet.indexOf(s[i]), b=alphabet.indexOf(s[i+1]), c=alphabet.indexOf(s[i+2]), d=alphabet.indexOf(s[i+3]);
+    if(a<0||b<0) continue;
+    const n=(a<<18)|(b<<12)|((c<0?0:c)<<6)|(d<0?0:d);
+    raw.push((n>>>16)&255); if(s[i+2]!=="=") raw.push((n>>>8)&255); if(s[i+3]!=="=") raw.push(n&255);
+  }
+  return new Uint8Array(raw);
+}
+function encodeShareSummary(summary){
+  const s=summary||{};
+  const payload={v:1,score:Number.isFinite(Number(s.score))?Number(s.score):null,grade:String(s.grade||""),issues:(Array.isArray(s.issues)?s.issues:[]).map(String).slice(0,12)};
+  return "#s=" + shareBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+}
+function decodeShareSummary(hash){
+  try{
+    const raw=String(hash||"").replace(/^#/ , "");
+    const m=raw.match(/(?:^|&)s=([^&]+)/); if(!m) return null;
+    const p=JSON.parse(new TextDecoder().decode(shareUnbase64Url(m[1])));
+    if(!p || p.v!==1 || (p.score!==null && !Number.isFinite(Number(p.score)))) return null;
+    return {v:1,score:p.score===null?null:Number(p.score),grade:String(p.grade||""),issues:Array.isArray(p.issues)?p.issues.map(String).slice(0,12):[]};
+  }catch{return null;}
+}
+function shareSummaryFromReport(report){
+  return {score:report&&report.score,grade:report&&report.grade,issues:(report&&report.findings||[]).filter(f=>f.level==="fail"||f.level==="warn").map(f=>f.title)};
+}
+function encodeShare(summary){ return encodeShareSummary(summary); }
+function decodeShare(hash){ return decodeShareSummary(hash); }
+
 /* ================= PCB board preview renderer ================= */
 function outlineLoop(board){
   if (!board.outline) return null;
@@ -1562,22 +1881,26 @@ function fitView(rect, bb, padRatio=0.085){
 function drawBoard(ctx, rect, board, view, opts={}){
   const layers = opts.layers || new Set(["top","bottom","silk","drill","outline"]);
   const time = opts.time || 0;
+  const side = opts.side === "bottom" ? "bottom" : "top";
+  const maskColor = opts.maskColor || "green";
+  const finish = opts.finish || "ENIG";
   const bb = boardBBox(board);
   const v = view || fitView(rect, bb, opts.padRatio);
-  const X = x => rect.x + v.ox + (x - bb[0]) * v.scale;
+  const X = x => rect.x + v.ox + (side === "bottom" ? (bb[2] - x) : (x - bb[0])) * v.scale;
   const Y = y => rect.y + v.oy + (bb[3] - y) * v.scale;
   const S = mm => mm * v.scale;
   let elements = 0;
   const loop = outlineLoop(board);
-  const boardPath = () => {
-    ctx.beginPath();
+  const boardPath = (reset=true) => {
+    if (reset) ctx.beginPath();
     if (loop){
       loop.forEach(([x, y], i) => i ? ctx.lineTo(X(x), Y(y))
                                     : ctx.moveTo(X(x), Y(y)));
       ctx.closePath();
     } else {
       const r = Math.min(14, S(1.6));
-      ctx.roundRect(X(bb[0]), Y(bb[3]), S(bb[2]-bb[0]), S(bb[3]-bb[1]), r);
+      const lx=Math.min(X(bb[0]),X(bb[2])), ty=Math.min(Y(bb[3]),Y(bb[1]));
+      ctx.roundRect(lx, ty, Math.abs(S(bb[2]-bb[0])), Math.abs(S(bb[3]-bb[1])), r);
     }
   };
   /* shadow + solder mask, with a thin FR4 edge that makes the board read as
@@ -1590,7 +1913,9 @@ function drawBoard(ctx, rect, board, view, opts={}){
   const cx = X((bb[0]+bb[2])/2), cy = Y((bb[1]+bb[3])/2);
   /* Matte, desaturated solder mask with a restrained material gradient. */
   const mask = ctx.createLinearGradient(X(bb[0]), Y(bb[3]), X(bb[2]), Y(bb[1]));
-  mask.addColorStop(0, "#1d3a2a"); mask.addColorStop(.52, "#193523"); mask.addColorStop(1, "#16301f");
+  const maskPal = {green:["#1d3a2a","#193523","#16301f"], blue:["#1d304b","#172943","#132237"], red:["#4b242a","#3f1e24","#35191f"], black:["#232629","#1b1e21","#151719"], white:["#c8d0ca","#adb8b0","#929f96"], purple:["#3a2548","#30203d","#261933"]};
+  const mp = maskPal[maskColor] || maskPal.green;
+  mask.addColorStop(0, mp[0]); mask.addColorStop(.52, mp[1]); mask.addColorStop(1, mp[2]);
   ctx.fillStyle = mask;
   ctx.fill();
   ctx.restore();
@@ -1646,11 +1971,25 @@ function drawBoard(ctx, rect, board, view, opts={}){
   };
   const totalGeom = board.gerbers.reduce((s,g) => s + g.geometry.length, 0);
   const glow = false;
+  /* Gerber silk is physically removed where a mask opening exposes a pad.
+     Skip only the overlapping primitive, which is conservative and avoids
+     painting white ink across exposed copper in the viewer. */
+  const silkBlocked = (it, kind) => {
+    if (!kind.endsWith("_silk")) return false;
+    const side = kind.startsWith("bottom") ? "bottom" : "top";
+    const pads = board.gerbers.filter(g => g.layer === side + "_copper")
+      .flatMap(g => g.geometry || []).filter(g => g.t === "flash");
+    const b = geomBox(it); if (!b) return false;
+    return pads.some(p => { const q = geomBox(p); return q &&
+      Math.min(b[2],q[2]) - Math.max(b[0],q[0]) > .06 &&
+      Math.min(b[3],q[3]) - Math.max(b[1],q[1]) > .06; });
+  };
 
   const drawSegs = (kinds, color, glowColor, widthBoost=1) => {
     for (const kind of kinds) for (const g of byLayer(kind))
       for (const it of g.geometry){
         if (it.t !== "seg") continue;
+        if (silkBlocked(it, kind)) continue;
         elements++;
         /* Copper sits under the mask. Keep a soft, matte highlight and avoid
            the neon effect used by the old diagram renderer. */
@@ -1706,6 +2045,7 @@ function drawBoard(ctx, rect, board, view, opts={}){
     for (const kind of kinds) for (const g of byLayer(kind))
       for (const it of g.geometry){
         if (it.t !== "flash") continue;
+        if (silkBlocked(it, kind)) continue;
         if (isMountFlash(it)) continue;
         elements++;
         const w = Math.max(S(it.w), 1.6), h = Math.max(S(it.h), 1.6);
@@ -1721,14 +2061,16 @@ function drawBoard(ctx, rect, board, view, opts={}){
       }
   };
   ctx.lineCap = "round"; ctx.lineJoin = "round";
-  if (layers.has("bottom")){
-    /* A ground plane is mostly dark green copper visible through mask. */
+  const finishPal = {ENIG:["#d8bd7b","#ae8b4d","#6c542d"], HASL:["#d6d8d0","#aeb2aa","#737871"], OSP:["#a77d42","#815a2f","#533a22"]};
+  const finishTone = finishPal[String(finish).toUpperCase()] || finishPal.ENIG;
+  if (layers.has("bottom") && side === "bottom"){
+    /* A ground plane is mostly dark copper visible through mask. */
     drawRegions(["bottom_copper"], "rgba(50,75,64,.52)", "rgba(102,126,111,.24)");
     drawSegs(["bottom_copper"], "rgba(13,31,25,.68)", null, 1.65);
     drawSegs(["bottom_copper"], "rgba(71,95,83,.54)", null);
-    drawFlashes(["bottom_copper"], "rgba(135,109,64,.56)", null);
+    drawFlashes(["bottom_copper"], finishTone[1], finishTone[2]);
   }
-  if (layers.has("top")){
+  if (layers.has("top") && side === "top"){
     drawRegions(["top_copper"], "rgba(68,94,76,.58)", "rgba(116,138,124,.25)");
     /* A real pour pulls back around routed copper. Paint a restrained mask
        clearance first, then the exposed copper trace over it. */
@@ -1791,8 +2133,9 @@ function drawBoard(ctx, rect, board, view, opts={}){
       }
       const grad = ctx.createLinearGradient(X(it.x)-w/2, Y(it.y)-h/2,
                                             X(it.x)+w/2, Y(it.y)+h/2);
-      grad.addColorStop(0, "#d8bd7b"); grad.addColorStop(.42, "#ae8b4d");
-      grad.addColorStop(1, "#6c542d");
+      const fp = finishTone;
+      grad.addColorStop(0, fp[0]); grad.addColorStop(.42, fp[1]);
+      grad.addColorStop(1, fp[2]);
       ctx.beginPath();
       if (it.shape === "R" || it.shape === "O")
         ctx.roundRect(X(it.x)-w/2, Y(it.y)-h/2, w, h, Math.min(w,h)*.2);
@@ -1815,10 +2158,20 @@ function drawBoard(ctx, rect, board, view, opts={}){
     }
   }
   if (layers.has("silk")){
-    drawSegs(["top_silk"], "rgba(236,240,237,.55)", null, 0.75);
-    drawFlashes(["top_silk"], "rgba(236,240,237,.55)", null);
-    if (layers.has("bottom"))
-      drawSegs(["bottom_silk"], "rgba(236,240,237,.32)", null, 0.9);
+    const silkSide = side === "bottom" ? "bottom" : "top";
+    /* Keep silk out of exposed pads by clipping to the board with pad-shaped
+       holes. Canvas even-odd clipping is supported by current browsers. */
+    ctx.save(); ctx.beginPath(); boardPath(false);
+    for (const g of byLayer(silkSide + "_copper")) for (const it of g.geometry || []) if (it.t === "flash"){
+      const w=Math.max(S(it.w),1), h=Math.max(S(it.h||it.w),1);
+      if (it.shape === "R" || it.shape === "O") ctx.roundRect(X(it.x)-w/2,Y(it.y)-h/2,w,h,Math.min(w,h)*.2);
+      else ctx.arc(X(it.x),Y(it.y),Math.max(w,h)/2,0,Math.PI*2);
+      ctx.closePath();
+    }
+    try { ctx.clip("evenodd"); } catch { ctx.clip(); }
+    drawSegs([silkSide + "_silk"], "rgba(236,240,237,.55)", null, 0.75);
+    drawFlashes([silkSide + "_silk"], "rgba(236,240,237,.55)", null);
+    ctx.restore();
   }
   if (layers.has("drill")){
     for (const h of board.holes){
@@ -1904,6 +2257,13 @@ function drawBoard(ctx, rect, board, view, opts={}){
   ctx.fillRect(X(bb[0]), Y(bb[3]), S(bb[2]-bb[0]), S(bb[3]-bb[1]));
   ctx.restore();
 
+  if (opts.measure && opts.measure.a){
+    const a=opts.measure.a,b=opts.measure.b||opts.measure.a; ctx.save(); ctx.strokeStyle="rgba(125,211,178,.95)"; ctx.fillStyle="rgba(125,211,178,.95)"; ctx.lineWidth=1.6; ctx.setLineDash([5,3]); ctx.beginPath();ctx.moveTo(X(a.x),Y(a.y));ctx.lineTo(X(b.x),Y(b.y));ctx.stroke();ctx.setLineDash([]); for(const q of [a,b]){ctx.beginPath();ctx.arc(X(q.x),Y(q.y),4,0,Math.PI*2);ctx.fill();} ctx.restore();
+  }
+  if (opts.issueHits && opts.issueHits.length){
+    ctx.save(); ctx.font="700 11px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    opts.issueHits.forEach((h,i)=>{const hx=X(h.x),hy=Y(h.y),rr=8;ctx.beginPath();ctx.arc(hx,hy,rr,0,Math.PI*2);ctx.fillStyle="rgba(183,54,58,.95)";ctx.fill();ctx.fillStyle="#fff";ctx.fillText(String(i+1),hx,hy);}); ctx.restore();
+  }
   if (opts.selected){
     const chosen=(board.components||[]).filter(c=>opts.selected.has(String(c.designator).toUpperCase()));
     const pulse=.5+.5*Math.sin(time/180);
@@ -2029,6 +2389,16 @@ function estimateCost(report){
     five:`5片约 ¥${base}–¥${hi}`, ten:`10片约 ¥${ten}–¥${tenHi}`,
     text:free.ok === true ? "尺寸/层数落在免费券范围，符合条件时 5 片可能使用免费券。" : "超出免费券常见尺寸/层数范围，以下只作粗略区间。"};
 }
+function quoteFacts(report){
+  const size=report.boardSize||[], area=size.length===2?size[0]*size[1]/100: null;
+  const ds=report.board&&report.board.components||[];
+  const thtKinds=new Set(["header","connector","socket","testpoint","mounting"]);
+  const tht=ds.filter(c=>thtKinds.has(String(c.type||"").toLowerCase())||/through/i.test(String(c.footprint||""))).length;
+  const smd=Math.max(0,ds.length-tht);
+  const holes=report.drillSummary&&report.drillSummary.holes||0;
+  const minHole=report.drillSummary&&report.drillSummary.minD;
+  return {size,area,smd,tht,holes,minHole};
+}
 function noviceVerifyText(f){
   if (f.level === "pass") return "怎么验证：重新导出后再次导入，确认这项仍显示“通过”。";
   if (f.cat === "图层") return "怎么验证：解压 ZIP 看文件名和层数，顶/底铜、阻焊、丝印、板框、钻孔都应各有文件。";
@@ -2087,21 +2457,47 @@ function buildOrderPackage(report){
     entries.push({name:"Gerber_原始包.zip", data:lastInput.originalZip});
   } else {
     for (const e of lastInput.entries){
-      if (/\.(gbr|ger|pho|gtl|gbl|gts|gbs|gto|gbo|gtp|gbp|gko|gm1|gml|drl|xln|exc|nc)$/i.test(e.name))
+      if (/\.(kicad_pcb|gbr|ger|pho|gtl|gbl|gts|gbs|gto|gbo|gtp|gbp|gko|gm1|gml|drl|xln|exc|nc)$/i.test(e.name))
         entries.push({name:`Gerber/${e.name.split(/[\\/]/).pop()}`, data:e.data});
     }
   }
   const bom = lastInput.entries.find(e => /(^|[\\/_-])(bom|物料)/i.test(e.name) && /\.(csv|txt|pos)$/i.test(e.name));
   const cpl = lastInput.entries.find(e => /(^|[\\/_-])(cpl|pick|place|pos|坐标|贴片)/i.test(e.name) && /\.(csv|txt|pos)$/i.test(e.name));
   if (bom) entries.push({name:"BOM_物料清单.csv", data:bom.data});
+  if (report.cleanedBomCsv) entries.push({name:"BOM_清理合并.csv", data:new TextEncoder().encode(report.cleanedBomCsv)});
   if (cpl) entries.push({name:"CPL_贴片坐标.csv", data:cpl.data});
   if (report.board && report.board.components) entries.push({name:"CPL_方向修正建议.csv", data:new TextEncoder().encode(orientationCsv(report.board.components))});
   const eligibility = freePrototypeEligibility(report);
   const issues = report.findings.filter(f => f.level === "fail" || f.level === "warn").map(f => `- [${f.level === "fail" ? "必改" : "警告"}] ${f.title}`).join("\n") || "- 未发现必改或警告";
   const direction = report.polarized && report.polarized.length ? report.polarized.map(c=>`- ${c.designator} · ${c.value||c.type||""} · 极性/1脚方向需在嘉立创SMT预览核对`).join("\n") : "- 未识别到极性/IC器件（仍请在SMT预览抽查）";
-  const note = `jlc-preflight v1.1.0 下单包说明\n\n文件仅在本地整理，未上传服务器。\n\n检查结果\n分数：${report.score}/100 · ${report.grade}\n${issues}\n\n免费打样范围\n${eligibility.text}\n\n贴片方向风险清单\n${direction}\n\n下单前清单\n- 核对层数、板框闭合、尺寸与数量\n- 确认钻孔文件与最小孔径\n- SMT 时核对 BOM、CPL 位号和旋转角度\n- 缺立创编号的物料先按 BOM 中的搜索参考补齐\n- 拼板后免费券通常不适用，可能收拼板费，务必在嘉立创预览确认\n- 最终以嘉立创下单页和工程审核为准\n`;
+  const note = `jlc-preflight v1.4.0 下单包说明\n\n文件仅在本地整理，未上传服务器。\n\n检查结果\n分数：${report.score}/100 · ${report.grade}\n${issues}\n\n免费打样范围\n${eligibility.text}\n\n贴片方向风险清单\n${direction}\n\n下单前清单\n- 核对层数、板框闭合、尺寸与数量\n- 确认钻孔文件与最小孔径\n- SMT 时核对 BOM、CPL 位号和旋转角度\n- 缺立创编号的物料先按 BOM 中的搜索参考补齐\n- 拼板后免费券通常不适用，可能收拼板费，务必在嘉立创预览确认\n- 最终以嘉立创下单页和工程审核为准\n`;
   entries.push({name:"下单说明.txt", data:new TextEncoder().encode(note)});
   return makeStoreZip(entries);
+}
+function findingLocations(report){
+  const out=[]; const hits=(report.silkPadHits||[]).map(h=>({...h,kind:"silk"})).concat((report.drc&&report.drc.markers)||[]);
+  const issues=(report.findings||[]).filter(f=>f.level==="fail"||f.level==="warn");
+  for(const f of issues){ let h=null;
+    if (f.cat==="DFM") h=hits.find(x=>Number.isFinite(x.x)&&Number.isFinite(x.y));
+    if (!h && f.cat==="钻孔") h=(report.board&&report.board.holes||[]).find(x=>x.d>0&&x.d<.2) || (report.board&&report.board.holes||[])[0];
+    if (h && Number.isFinite(h.x)&&Number.isFinite(h.y)) out.push({x:h.x,y:h.y,title:f.title});
+  }
+  return out;
+}
+function drillChartRows(report){
+  const rows=new Map();
+  for(const d of (report.board&&report.board.drills||[])) for(const [tool,count] of Object.entries(d.used||{})){
+    const dia=Number(d.tools&&d.tools[tool]); if(!Number.isFinite(dia)) continue;
+    const slotCount=Number(d.slotCounts&&d.slotCounts[tool]) ||
+      (d.slotTools&&d.slotTools.has&&d.slotTools.has(tool) ? Number(count) : 0);
+    const normalCount=Math.max(0,Number(count)-slotCount);
+    const baseType=d.type||(/non.?plated|npth|非金属/i.test(d.name||"")?"非金属化":"金属化");
+    if(normalCount){ const key=`${dia.toFixed(4)}|${baseType}`;
+      const old=rows.get(key)||{tool:tool,diameter:dia,count:0,type:baseType}; old.count+=normalCount; rows.set(key,old); }
+    if(slotCount){ const key=`${dia.toFixed(4)}|槽孔`;
+      const old=rows.get(key)||{tool:tool,diameter:dia,count:0,type:"槽孔"}; old.count+=slotCount; rows.set(key,old); }
+  }
+  return [...rows.values()].sort((a,b)=>a.diameter-b.diameter||String(a.type).localeCompare(String(b.type)));
 }
 function render(report, sourceName, opts={}){
   lastReport = report; lastName = sourceName;
@@ -2112,7 +2508,7 @@ function render(report, sourceName, opts={}){
   const counts = {fail:0, warn:0, pass:0, info:0};
   report.findings.forEach(f => counts[f.level]++);
   const items = [...report.findings].sort((a,b) => order[a.level]-order[b.level])
-    .map((f, i) => `<li class="${f.level}" style="animation-delay:${instant ? 0 : 120 + i*45}ms"><details class="finding">
+    .map((f, i) => `<li class="${f.level}" data-finding-index="${i}" data-finding-title="${esc(f.title)}" style="animation-delay:${instant ? 0 : 120 + i*45}ms"><details class="finding">
       <summary><span class="tag">${tag[f.level]}</span><b>[${esc(f.cat)}] ${esc(f.title)}</b></summary>
       <div class="finding-body">
       ${f.detail ? `<p>${esc(f.detail)}</p>` : ""}
@@ -2136,7 +2532,7 @@ function render(report, sourceName, opts={}){
   el.innerHTML = `
     <div class="stage-shell">
       <div class="stage" id="stage">
-        <canvas id="boardCanvas"></canvas>
+        <canvas id="boardCanvas"></canvas><div id="measureHud" class="measure-hud"></div>
       </div>
       <div class="stage-toolbar" aria-label="预览控制">
         <div class="view-toggle" id="viewToggle"><button data-view="bare" class="active">Gerber 预览</button>${photoState.bitmap ? `<button data-view="photo">实物图</button>` : ""}</div>
@@ -2152,6 +2548,13 @@ function render(report, sourceName, opts={}){
           <button id="zoomFit" title="适配">适配</button>
         </div>
       </div>
+    </div>
+    <div class="viewer-controls" aria-label="裸板视图控制">
+      <label>视图 <button type="button" id="sideTop" class="active">顶面</button><button type="button" id="sideBottom">底面（镜像）</button></label>
+      <label>阻焊 <select id="maskPicker"><option value="green">绿</option><option value="blue">蓝</option><option value="red">红</option><option value="black">黑</option><option value="white">白</option><option value="purple">紫</option></select></label>
+      <label>表面处理 <select id="finishPicker"><option>ENIG</option><option>HASL</option><option>OSP</option></select></label>
+      <button type="button" id="measureBtn">测量</button><button type="button" id="measureClear">清除测量</button><button type="button" id="fullscreenBtn">全屏</button>
+      <span class="layer-solo-hint">F 键全屏 · Esc 取消测量</span>
     </div>
     <div class="score-glass">
       <div class="ring" id="scoreRing" style="--c:${color}">
@@ -2179,8 +2582,12 @@ function render(report, sourceName, opts={}){
     ${comparisonMarkup(report)}
     <div id="freeResult" class="eligibility"></div>
     <div id="estimateResult" class="estimate-card"></div>
+    <div id="quoteFacts" class="panel-tools"></div>
     <p class="stage-caption">Gerber 预览显示用户文件中的走线、焊盘、丝印、钻孔和铺铜，问题标记只对应 Gerber 几何，不会映射到照片。${photoState.bitmap ? "实物图只在本地浏览器处理，可缩放、平移和旋转。" : "可添加自己的板子照片或 EDA 3D 截图，照片不会离开浏览器。"}
       滚轮缩放、拖拽平移，点图层按钮开关图层。找位号请在 Gerber 预览中使用。${report.board.truncated ? "元素过多，预览已抽样。" : ""}</p>
+    <div class="drill-chart"><h3>钻孔图表</h3><table><thead><tr><th>工具</th><th>直径 mm</th><th>数量</th><th>类型</th></tr></thead><tbody id="drillChartBody"></tbody></table></div>
+    <div class="panel-tools"><h3>图层角色</h3><p>检测到的文件可手动指定角色，预览和检查会立即按覆盖值刷新。</p><table class="role-table"><thead><tr><th>文件</th><th>当前识别</th><th>角色覆盖</th></tr></thead><tbody id="layerRoleBody"></tbody></table></div>
+    <div class="tour-controls"><button class="btn-ghost" id="tourPrev">上一个问题</button><button class="btn-ghost" id="tourNext">下一个问题</button><span class="layer-solo-hint">点击问题列表或板上编号可定位</span></div>
     <ul>${items}</ul>
     <div class="checklist-card">
       <h3>嘉立创下单参数清单</h3>
@@ -2191,13 +2598,15 @@ function render(report, sourceName, opts={}){
         <button class="btn-ghost" id="printChecklistBtn">打印清单</button>
       </div>
     </div>
+    ${report.stencil ? `<div class="panel-tools"><h3>钢网信息卡</h3><p>来自钢网层的近似统计，适合作为下单前说明。</p><table class="role-table"><tbody><tr><td>钢网层</td><td>${Object.entries(report.stencil.paste_layers||{}).filter(([,v])=>v).map(([k])=>k).join("、") || "未检测到"}</td></tr><tr><td>开口数量</td><td>约 ${report.stencil.aperture_count_approx||0} 个</td></tr><tr><td>建议钢框</td><td>${esc(report.stencil.suggested_frame||"未知")}</td></tr></tbody></table><p class="sub">${esc(report.stencil.half_etch_note||"")} ${esc(report.stencil.disclaimer||"")}</p></div>` : ""}
     ${report.bomSearchRows && report.bomSearchRows.length ? `<div class="bom-links"><h4>BOM 缺立创编号 · 搜索参考</h4><ul>${report.bomSearchRows.slice(0,30).map(row => `<li><span>${esc(row.designator)} · ${esc(row.value || "未填型号")} ${row.footprint ? `· ${esc(row.footprint)}` : ""}</span> <a href="https://so.szlcsc.com/global.html?k=${encodeURIComponent(row.query)}" target="_blank" rel="noreferrer">搜索参考 ↗</a></li>`).join("")}</ul>${report.bomSearchRows.length > 30 ? `<p class="meta">其余 ${report.bomSearchRows.length - 30} 行请在 BOM 中搜索。</p>` : ""}</div>` : ""}
+    ${report.cleanedBomCsv ? `<div class="panel-tools"><h3>清理后的 BOM</h3><p>已排除 DNP/NC 行，并将同值同封装物料合并为下载建议。请在贴片预览中复核。</p><button class="btn-ghost" id="cleanBomBtn">下载清理 BOM CSV</button></div>` : ""}
     ${report.board.hasPlacements ? `<div class="finder-tools"><h3>焊接找位号助手</h3><p>输入位号即可在板上高亮并自动定位。点击表格行也能找器件。极性器件和 IC 请在嘉立创 SMT 预览核对 1 脚/极性。</p><div class="finder-row"><input id="finderInput" placeholder="搜索位号，例如 R37 / U1" autocomplete="off"><button class="btn-ghost" id="finderClear">清除</button></div><div id="finderResults" class="component-results"></div><div id="finderInfo" class="component-info"></div><div class="finder-progress" id="placementProgress"></div><table class="component-table"><thead><tr><th>位号</th><th>值</th><th>封装</th><th>位置</th></tr></thead><tbody>${report.board.components.map(c=>`<tr data-ref="${esc(c.designator)}"><td>${esc(c.designator)} ${polarizedComponent(c)?`<span class="polar">注意方向</span>`:""}</td><td>${esc(c.value||"")}</td><td>${esc(c.footprint||"")}</td><td>${Number(c.x).toFixed(2)}, ${Number(c.y).toFixed(2)}</td></tr>`).join("")}</tbody></table></div>` : ""}
     <div class="panel-tools"><h3>参考阻抗计算器</h3><p>IPC-2141 风格近似，叠层参数是公开常见参考值，最终以嘉立创阻抗计算器和下单页为准。</p><div class="panel-row"><select id="impStack"><option value="4layer_1.6mm">4 层 1.6mm</option><option value="2layer_1.6mm">2 层 1.6mm</option><option value="4layer_1.2mm">4 层 1.2mm</option></select><label>线宽(mm) <input id="impWidth" type="number" step="0.01" value="0.2"></label><label>线距(mm) <input id="impSpace" type="number" step="0.01" value="0.2"></label><select id="impMode"><option value="single">单端</option><option value="diff">差分</option></select><button class="btn-ghost" id="impCalc">计算</button></div><div id="impResult" class="panel-warning"></div></div>
     <div class="panel-tools"><h3>与旧版对比</h3><p>选择旧版 Gerber ZIP。文件只在本机比较层数、板尺寸、钻孔数量与孔径分布、BOM/CPL 按位号增删和值变化及分数。</p><div class="panel-row"><input id="diffOldPicker" type="file" accept=".zip"><button class="btn-ghost" id="diffRun">对比当前版本</button></div><div id="diffResult" class="panel-warning"></div></div>
     <div class="panel-tools"><h3>专业拼板</h3><p>按阵列预览并在浏览器本地生成 Gerber/Excellon。工艺边上下左右各 5 mm，工具孔为 3.2 mm NPTH，光学点为 1 mm 铜盘与 2 mm 阻焊开窗。生成后仍需在嘉立创预览确认。</p><div class="panel-row"><label>列 <input id="panelCols" type="number" min="1" value="2"></label><label>行 <input id="panelRows" type="number" min="1" value="2"></label><label>间隙(mm) <input id="panelGap" type="number" min="0" step="0.1" value="2"></label><label>方式 <select id="panelStyle"><option value="mousebite">邮票孔</option><option value="vcut">V-cut</option></select></label><label><input id="panelRails" type="checkbox"> 工艺边</label><label><input id="panelToolHoles" type="checkbox"> 工具孔</label><label><input id="panelFiducials" type="checkbox"> 光学点</label><label>桥宽(mm) <input id="panelTabWidth" type="number" min="0.1" step="0.1" value="0.8"></label><button class="btn-ghost" id="panelDownload">生成拼板 ZIP</button></div><div class="panel-preview"><canvas id="panelCanvas" aria-label="拼板预览"></canvas></div><div id="panelNote" class="panel-warning"></div></div>
     ${report.silkPadHits && report.silkPadHits.length ? `<div class="panel-warning"><b>丝印压焊盘检测</b>：发现 ${report.silkPadHits.length} 处同面重叠。新手看这里：丝印油墨盖焊盘会影响焊接/贴片可靠性。移动丝印，或在 EDA 开启丝印避让设置。</div>` : ""}
-    ${report.drc ? `<div class="panel-warning"><b>DFM 几何实测（advisory）</b><table class="component-table"><tbody>${Object.entries(report.drc.metrics||{}).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.measured_mm===null?"未测":esc(String(v.measured_mm))} mm</td><td>参考 ${esc(String(v.limit_mm))} mm · ${esc(v.status||"advisory")}</td></tr>`).join("")}</tbody></table><div class="note">${esc(report.drc.sampling_disclosure||"采用 0.5mm 空间网格搜索；区域填充和阻焊桥 sliver 未统计。")} 必须用 EDA DRC 和嘉立创工程审核复核。</div></div>` : ""}
+    ${report.drc ? `<div class="panel-warning"><b>DFM 几何实测（advisory）</b><table class="component-table"><tbody>${Object.entries(report.drc.metrics||{}).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.measured_mm===null?"未测":esc(String(v.measured_mm))} mm</td><td>参考 ${esc(String(v.limit_mm))} mm · ${esc(v.status||"advisory")}</td></tr>`).join("")}</tbody></table><div class="note">${esc(report.drc.sampling_disclosure||"采用 0.5mm 空间网格搜索；区域填充、真实网络关系和阻焊开窗膨胀未建模。")} 必须用 EDA DRC 和嘉立创工程审核复核。</div></div>` : ""}
     ${report.polarized && report.polarized.length ? `<div class="panel-warning"><b>贴片方向风险清单</b><ul>${report.polarized.map(c=>`<li style="display:block;padding:3px 0;border:0"><b>${esc(c.designator)}</b> · ${esc(c.value||c.type||"")} · ${esc(c.footprint||"")}　注意：极性/1脚需在嘉立创 SMT 预览核对</li>`).join("")}</ul></div>` : ""}
     ${report.board && report.board.components && orientationRecommendations(report.board.components).length ? `<div class="panel-warning"><b>CPL 方向修正建议</b>（社区经验值，必须在嘉立创 SMT 预览逐个确认）<ul>${orientationRecommendations(report.board.components).map(c=>`<li style="display:block;padding:3px 0;border:0"><b>${esc(c.designator)}</b> · 建议角度 ${c.suggested_angle}° · 置信度 ${esc(c.confidence)} · ${esc(c.reason)}</li>`).join("")}</ul></div>` : ""}
     <div class="order-pack"><h3>下单包整理下载</h3><p>本地生成一个易读的 ZIP。Gerber 原包会原样保留并改成清晰文件名，BOM/CPL 单独列出，附带下单说明和问题摘要。</p><div class="pack-meta">隐私提示：只在浏览器内打包，文件不会上传。</div><button class="btn-primary" id="packBtn">下载下单包 ZIP</button></div>
@@ -2205,9 +2614,11 @@ function render(report, sourceName, opts={}){
     <div class="result-actions">
       <button class="btn-primary" id="pngBtn">导出报告海报 PNG</button>
       <button class="btn-ghost" id="copyBtn">复制文字摘要</button>
+      <button class="btn-ghost" id="shareBtn">复制分享链接</button>
     </div>`;
   el.style.display = "block";
   setupPreview(report, instant);
+  setupViewerExtras(report);
   setupFinder(report);
   setupPanel(report);
   setupEngineeringCards(report);
@@ -2227,8 +2638,21 @@ function render(report, sourceName, opts={}){
   }
   const estimate = estimateCost(report), estEl = document.getElementById("estimateResult");
   estEl.innerHTML = `<h3>费用与免费打样估算</h3><p><strong>${esc(estimate.known ? estimate.text : estimate.text)}</strong></p>`
-    + (estimate.known ? `<p>5片 ${esc(estimate.five)}　·　10片 ${esc(estimate.ten)}</p>` : "")
+    + (estimate.known ? `<p id="quoteRange">5片 ${esc(estimate.five)}　·　10片 ${esc(estimate.ten)}</p>` : "")
     + `<p class="note">估算，以嘉立创下单页实时报价为准。SMT 另有开机/点数等费用，以报价为准。省钱建议：板子缩到 ≤10×10cm 争取免费券，关注月度券，普通板可选 OSP；拼板可能影响免费券资格。</p>`;
+  const qf=quoteFacts(report), qel=document.getElementById("quoteFacts");
+  if(qel){
+    const sz=qf.size.length===2?`${qf.size[0]} × ${qf.size[1]} mm`:"未识别";
+    qel.innerHTML=`<h3>报价事实卡</h3><p class="sub">从当前 Gerber/BOM/CPL 推算的可核对事实，可复制给同学或填下单页。</p><div class="component-table"><table><tbody>
+      <tr><td>尺寸</td><td>${esc(sz)}</td><td>面积 ${qf.area===null?"未识别":qf.area.toFixed(2)+" cm²"}</td></tr>
+      <tr><td>层数</td><td>${report.layerCount||"未识别"}</td><td>孔数 ${qf.holes||0}，最小孔 ${qf.minHole==null?"未识别":fmt(qf.minHole)+" mm"}</td></tr>
+      <tr><td>器件数量</td><td>SMT ${qf.smd}</td><td>THT/未分类 ${qf.tht}</td></tr></tbody></table></div>
+      <div class="panel-row"><label>表面处理 <select id="quoteFinish"><option>OSP</option><option>ENIG</option><option>HASL</option></select></label><label>板厚 <select id="quoteThickness"><option>1.6mm</option><option>1.2mm</option><option>0.8mm</option></select></label><button class="btn-ghost" id="quoteCopy">复制报价事实</button></div>
+      <p class="note quote-selection">当前选择：OSP，板厚 1.6mm。费用区间保持粗略估算，最终以厂商报价为准。</p>`;
+    const updateQuote=()=>{const finish=document.getElementById("quoteFinish").value, thick=document.getElementById("quoteThickness").value; const note=estEl.querySelector(".quote-selection"); if(note) note.textContent=`当前选择：${finish}，板厚 ${thick}。费用区间保持粗略估算，最终以厂商报价为准。`; const range=document.getElementById("quoteRange"); if(range&&estimate.known){const fm=finish==="ENIG"?1.15:finish==="HASL"?1.03:1, tm=thick==="0.8mm"?1.10:thick==="1.2mm"?1.05:1, m=fm*tm, nums=[estimate.five,estimate.ten].map(s=>{const z=s.match(/¥(\d+)–¥(\d+)/);return z?[Math.round(+z[1]*m),Math.round(+z[2]*m)]:null;});if(nums[0]&&nums[1])range.textContent=`5片 约 ¥${nums[0][0]}–¥${nums[0][1]}　·　10片 约 ¥${nums[1][0]}–¥${nums[1][1]}`;}};
+    ["quoteFinish","quoteThickness"].forEach(id=>{const el=document.getElementById(id);if(el)el.onchange=updateQuote;}); updateQuote();
+    const qb=document.getElementById("quoteCopy"); if(qb) qb.onclick=()=>copyText(qb,[`报价事实：尺寸 ${sz}，面积 ${qf.area===null?"未识别":qf.area.toFixed(2)+" cm²"}，${report.layerCount||"?"} 层，孔 ${qf.holes||0} 个，最小孔 ${qf.minHole==null?"未识别":fmt(qf.minHole)+" mm"}，SMT ${qf.smd}，THT/未分类 ${qf.tht}`,`表面处理 ${document.getElementById("quoteFinish").value}，板厚 ${document.getElementById("quoteThickness").value}`,"仅为本地估算，最终以厂商报价为准"].join("\n"),"已复制");
+  }
   const globalFree = document.getElementById("freeEligibility");
   if (globalFree){
     globalFree.className = "eligibility" + (eligibility.ok === false ? " bad" : "");
@@ -2259,6 +2683,12 @@ function render(report, sourceName, opts={}){
      "下单前：确认层数/尺寸、板框闭合、钻孔文件、BOM+CPL（贴片）、数量留出备件",
      "jlc-preflight 本地检查 · 文件未上传",
      "https://zitai030302-tech.github.io/jlc-preflight/"].join("\n"), "已复制");
+  const shareBtn = document.getElementById("shareBtn");
+  if (shareBtn){
+    shareBtn.dataset.label = shareBtn.textContent;
+    shareBtn.onclick = () => copyText(shareBtn,
+      `${location.href.split("#")[0]}${encodeShareSummary(shareSummaryFromReport(report))}`, "已复制");
+  }
   const clBtn = document.getElementById("copyChecklistBtn");
   clBtn.dataset.label = clBtn.textContent;
   clBtn.onclick = () => copyText(clBtn,
@@ -2269,6 +2699,8 @@ function render(report, sourceName, opts={}){
   document.getElementById("printChecklistBtn").onclick = () => window.print();
   const packBtn = document.getElementById("packBtn");
   if (packBtn) packBtn.onclick = () => triggerDownload(buildOrderPackage(report), "jlc-preflight-下单包.zip");
+  const cleanBomBtn = document.getElementById("cleanBomBtn");
+  if (cleanBomBtn && report.cleanedBomCsv) cleanBomBtn.onclick = () => triggerDownload(new Blob([new TextEncoder().encode(report.cleanedBomCsv)],{type:"text/csv;charset=utf-8"}), "BOM_清理合并.csv");
   const clearHistoryBtn = document.getElementById("clearHistoryBtn");
   if (clearHistoryBtn) clearHistoryBtn.onclick = () => {
     try { localStorage.removeItem("jlc-preflight-last-report"); } catch {}
@@ -2334,8 +2766,9 @@ function setupPreview(report, instant){
   if (preview && preview.raf) cancelAnimationFrame(preview.raf);
   preview = {board: report.board,
              layers: new Set(LAYER_CHIPS.map(([k]) => k)),
-             mode: "bare",
-             view: null, userView: false, raf: null, selected:new Set(),
+             mode: "bare", side: "top", maskColor: "green", finish: "ENIG",
+             view: null, userView: false, raf: null, selected:new Set(), measure:null, measuring:false,
+             issueLocations:findingLocations(report), issueIndex:0,
              scanStart: performance.now(), instant};
   const hasProblems = report.board.holes.some(h => h.d > 0 && h.d < 0.15)
                       || !report.board.outline;
@@ -2361,7 +2794,8 @@ function setupPreview(report, instant){
       drawPhotoCanvas(ctx,W,H,preview.view); out={view:preview.view,elements:0};
     } else out = drawBoard(ctx, {x:0, y:0, w:W, h:H}, preview.board, preview.view,
                           {layers: preview.layers, time: now,
-                           selected: preview.selected, dfmHits: (report.silkPadHits || []).concat((report.drc && report.drc.markers) || []), scan: scanT < 1 ? scanT : null});
+                           selected: preview.selected, measure: preview.measure, side: preview.side, maskColor: preview.maskColor, finish: preview.finish,
+                           issueHits: preview.issueLocations, dfmHits: (report.silkPadHits || []).concat((report.drc && report.drc.markers) || []), scan: scanT < 1 ? scanT : null});
     preview.view = out.view;
     preview.elements = out.elements;
     if (typeof window !== "undefined"){
@@ -2384,7 +2818,25 @@ function setupPreview(report, instant){
       btn.classList.toggle("on", preview.layers.has(k));
       preview.redraw();
     };
+    btn.ondblclick = () => {
+      const k = btn.dataset.layer;
+      const only = preview.layers.size === 1 && preview.layers.has(k);
+      preview.layers = only ? new Set(LAYER_CHIPS.map(([x]) => x)) : new Set([k]);
+      document.querySelectorAll("#layerChips button").forEach(b => b.classList.toggle("on", preview.layers.has(b.dataset.layer)));
+      preview.redraw();
+    };
   });
+  const sideTop=document.getElementById("sideTop"), sideBottom=document.getElementById("sideBottom");
+  const setSide=side=>{preview.side=side; preview.view=null; preview.userView=false; sideTop?.classList.toggle("active",side==="top"); sideBottom?.classList.toggle("active",side==="bottom"); preview.redraw();};
+  sideTop?.addEventListener("click",()=>setSide("top")); sideBottom?.addEventListener("click",()=>setSide("bottom"));
+  document.getElementById("maskPicker")?.addEventListener("change",e=>{preview.maskColor=e.target.value;preview.redraw();});
+  document.getElementById("finishPicker")?.addEventListener("change",e=>{preview.finish=e.target.value;preview.redraw();});
+  const measureBtn=document.getElementById("measureBtn"), clearMeasure=document.getElementById("measureClear"), hud=document.getElementById("measureHud");
+  measureBtn?.addEventListener("click",()=>{preview.measuring=!preview.measuring;measureBtn.classList.toggle("active",preview.measuring); if(!preview.measuring&&preview.measure){preview.measure=null; if(hud)hud.classList.remove("show");} });
+  clearMeasure?.addEventListener("click",()=>{preview.measure=null;preview.measuring=false;measureBtn?.classList.remove("active");if(hud)hud.classList.remove("show");preview.redraw();});
+  const full=()=>{const shell=document.querySelector(".stage-shell"); if(!document.fullscreenElement) shell?.requestFullscreen?.(); else document.exitFullscreen?.();};
+  document.getElementById("fullscreenBtn")?.addEventListener("click",full);
+  document.addEventListener("keydown",e=>{if(e.key.toLowerCase()==="f" && !/input|select|textarea/i.test(e.target.tagName)){e.preventDefault();full();} if(e.key==="Escape"&&preview.measuring){preview.measure=null;preview.measuring=false;measureBtn?.classList.remove("active");if(hud)hud.classList.remove("show");preview.redraw();}});
   setupPhotoControls();
   const zoomBy = factor => {
     const rect = stage.getBoundingClientRect();
@@ -2402,6 +2854,14 @@ function setupPreview(report, instant){
   document.getElementById("zoomFit").onclick = () => {
     preview.view = null; preview.userView = false; preview.redraw();
   };
+  const snapPoint=(x,y)=>{
+    let sx=x,sy=y,best=.8;
+    const points=(report.board.holes||[]).map(h=>({x:h.x,y:h.y})).concat(
+      (report.board.gerbers||[]).filter(g=>/^(top|bottom)_copper$/.test(g.layer))
+        .flatMap(g=>(g.geometry||[]).filter(it=>it.t==="flash").map(it=>({x:it.x,y:it.y}))));
+    for(const p of points){const d=Math.hypot(x-p.x,y-p.y);if(d<best){best=d;sx=p.x;sy=p.y;}}
+    return {x:sx,y:sy};
+  };
   canvas.addEventListener("wheel", e => {
     e.preventDefault();
     const rect = stage.getBoundingClientRect();
@@ -2417,10 +2877,26 @@ function setupPreview(report, instant){
   }, {passive:false});
   let dragging = null;
   canvas.addEventListener("pointerdown", e => {
+    if (!preview.measuring){
+      const rect=stage.getBoundingClientRect(),v=preview.view||fitView({w:rect.width,h:rect.height},boardBBox(report.board)),bb=boardBBox(report.board);
+      let qx=bb[0]+(e.clientX-rect.left-v.ox)/v.scale,qy=bb[3]-(e.clientY-rect.top-v.oy)/v.scale;
+      if(preview.side==="bottom") qx=bb[2]-(qx-bb[0]);
+      const hit=(preview.issueLocations||[]).findIndex(h=>Math.hypot(h.x-qx,h.y-qy)<Math.max(1.2,10/v.scale));
+      if(hit>=0){const h=preview.issueLocations[hit],z=Math.min(26,Math.max(8,Math.min(rect.width,rect.height)/8));preview.view={scale:z,ox:rect.width/2-(h.x-bb[0])*z,oy:rect.height/2-(bb[3]-h.y)*z};preview.userView=true;preview.redraw();return;}
+    }
+    if (preview.measuring){
+      const rect=stage.getBoundingClientRect(), px=e.clientX-rect.left, py=e.clientY-rect.top;
+      const v=preview.view||fitView({w:rect.width,h:rect.height},boardBBox(report.board)); const bb=boardBBox(report.board);
+      let rawX=bb[0]+(px-v.ox)/v.scale, rawY=bb[3]-(py-v.oy)/v.scale; if(preview.side==="bottom") rawX=bb[2]-(rawX-bb[0]); const snapped=snapPoint(rawX,rawY), sx=snapped.x, sy=snapped.y;
+      if(!preview.measure) preview.measure={a:{x:sx,y:sy},b:null}; else preview.measure.b={x:sx,y:sy};
+      if(preview.measure.b){const a=preview.measure.a,b=preview.measure.b,dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy); if(hud){hud.textContent=`距离 ${dist.toFixed(3)} mm · ${(dist*39.3700787).toFixed(1)} mil\ndx ${dx.toFixed(3)} mm · dy ${dy.toFixed(3)} mm`;hud.classList.add("show");} preview.measuring=false;measureBtn?.classList.remove("active");}
+      preview.redraw(); return;
+    }
     dragging = {x: e.clientX, y: e.clientY, view: {...preview.view}};
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener("pointermove", e => {
+    { const rect=stage.getBoundingClientRect(),v=preview.view||fitView({w:rect.width,h:rect.height},boardBBox(report.board)),bb=boardBBox(report.board); let xx=bb[0]+(e.clientX-rect.left-v.ox)/v.scale, yy=bb[3]-(e.clientY-rect.top-v.oy)/v.scale; if(preview.side==="bottom") xx=bb[2]-(xx-bb[0]); const snapped=snapPoint(xx,yy); xx=snapped.x; yy=snapped.y; if(hud&&!preview.measure){hud.textContent=`坐标 ${xx.toFixed(3)} mm, ${yy.toFixed(3)} mm\n原点：板框左下角`;hud.classList.add("show");} }
     if (!dragging || !preview.view) return;
     preview.view = {scale: dragging.view.scale,
                     ox: dragging.view.ox + (e.clientX - dragging.x),
@@ -2434,6 +2910,15 @@ function setupPreview(report, instant){
   });
   if (typeof ResizeObserver !== "undefined")
     new ResizeObserver(() => preview.redraw()).observe(stage);
+}
+function setupViewerExtras(report){
+  const body=document.getElementById("drillChartBody"); if(body){const rows=drillChartRows(report); body.innerHTML=rows.length?rows.map(r=>`<tr><td>${esc(r.tool)}</td><td>${r.diameter.toFixed(3)}</td><td>${r.count}</td><td>${esc(r.type)}${r.type==="槽孔"?"":""}</td></tr>`).join(""):"<tr><td colspan=4>未识别钻孔工具</td></tr>";}
+  const rb=document.getElementById("layerRoleBody");
+  if(rb){const opts=["自动识别","顶层铜","底层铜","内层","顶丝印","底丝印","顶阻焊","底阻焊","顶钢网","底钢网","板框","钻孔","忽略"]; const entries=(report.board.sourceGerbers||report.board.gerbers||[]).map(g=>({name:g.name,layer:g.layer})).concat((report.board.drills||[]).map(g=>({name:g.name,layer:"drill"}))); rb.innerHTML=entries.map(g=>`<tr><td>${esc(g.name)}</td><td>${esc(g.layer)}</td><td><select data-role-file="${esc(g.name)}">${opts.map(o=>`<option ${((window.__layerRoleOverrides||{})[g.name]===o)?"selected":""}>${o}</option>`).join("")}</select></td></tr>`).join(""); rb.querySelectorAll("select").forEach(sel=>sel.onchange=()=>{window.__layerRoleOverrides=window.__layerRoleOverrides||{}; if(sel.value==="自动识别") delete window.__layerRoleOverrides[sel.dataset.roleFile]; else window.__layerRoleOverrides[sel.dataset.roleFile]=sel.value; render(runChecks(lastInput.entries.map(e=>({name:e.name,text:decodeText(e.data)}))),lastName,{instant:true});});}
+  const issueLocs=preview&&preview.issueLocations||[]; let tour=0;
+  const focusIssue=i=>{if(!preview||!issueLocs.length)return; tour=(i+issueLocs.length)%issueLocs.length; const h=issueLocs[tour],stage=document.getElementById("stage"),rect=stage.getBoundingClientRect(),bb=boardBBox(report.board),z=Math.min(26,Math.max(8,Math.min(rect.width,rect.height)/8)),cx=preview.side==="bottom"?bb[2]-h.x:h.x-bb[0]; preview.view={scale:z,ox:rect.width/2-cx*z,oy:rect.height/2-(bb[3]-h.y)*z}; preview.userView=true;preview.redraw(); document.querySelectorAll("[data-finding-index]").forEach((el,j)=>el.classList.toggle("selected",j===tour));};
+  document.getElementById("tourPrev")?.addEventListener("click",()=>focusIssue(tour-1)); document.getElementById("tourNext")?.addEventListener("click",()=>focusIssue(tour+1));
+  [...document.querySelectorAll("[data-finding-index]")].filter(el=>el.classList.contains("fail")||el.classList.contains("warn")).forEach((el,j)=>el.addEventListener("click",()=>{const hit=issueLocs.findIndex(x=>x.title===el.dataset.findingTitle);focusIssue(hit>=0?hit:j);}));
 }
 function setupFinder(report){
   if(!report.board.hasPlacements) return;
@@ -2631,7 +3116,30 @@ async function handleFiles(fileList){
   lastInput = {entries:rawEntries, originalZip};
   render(runChecks(files), sourceName);
 }
+function showShareSummaryBanner(){
+  if (typeof document === "undefined" || typeof location === "undefined") return;
+  const summary=decodeShareSummary(location.hash), el=document.getElementById("shareBanner");
+  if (!summary || !el) return;
+  const issueText=summary.issues.length ? `问题 ${summary.issues.slice(0,3).join("、")}${summary.issues.length>3?` 等 ${summary.issues.length} 项`:""}` : "未记录必改或警告";
+  el.innerHTML=`分享摘要：<b>${summary.score===null?"未评分":`${summary.score}/100`}</b>${summary.grade?` · ${esc(summary.grade)}`:""} · ${esc(issueText)}<br><span style="color:var(--muted);font-size:12px">此链接只包含分数和问题摘要，不含设计文件。导入文件后可查看完整报告。</span>`;
+  el.style.display="block";
+}
 if (typeof document !== "undefined"){
+  showShareSummaryBanner();
+  if (typeof navigator !== "undefined" && typeof location !== "undefined" && /^https?:$/.test(location.protocol)
+      && "serviceWorker" in navigator){
+    navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  }
+  const profilePicker=document.getElementById("profilePicker"), profileImport=document.getElementById("profileImport"), profileExport=document.getElementById("profileExport"), kicadRulesExport=document.getElementById("kicadRulesExport"), altiumRulesExport=document.getElementById("altiumRulesExport");
+  const syncProfileFields=()=>{const p=activeProfile();document.querySelectorAll("#profileFields [data-profile-key]").forEach(i=>{i.value=p[i.dataset.profileKey]??"";i.disabled=(profilePicker&&profilePicker.value!=="custom");});};
+  if(profilePicker){ profilePicker.value=localStorage.getItem("jlc-preflight-profile")||"jlc"; profilePicker.onchange=()=>{localStorage.setItem("jlc-preflight-profile",profilePicker.value);syncProfileFields(); if(lastInput.entries.length) render(runChecks(lastInput.entries.map(e=>({name:e.name,text:decodeText(e.data)}))),lastName,{instant:true});}; }
+  syncProfileFields();
+  document.querySelectorAll("#profileFields [data-profile-key]").forEach(i=>i.onchange=()=>{const p={...activeProfile(),name:"自定义"};p[i.dataset.profileKey]=Number(i.value);localStorage.setItem("jlc-preflight-custom-profile",JSON.stringify(p));localStorage.setItem("jlc-preflight-profile","custom");if(profilePicker)profilePicker.value="custom";syncProfileFields();if(lastInput.entries.length)render(runChecks(lastInput.entries.map(e=>({name:e.name,text:decodeText(e.data)}))),lastName,{instant:true});});
+  if(profileExport) profileExport.onclick=()=>{const p=activeProfile(), b=new Blob([JSON.stringify(p,null,2)],{type:"application/json"}), a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="jlc-preflight-profile.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);};
+  const downloadTextFile=(name,text,type="text/plain")=>{const b=new Blob([text],{type}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);};
+  if(kicadRulesExport) kicadRulesExport.onclick=()=>downloadTextFile("jlc-preflight.kicad_dru",exportKicadDru(activeProfile()),"text/plain;charset=utf-8");
+  if(altiumRulesExport) altiumRulesExport.onclick=()=>downloadTextFile("jlc-preflight-altium-rules.txt",exportAltiumSummary(activeProfile()),"text/plain;charset=utf-8");
+  if(profileImport) profileImport.onchange=async()=>{const f=profileImport.files&&profileImport.files[0];if(!f)return;try{const p=JSON.parse(await f.text());localStorage.setItem("jlc-preflight-custom-profile",JSON.stringify(p));localStorage.setItem("jlc-preflight-profile","custom");if(profilePicker)profilePicker.value="custom";syncProfileFields();if(lastInput.entries.length)render(runChecks(lastInput.entries.map(e=>({name:e.name,text:decodeText(e.data)}))),lastName,{instant:true});}catch(e){showError("规则 JSON 无效："+e.message);}profileImport.value="";};
   const drop = document.getElementById("drop");
   const picker = document.getElementById("picker");
   const pick = () => picker.click();
@@ -2697,18 +3205,25 @@ if (typeof document !== "undefined"){
     const url=exportPosterDataUrl();
     const spacing = lastReport.drc && lastReport.drc.spacing_min_mm !== null
       ? lastReport.drc.spacing_min_mm : "null";
-    document.body.dataset.autotest=`score=${lastReport.score};png=${url.length};pngok=${url.startsWith("data:image/png")};preview=${window.__previewDrawn===true};elements=${window.__previewElements||0};photo=${!!photoState.bitmap};poster=${posterImageSource(!!photoState.bitmap)};drc=${lastReport.drc?"ok":"missing"};spacing=${spacing};impedance=${IMPEDANCE_PRESETS["4layer_1.6mm"]?"ok":"missing"}`;
+    const dfa=lastReport.board&&lastReport.board.dfa||{}, qf=quoteFacts(lastReport);
+    const kicadProbe=`(kicad_pcb (version 20231120) (layer "44" "Edge.Cuts" user) (gr_rect (start 0 0) (end 2 1) (stroke (width 0.1) (type default)) (fill none) (layer "Edge.Cuts")))`;
+    let kicadStatus="fail"; try { const kb=parseKicadPCB(kicadProbe); kicadStatus=kb&&kb.outline&&kb.outline.length?"ok":"fail"; } catch {}
+    const shareStatus=decodeShareSummary(encodeShareSummary(shareSummaryFromReport(lastReport)))?"ok":"fail";
+    const pwaStatus=document.querySelector('link[rel="manifest"]') && /manifest\.webmanifest$/i.test(document.querySelector('link[rel="manifest"]').getAttribute("href")||"") ? "ok" : "fail";
+    document.body.dataset.autotest=`score=${lastReport.score};png=${url.length};pngok=${url.startsWith("data:image/png")};preview=${window.__previewDrawn===true};elements=${window.__previewElements||0};photo=${!!photoState.bitmap};poster=${posterImageSource(!!photoState.bitmap)};drc=${lastReport.drc?"ok":"missing"};spacing=${spacing};profile=${lastReport.profile?.name||activeProfile().name};dfa=${(dfa.collisions||[]).length},${(dfa.cpl_overlaps||[]).length},${(dfa.tombstone||[]).length};quote=${qf.area===null?"unknown":qf.area};impedance=${IMPEDANCE_PRESETS["4layer_1.6mm"]?"ok":"missing"};view=${preview?.side||"top"};mask=${preview?.maskColor||"green"};finish=${preview?.finish||"ENIG"};drillchart=${drillChartRows(lastReport).length};markers=${preview?.issueLocations?.length||0};kicad=${kicadStatus};pwa=${pwaStatus};share=${shareStatus}`;
     if(findQ) document.body.dataset.autotest += `;find=${findQ};selected=${preview&&preview.selected?preview.selected.size:0}`;
   }
   runAutotest().catch(e=>{ document.body.dataset.autotest=`error=${String(e.message||e)}`; });
 }
 if (typeof module !== "undefined")
-  module.exports = {parseZip, runChecks, identifyLayer, parseGerber, parseDrill,
+  module.exports = {parseZip, runChecks, identifyLayer, parseGerber, parseKicadPCB, parseDrill,
                     sampleFiles, tableObjects, mapCols, drawBoard,
                     outlineLoop, boardBBox, freePrototypeEligibility,
                     componentClassify, estimateCost, crc32, makeStoreZip,
                     panelizeBrowser, panelGerber, panelDrill, silkPadOverlaps, runGeometryDrc,
-                    isPhotoFile, posterImageSource};
+                    measurePoints, mirrorPoint, drillChartRows, findingLocations,
+                    isPhotoFile, posterImageSource, encodeShareSummary,
+                    decodeShareSummary, shareSummaryFromReport, encodeShare, decodeShare};
 </script>
 </body>
 </html>

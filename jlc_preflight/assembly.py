@@ -7,6 +7,7 @@ an input file to fail validation.
 """
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter
 from typing import Any
@@ -19,6 +20,20 @@ COMPONENT_TYPES = (
     "electrolytic", "led", "crystal", "usb", "header", "button",
     "sensor", "generic",
 )
+
+# Nominal body dimensions used by DFA rectangle checks.  These are visual
+# package-size references, separate from courtyard and land-pattern rules.
+# Values are millimetres and are intentionally approximate.
+PACKAGE_SIZE_TABLE = {
+    "0402": (1.0, 0.5), "0603": (1.6, 0.8), "0805": (2.0, 1.25),
+    "1206": (3.2, 1.6), "qfn32": (5.0, 5.0), "qfn48": (7.0, 7.0),
+    "sot23": (3.0, 1.75), "sot223": (6.5, 3.5), "usb-c": (9.0, 7.5),
+}
+
+# DFA geometry is advisory. Keep placement pair generation bounded on large
+# CPL files and disclose when the candidate list is sampled.
+_DFA_GRID_CELL = 2.0
+_DFA_MAX_CANDIDATE_PAIRS = 200_000
 
 # Community-maintained JLC/KiCad-CPL orientation hints.  Values are
 # suggestions only and are intentionally conservative.  They describe the
@@ -261,6 +276,226 @@ def _rows_from_cpl(cpl: Any) -> list[dict[str, str]]:
     return list(getattr(cpl, "placements", None) or [])
 
 
+def _number(value: Any) -> float | None:
+    """Best-effort number conversion used by the advisory DFA checks."""
+    if value is None:
+        return None
+    try:
+        text = str(value).strip().replace("mm", "").replace(",", "")
+        return float(text) if text else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _field(row: dict[str, Any], *names: str) -> Any:
+    """Read a row field while accepting common CPL/BOM spellings."""
+    lowered = {str(k).strip().lower().replace(" ", "_"): v for k, v in row.items()}
+    for name in names:
+        key = name.lower().replace(" ", "_")
+        if key in lowered:
+            return lowered[key]
+    return None
+
+
+def _pad_areas(row: dict[str, Any], kind: str = "pad") -> list[float]:
+    """Extract pad/paste areas from optional enriched BOM rows.
+
+    Gerber and ordinary BOM exports do not carry pad geometry.  Integrations
+    that do provide it may use a list, a comma-separated string, or one of the
+    common singular area fields.  Missing geometry simply yields an empty
+    list, keeping this report advisory.
+    """
+    names = (f"{kind}_areas", f"{kind}_area", f"{kind}area",
+             f"{kind}_opening_area" if kind == "paste" else "")
+    value = _field(row, *[n for n in names if n])
+    if value is None and isinstance(row.get("pads"), (list, tuple)):
+        vals = []
+        for pad in row["pads"]:
+            if isinstance(pad, dict):
+                v = _field(pad, f"{kind}_area", f"{kind}area", "area")
+                n = _number(v)
+                if n is not None:
+                    vals.append(n)
+        return vals
+    if isinstance(value, (list, tuple)):
+        return [n for x in value if (n := _number(x)) is not None]
+    if isinstance(value, str) and any(sep in value for sep in (",", ";", " ")):
+        return [n for x in re.split(r"[,;\s]+", value) if (n := _number(x)) is not None]
+    n = _number(value)
+    return [n] if n is not None else []
+
+
+def _layer_key(value: Any) -> str:
+    text = str(value or "").strip().lower()
+    return "bottom" if text in {"b", "bot", "bottom", "bottomlayer", "底层", "反面"} or "bottom" in text else "top"
+
+
+def _placement_xy(row: dict[str, Any]) -> tuple[float, float] | None:
+    x = _number(_field(row, "x", "mid_x", "posx", "center_x", "ref_x"))
+    y = _number(_field(row, "y", "mid_y", "posy", "center_y", "ref_y"))
+    return (x, y) if x is not None and y is not None else None
+
+
+def dfa_checks(records: list[dict[str, Any]], *, smt_parts: int | None = None) -> dict[str, Any]:
+    """Run conservative, advisory DFA checks on BOM/CPL records.
+
+    Most standard CPL files contain only coordinates and a package name.  The
+    checks therefore use nominal package dimensions and optional enriched
+    fields (``pad_areas``, ``paste_areas``, ``silkscreen`` and ``fiducial``).
+    They report likely review items and never turn a file into a hard failure.
+    """
+    rows = list(records or [])
+    collisions: list[dict[str, Any]] = []
+    cpl_overlaps: list[dict[str, Any]] = []
+    paste_ratio: list[dict[str, Any]] = []
+    tombstones: list[dict[str, Any]] = []
+    polarity: list[dict[str, Any]] = []
+    fiducials: list[dict[str, Any]] = []
+    placed: list[tuple[dict[str, Any], float, float, float, float, str]] = []
+
+    for row in rows:
+        xy = _placement_xy(row)
+        if xy:
+            fp = str(row.get("footprint", ""))
+            size = parse_body_size(fp) or (1.0, 1.0)
+            w = _number(_field(row, "body_width", "width", "size_x", "length")) or size[0]
+            h = _number(_field(row, "body_height", "height", "size_y", "width")) or size[1]
+            # Rotation is used to obtain the axis-aligned bounding box of the
+            # nominal body rectangle.  This keeps near/collision checks
+            # conservative while still handling diagonal placements instead
+            # of treating every angle as a 90-degree swap.
+            rot = _number(_field(row, "rotation", "rot", "angle")) or 0.0
+            theta = math.radians(rot % 180.0)
+            c, s = abs(math.cos(theta)), abs(math.sin(theta))
+            w, h = w * c + h * s, w * s + h * c
+            placed.append((row, xy[0], xy[1], max(0.01, w), max(0.01, h), _layer_key(_field(row, "layer", "side"))))
+        pad = _pad_areas(row, "pad")
+        paste = _pad_areas(row, "paste")
+        if not paste:
+            paste = _pad_areas(row, "paste_opening")
+        if pad and paste:
+            pa, ps = sum(pad), sum(paste)
+            ratio = ps / pa if pa > 0 else None
+            if ratio is not None and (ratio < 0.5 or ratio > 1.3):
+                paste_ratio.append({"designator": str(row.get("designator", "")),
+                                    "ratio": round(ratio, 3), "pad_area": round(pa, 4),
+                                    "paste_area": round(ps, 4), "severity": "warning"})
+        kind = classify_footprint(str(row.get("footprint", "")), str(row.get("value", "")), str(row.get("designator", "")))
+        if kind in {"resistor", "capacitor", "inductor"}:
+            if len(pad) == 2:
+                lo, hi = min(pad), max(pad)
+                if hi > 0 and (hi - lo) / hi > 0.30:
+                    tombstones.append({"designator": str(row.get("designator", "")), "pad_areas": pad,
+                                       "reason": "两焊盘面积差超过30%，存在立碑风险", "severity": "warning"})
+            if len(paste) == 2:
+                lo, hi = min(paste), max(paste)
+                if hi > 0 and (hi - lo) / hi > 0.30:
+                    tombstones.append({"designator": str(row.get("designator", "")), "paste_areas": paste,
+                                       "reason": "两侧锡膏面积不对称，存在立碑风险", "severity": "warning"})
+        des = str(row.get("designator", ""))
+        blob = " ".join(str(row.get(k, "")) for k in ("footprint", "value", "designator", "package"))
+        is_fid = bool(re.search(r"fiducial|fid|光学定位", blob, re.I)) or bool(re.match(r"^fid", des, re.I)) or bool(_field(row, "fiducial", "fiducial_like", "optical_mark"))
+        if is_fid:
+            fiducials.append({"designator": des, "x": _placement_xy(row)[0] if _placement_xy(row) else None,
+                              "y": _placement_xy(row)[1] if _placement_xy(row) else None})
+        polarized = (kind in {"led", "electrolytic", "qfn", "qfp", "soic", "sot", "sensor", "usb"} or
+                     re.match(r"^[dD]\d", des) is not None or re.match(r"^[uU]\d", des) is not None or
+                     bool(re.search(r"(?:diode|zener|tvs|electrolytic|tantalum|polar|发光|二极管|电解|钽)", blob, re.I)))
+        if polarized:
+            marker = _field(row, "silkscreen", "silk", "polarity_mark", "polarity", "marker", "mark")
+            if not (marker is True or marker == 1) and (
+                    not marker or not re.search(
+                        r"[+·•.1]|dot|plus|mark|阴极|正|负", str(marker), re.I)):
+                polarity.append({"designator": des, "reason": "未从输入中找到附近极性/1脚丝印标记（近似）", "severity": "warning"})
+
+    # Nominal body rectangles on each side.  A near pair is retained even if
+    # dimensions are unknown, while actual rectangle overlap is reported as a
+    # stronger collision warning.
+    placement_buckets: dict[tuple[int, int], list[int]] = {}
+    broad: list[int] = []
+    for i, (_row, x, y, w, h, _layer) in enumerate(placed):
+        r = max(w, h) / 2 + 0.3
+        ix0, iy0 = math.floor((x - r) / _DFA_GRID_CELL), math.floor((y - r) / _DFA_GRID_CELL)
+        ix1, iy1 = math.floor((x + r) / _DFA_GRID_CELL), math.floor((y + r) / _DFA_GRID_CELL)
+        span = (ix1 - ix0 + 1) * (iy1 - iy0 + 1)
+        if span > 10_000:
+            broad.append(i)
+            continue
+        for ix in range(ix0, ix1 + 1):
+            for iy in range(iy0, iy1 + 1):
+                placement_buckets.setdefault((ix, iy), []).append(i)
+    candidate_pairs: list[tuple[int, int]] = []
+    seen_pairs: set[tuple[int, int]] = set()
+    sampled = False
+    for values in placement_buckets.values():
+        for ai, i in enumerate(values):
+            for j in values[ai + 1:]:
+                pair = (i, j) if i < j else (j, i)
+                if pair in seen_pairs:
+                    continue
+                seen_pairs.add(pair)
+                candidate_pairs.append(pair)
+                if len(candidate_pairs) >= _DFA_MAX_CANDIDATE_PAIRS:
+                    sampled = True
+                    break
+            if sampled:
+                break
+        if sampled:
+            break
+    if not sampled:
+        for i in broad:
+            for j in range(len(placed)):
+                if i == j:
+                    continue
+                pair = (i, j) if i < j else (j, i)
+                if pair in seen_pairs:
+                    continue
+                seen_pairs.add(pair)
+                candidate_pairs.append(pair)
+                if len(candidate_pairs) >= _DFA_MAX_CANDIDATE_PAIRS:
+                    sampled = True
+                    break
+            if sampled:
+                break
+    for i, j in candidate_pairs:
+        a, ax, ay, aw, ah, al = placed[i]
+        b, bx, by, bw, bh, bl = placed[j]
+        if al != bl:
+            continue
+        dx, dy = abs(ax - bx), abs(ay - by)
+        gapx, gapy = dx - (aw + bw) / 2, dy - (ah + bh) / 2
+        if gapx < 0 and gapy < 0 or 0 <= max(gapx, gapy) < 0.3:
+            collisions.append({"a": str(a.get("designator", "")), "b": str(b.get("designator", "")),
+                               "layer": al, "gap_mm": round(max(gapx, gapy), 3),
+                               "overlap": bool(gapx < 0 and gapy < 0), "severity": "warning"})
+        if dx < 0.1 and dy < 0.1:
+            cpl_overlaps.append({"a": str(a.get("designator", "")), "b": str(b.get("designator", "")),
+                                 "layer": al, "distance_mm": round((dx * dx + dy * dy) ** 0.5, 4),
+                                 "severity": "warning"})
+    # SMT placement count excludes obvious through-hole headers and fixtures.
+    if smt_parts is None:
+        smt_parts = sum(1 for r in rows if classify_footprint(
+            str(r.get("footprint", "")), str(r.get("value", "")),
+            str(r.get("designator", ""))) not in {"header"})
+    fiducial_warning = bool(smt_parts and len(fiducials) < 2)
+    return {"collisions": collisions, "component_collisions": collisions,
+            "cpl_overlaps": cpl_overlaps, "paste_aperture": paste_ratio,
+            "paste_ratio": paste_ratio, "tombstone": tombstones,
+            "tombstone_risk": tombstones, "fiducials": fiducials,
+            "fiducial_warning": fiducial_warning, "polarity": polarity,
+            "warnings": len(collisions) + len(cpl_overlaps) + len(paste_ratio) + len(tombstones) + len(polarity) + int(fiducial_warning),
+            "sampled": sampled,
+            "candidate_pair_cap": _DFA_MAX_CANDIDATE_PAIRS,
+            "sampling_disclosure": (f"DFA 几何采样上限 {_DFA_MAX_CANDIDATE_PAIRS} 对，已抽样。"
+                                    if sampled else "采用空间网格筛选 DFA 候选对。"),
+            "disclaimer": "DFA 结果为基于CPL/BOM和标称封装尺寸的近似预警，需在贴片预览与设计工具中复核"}
+
+
+# Naming aliases used by integrations and the CLI's terminology.
+analyze_dfa = dfa_checks
+run_dfa_checks = dfa_checks
+
+
 def component_statistics(bom: Any = None, cpl: Any = None) -> dict[str, Any]:
     """Join BOM metadata to placements and return counts for a CLI report."""
     bmap = _rows_from_bom(bom)
@@ -272,7 +507,10 @@ def component_statistics(bom: Any = None, cpl: Any = None) -> dict[str, Any]:
             b = bmap.get(des, {})
             fp = b.get("footprint", "") or p.get("footprint", "")
             value = b.get("value", "") or p.get("value", "")
-            records.append({"designator": des, "type": classify_footprint(fp, value, des),
+            merged = dict(b)
+            merged.update(p)
+            records.append({**merged, "designator": des,
+                            "type": classify_footprint(fp, value, des),
                             "footprint": fp, "value": value,
                             "layer": p.get("layer", ""), "rotation": p.get("rotation", p.get("rot", ""))})
     else:
@@ -311,11 +549,19 @@ def component_statistics(bom: Any = None, cpl: Any = None) -> dict[str, Any]:
     recommendations = orientation_recommendations(records)
     bottom = sum(1 for r in records if str(r.get("layer", "")).lower() in
                  ("b", "bot", "bottom", "底层", "反面") or "bottom" in str(r.get("layer", "")).lower())
+    dfa = dfa_checks(records, smt_parts=sum(1 for r in records
+                                            if r.get("type") not in {"header"}))
     return {"total": len(records), "placed": len(placements), "bottom": bottom,
             "counts": {k: counts.get(k, 0) for k in COMPONENT_TYPES if counts.get(k, 0)},
             "records": records, "orientation_risks": orientation_risks,
             "orientation_recommendations": recommendations,
-            "polarized": orientation_risks}
+            "polarized": orientation_risks, "dfa": dfa,
+            # Flat aliases keep lightweight JSON consumers from having to
+            # know the nested report shape introduced in v1.4.
+            "collisions": dfa["collisions"], "cpl_overlaps": dfa["cpl_overlaps"],
+            "paste_ratio": dfa["paste_ratio"], "tombstone": dfa["tombstone"],
+            "fiducials": dfa["fiducials"], "fiducial_warning": dfa["fiducial_warning"],
+            "polarity_warnings": dfa["polarity"]}
 
 
 def estimate_price(board_size_mm: tuple[float, float] | list[float] | None,
@@ -380,6 +626,74 @@ def estimate_price(board_size_mm: tuple[float, float] | list[float] | None,
             "disclaimer": disclaimer,
             "smt_note": "SMT 另有工程、开机和点数费用，无法仅凭 Gerber 准确估算，以报价为准。",
             "tips": tips}
+
+
+def quote_facts(board_size_mm=None, layer_count=None, drill=None,
+                assembly=None, surface_finish="OSP", thickness_mm=1.6):
+    """Return copyable, arithmetic-only quote facts.
+
+    Values describe the parsed design and selected options. They are not a
+    supplier quotation. ``area_cm2`` is computed from mm coordinates and
+    placement counts classify obvious headers as THT while keeping other CPL
+    parts in the SMT bucket.
+    """
+    size = None
+    area = None
+    try:
+        if board_size_mm is not None and len(board_size_mm) >= 2:
+            w, h = float(board_size_mm[0]), float(board_size_mm[1])
+            if w > 0 and h > 0:
+                size = [round(w, 2), round(h, 2)]
+                area = round(w * h / 100.0, 4)
+    except (TypeError, ValueError, IndexError):
+        pass
+    holes = 0
+    min_hole = None
+    if drill is not None:
+        if isinstance(drill, dict):
+            holes = int(drill.get("holes", drill.get("hole_count", 0)) or 0)
+            min_hole = drill.get("min_mm", drill.get(
+                "min_hole_mm", drill.get("min_hole", drill.get("min_diameter"))))
+        else:
+            holes = int(getattr(drill, "hole_count", 0) or 0)
+            min_hole = getattr(drill, "min_diameter", None)
+    try:
+        min_hole = round(float(min_hole), 4) if min_hole is not None else None
+    except (TypeError, ValueError):
+        min_hole = None
+    records = []
+    if isinstance(assembly, dict):
+        records = list(assembly.get("records", []) or assembly.get("placements", []) or [])
+    smd = 0
+    tht = 0
+    for row in records:
+        kind = str(row.get("type", "")).lower()
+        if kind in {"header", "connector", "socket", "testpoint", "mounting",
+                    "tht", "through_hole"} or \
+                any(token in str(row.get("footprint", "")).lower()
+                    for token in ("through", "thru", "mounting")):
+            tht += 1
+        else:
+            smd += 1
+    try:
+        layers = int(layer_count) if layer_count is not None else None
+    except (TypeError, ValueError):
+        layers = None
+    try:
+        thickness = float(thickness_mm)
+    except (TypeError, ValueError):
+        thickness = 1.6
+    return {"size_mm": size, "width_mm": size[0] if size else None,
+            "height_mm": size[1] if size else None, "area_cm2": area,
+            "layers": layers, "layer_count": layers, "holes": holes, "hole_count": holes,
+            "min_hole_mm": min_hole, "min_hole": min_hole,
+            "smd": smd, "smd_count": smd, "tht": tht, "tht_count": tht,
+            "surface_finish": str(surface_finish or "OSP"),
+            "thickness_mm": thickness,
+            "disclaimer": "仅为解析事实与本地选项，不是厂商实时报价，以当前下单页为准。"}
+
+
+quote_facts_summary = quote_facts
 
 
 # Friendly aliases for callers that use the terminology from the UI.

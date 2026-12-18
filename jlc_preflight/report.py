@@ -46,6 +46,14 @@ def render_text(report: Report) -> str:
             note = f"（{it['note']}）" if it.get("note") else ""
             lines.append(f"- {it['item']}：{it['value']}{note}")
         lines.append("")
+    if report.stencil:
+        card = report.stencil
+        layers_s = ",".join(k for k, v in card.get("paste_layers", {}).items() if v) or "未检测到"
+        lines.extend(["钢网信息卡：", f"    钢网层：{layers_s}",
+                      f"    开口数量约：{card.get('aperture_count_approx', 0)} 个",
+                      f"    建议钢框：{card.get('suggested_frame', '未知')}",
+                      f"    {card.get('half_etch_note', '')}",
+                      f"    {card.get('disclaimer', '')}", ""])
     if report.free_prototype:
         fp = report.free_prototype
         status = {True: "在尺寸/层数范围内", False: "超出尺寸/层数范围", None: "无法判断"}.get(
@@ -80,13 +88,13 @@ def render_text(report: Report) -> str:
                 lines.append(f"    {key}：{measured} mm · 限值 {limit} mm · {status}{where}")
         if report.drc.get("sampled"):
             lines.append("    " + report.drc.get("sampling_disclosure", "几何结果已采样。"))
-        lines.append("    阻焊桥 sliver 未纳入，铺铜与走线间隙按设计间隙单独处理或跳过。")
+        lines.append("    阻焊桥 sliver 仅按阻焊开窗包络近似检查，区域膨胀与真实网络未建模；请以 EDA DRC 复核。")
         lines.append("")
         risks = report.assembly.get("orientation_risks", [])
         if risks:
             lines.append("贴片方向风险清单（请在嘉立创 SMT 预览逐项核对）")
             for item in risks:
-                lines.append(f"    ⚠ {item.get('designator', '')}：{item.get('reason', '')}")
+                lines.append(f"    提醒 {item.get('designator', '')}：{item.get('reason', '')}")
             lines.append("    不自动修改旋转角度；极性/1脚方向需以封装和 SMT 预览为准。")
             lines.append("")
         suggestions = report.assembly.get("orientation_recommendations", [])
@@ -113,6 +121,14 @@ def render_text(report: Report) -> str:
             lines.append("    " + pe["smt_note"])
         if pe.get("tips"):
             lines.append("    省钱建议：" + "；".join(str(t) for t in pe["tips"]))
+        lines.append("")
+    if report.quote_facts:
+        q = report.quote_facts
+        size = q.get("size_mm")
+        lines.append("报价事实（解析值，非厂商报价）")
+        lines.append(f"    尺寸：{size[0]}×{size[1]} mm；面积：{q.get('area_cm2', '未识别')} cm²；层数：{q.get('layers', '未识别')}")
+        lines.append(f"    孔数：{q.get('holes', 0)}；最小孔：{q.get('min_hole_mm', '未识别')} mm；SMT：{q.get('smd', 0)}；THT：{q.get('tht', 0)}")
+        lines.append(f"    表面处理：{q.get('surface_finish', 'OSP')}；板厚：{q.get('thickness_mm', 1.6)} mm。以厂商下单页为准。")
         lines.append("")
     if report.bom and report.bom.missing_lcsc_links:
         lines.append("缺立创编号：搜索参考（仅打开链接，不会自动下单）")
@@ -215,7 +231,7 @@ def render_html(report: Report) -> str:
         risks = report.assembly.get("orientation_risks", [])
         if risks:
             risk_html = '<h4>贴片方向风险清单（在嘉立创 SMT 预览核对）</h4><ul>' + ''.join(
-                f'<li>⚠ {html.escape(str(x.get("designator", "")))}：{html.escape(str(x.get("reason", "")))}</li>' for x in risks
+                f'<li>提醒 {html.escape(str(x.get("designator", "")))}：{html.escape(str(x.get("reason", "")))}</li>' for x in risks
             ) + '</ul><div class="note">不自动修改旋转角度，极性/1脚方向需以封装和 SMT 预览为准。</div>'
         assembly_html = f'<div class="checklist"><h3>贴片元件统计</h3><div>{bits}</div>{risk_html}</div>'
     direction_html = ""
@@ -242,7 +258,7 @@ def render_html(report: Report) -> str:
                               + '</td><td>' + html.escape(str(value.get("position", "—"))) + '</td></tr>')
         drc_note = report.drc.get("sampling_disclosure", "采用 0.5mm 空间网格搜索并排除连通分量；区域填充未纳入统计。")
         drc_html = ('<div class="checklist"><h3>DFM 几何实测（advisory）</h3>'
-                    '<div class="note">' + html.escape(str(drc_note)) + ' 阻焊桥 sliver 未检查。</div>'
+                    '<div class="note">' + html.escape(str(drc_note)) + ' 阻焊桥 sliver 仅按开窗包络近似检查，请以 EDA DRC 复核。</div>'
                     '<table><tr><td>项目</td><td>实测 mm</td><td>JLC 参考 mm</td><td>结果</td><td>位置</td></tr>'
                     + ''.join(rows_m) + '</table></div>') if rows_m else ""
     silk_html = ""
@@ -261,6 +277,26 @@ def render_html(report: Report) -> str:
             price_html = ('<div class="checklist"><h3>费用估算（粗略区间）</h3><table>'
                           + ''.join(rows_p) + '</table>'
                           + f'<div class="note">{html.escape(pe.get("disclaimer", ""))}。{html.escape(pe.get("smt_note", ""))}</div></div>')
+    quote_html = ""
+    if report.quote_facts:
+        q = report.quote_facts
+        size = q.get("size_mm")
+        size_text = f"{size[0]} × {size[1]} mm" if size else "未识别"
+        quote_html = (f'<div class="checklist"><h3>报价事实卡</h3><table>'
+                      f'<tr><td>尺寸/面积</td><td>{html.escape(size_text)} · {html.escape(str(q.get("area_cm2", "未识别")))} cm²</td></tr>'
+                      f'<tr><td>层数/孔数</td><td>{html.escape(str(q.get("layers", "未识别")))} · {q.get("holes", 0)} 个 · 最小孔 {html.escape(str(q.get("min_hole_mm", "未识别")))} mm</td></tr>'
+                      f'<tr><td>器件</td><td>SMT {q.get("smd", 0)} · THT {q.get("tht", 0)}</td></tr>'
+                      f'<tr><td>选项</td><td>{html.escape(str(q.get("surface_finish", "OSP")))} · {html.escape(str(q.get("thickness_mm", 1.6)))} mm</td></tr>'
+                      '</table><div class="note">仅为解析事实，不是厂商实时报价。</div></div>')
+    stencil_html = ""
+    if report.stencil:
+        card = report.stencil
+        layers_s = ",".join(k for k, v in card.get("paste_layers", {}).items() if v) or "未检测到"
+        stencil_html = (f'<div class="checklist"><h3>钢网信息卡</h3><table>'
+                        f'<tr><td>钢网层</td><td>{html.escape(layers_s)}</td></tr>'
+                        f'<tr><td>开口数量</td><td>约 {card.get("aperture_count_approx", 0)} 个</td></tr>'
+                        f'<tr><td>建议钢框</td><td>{html.escape(str(card.get("suggested_frame", "未知")))}</td></tr>'
+                        f'</table><div class="note">{html.escape(card.get("half_etch_note", ""))} {html.escape(card.get("disclaimer", ""))}</div></div>')
     bom_html = ""
     if report.bom and report.bom.missing_lcsc_links:
         links = "".join(
@@ -279,7 +315,7 @@ def render_html(report: Report) -> str:
         f'<div class="meta">{html.escape(report.source)} · '
         f"{' · '.join(meta)}</div>\n"
         f"<ul>{''.join(rows)}</ul>\n"
-        f"{checklist_html}{bom_html}{free_html}{assembly_html}{direction_html}{drc_html}{silk_html}{price_html}\n"
+        f"{checklist_html}{stencil_html}{bom_html}{free_html}{assembly_html}{direction_html}{drc_html}{silk_html}{price_html}{quote_html}\n"
         '<div class="foot">jlc-preflight 本地生成 · 文件未上传任何服务器 · '
         "非嘉立创官方工具，最终以嘉立创工程审核为准。</div>\n"
         "</div></body></html>"

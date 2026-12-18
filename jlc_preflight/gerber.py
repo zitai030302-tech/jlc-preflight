@@ -14,7 +14,7 @@ TOP_CU, BOT_CU, INNER_CU = "top_copper", "bottom_copper", "inner_copper"
 TOP_MASK, BOT_MASK = "top_mask", "bottom_mask"
 TOP_SILK, BOT_SILK = "top_silk", "bottom_silk"
 TOP_PASTE, BOT_PASTE = "top_paste", "bottom_paste"
-OUTLINE, DRILL, OTHER = "outline", "drill", "other"
+OUTLINE, DRILL, OTHER, IGNORE = "outline", "drill", "other", "ignore"
 
 LAYER_LABELS = {
     TOP_CU: "顶层铜箔", BOT_CU: "底层铜箔", INNER_CU: "内层铜箔",
@@ -22,6 +22,7 @@ LAYER_LABELS = {
     TOP_SILK: "顶层丝印", BOT_SILK: "底层丝印",
     TOP_PASTE: "顶层钢网", BOT_PASTE: "底层钢网",
     OUTLINE: "板框/外形", DRILL: "钻孔", OTHER: "未识别",
+    IGNORE: "忽略",
 }
 
 _EXT_MAP = {

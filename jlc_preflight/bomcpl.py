@@ -7,6 +7,7 @@ import re
 import zipfile
 from urllib.parse import quote
 from dataclasses import dataclass, field
+from collections import defaultdict
 from xml.etree import ElementTree
 
 
@@ -209,6 +210,10 @@ class BomInfo:
     # is made by the checker.  Keeping the value/package pair lets the report
     # offer a useful one-click reference for students.
     missing_lcsc_links: list[dict[str, str]] = field(default_factory=list)
+    # LCSC numbers are validated conservatively as C followed by digits.
+    invalid_lcsc: list[dict[str, str]] = field(default_factory=list)
+    # Rows sharing value + footprint can often be merged in a cleaned BOM.
+    merge_suggestions: list[dict[str, object]] = field(default_factory=list)
     # Normalised BOM metadata used by placement statistics.
     components: list[dict[str, str]] = field(default_factory=list)
 
@@ -231,6 +236,40 @@ class CplInfo:
     placements: list[dict[str, str]] = field(default_factory=list)
 
 
+def is_valid_lcsc_code(value: object) -> bool:
+    """Return whether *value* is a canonical LCSC code such as ``C12345``.
+
+    Blank values are treated as missing, therefore return ``False``.  The
+    checker never contacts LCSC and does not attempt to verify that a code
+    exists in the catalogue.
+    """
+    return bool(re.fullmatch(r"C\d+", str(value or "").strip(), re.I))
+
+
+def parse_lcsc_code(value: object) -> str | None:
+    """Normalize a user-entered LCSC code, returning ``None`` when invalid."""
+    text = str(value or "").strip().upper()
+    return text if re.fullmatch(r"C\d+", text) else None
+
+
+# Compatibility aliases useful to integrations and the browser mirror.
+validate_lcsc_code = is_valid_lcsc_code
+valid_lcsc_code = is_valid_lcsc_code
+
+
+def lcsc_search_url(keyword: str) -> str:
+    """Build a local-only reference link for a missing LCSC number."""
+    return "https://so.szlcsc.com/global.html?k=" + quote(str(keyword or ""), safe="")
+
+
+def _is_dnp_row(blob: str, designators: list[str], quantity: int) -> bool:
+    """Recognise common do-not-populate markers in a BOM row."""
+    text = str(blob or "").lower()
+    return bool(designators and (
+        quantity == 0 or re.search(r"\bdnp\b|(?:^|[^a-z])n/?c(?:$|[^a-z])|不贴|空贴|不装|不焊|不安装|do\s*not\s*populate", text)
+    ))
+
+
 def parse_bom(filename: str, data: bytes) -> BomInfo:
     rows = read_table(filename, data)
     info = BomInfo(filename=filename, rows=len(rows))
@@ -238,45 +277,90 @@ def parse_bom(filename: str, data: bytes) -> BomInfo:
         return info
     info.columns = map_columns(list(rows[0].keys()))
     seen: dict[str, int] = {}
+    grouped: dict[tuple[str, str], dict[str, object]] = {}
     for r in rows:
         des = split_designators(r.get(info.columns.get("designator", ""), ""))
         qty_raw = r.get(info.columns.get("quantity", ""), "")
         try:
             qty = int(float(qty_raw)) if qty_raw else len(des)
-        except ValueError:
+        except (ValueError, TypeError):
             qty = len(des)
-        blob = " ".join(r.values()).lower()
-        if des and (qty == 0 or "dnp" in blob or "不贴" in blob
-                    or "空贴" in blob):
+        blob = " ".join(str(v) for v in r.values()).lower()
+        value = r.get(info.columns.get("value", ""), "").strip() if "value" in info.columns else ""
+        footprint = r.get(info.columns.get("footprint", ""), "").strip() if "footprint" in info.columns else ""
+        lcsc = r.get(info.columns.get("lcsc", ""), "").strip() if "lcsc" in info.columns else ""
+        if _is_dnp_row(blob, des, qty):
             info.dnp_rows += 1
             continue
         info.designators.extend(des)
         for d in des:
             seen[d] = seen.get(d, 0) + 1
         info.total_qty += qty
-        value = r.get(info.columns.get("value", ""), "").strip() if "value" in info.columns else ""
-        footprint = r.get(info.columns.get("footprint", ""), "").strip() if "footprint" in info.columns else ""
-        lcsc = r.get(info.columns.get("lcsc", ""), "").strip() if "lcsc" in info.columns else ""
+        if des and qty != len(des):
+            info.qty_mismatch.append(f"{','.join(des[:6])} 数量列={qty} 但位号 {len(des)} 个")
         for d in des:
             info.components.append({"designator": d, "value": value,
                                     "footprint": footprint, "lcsc": lcsc,
                                     "quantity": str(qty)})
-        if des and qty != len(des):
-            info.qty_mismatch.append(
-                f"{','.join(des[:4])} 数量列={qty} 但位号 {len(des)} 个")
-        if des and not lcsc.strip():
+        if lcsc and not is_valid_lcsc_code(lcsc):
+            info.invalid_lcsc.append({"designator": ",".join(des), "value": value, "code": lcsc})
+        if des and not lcsc:
             label = value or ",".join(des[:3])
             info.missing_lcsc.append(label)
-            # Search links are deliberately reference-only.  The report never
-            # scrapes or uploads BOM content.
             keyword = " ".join(p for p in (value, footprint) if p).strip() or label
-            info.missing_lcsc_links.append({
-                "label": label,
-                "keyword": keyword,
-                "url": "https://so.szlcsc.com/global.html?k=" + quote(keyword, safe=""),
-            })
+            info.missing_lcsc_links.append({"label": label, "keyword": keyword,
+                                            "url": lcsc_search_url(keyword)})
+        key = (value.strip().lower(), footprint.strip().lower())
+        if des and key != ("", ""):
+            g = grouped.setdefault(key, {"value": value, "footprint": footprint,
+                                         "designators": [], "quantity": 0,
+                                         "lcsc_codes": []})
+            g["designators"].extend(des)
+            g["quantity"] = int(g["quantity"]) + max(qty, len(des))
+            if lcsc and lcsc not in g["lcsc_codes"]:
+                g["lcsc_codes"].append(lcsc)
     info.duplicates = sorted(d for d, n in seen.items() if n > 1)
+    info.merge_suggestions = [{**g, "designators": list(dict.fromkeys(g["designators"]))}
+                              for g in grouped.values() if len(set(g["designators"])) > 1]
     return info
+
+
+def cleaned_bom_csv(source: BomInfo | list[dict[str, object]], *, encoding: str = "utf-8-sig") -> str:
+    """Return a cleaned, merged BOM CSV without DNP rows."""
+    if isinstance(source, BomInfo):
+        records = list(source.components)
+    else:
+        records = list(source or [])
+    groups: dict[tuple[str, str, str], dict[str, object]] = {}
+    for row in records:
+        blob = " ".join(str(v) for v in row.values()).lower()
+        des = str(row.get("designator", row.get("Designator", ""))).strip()
+        if not des or re.search(r"\bdnp\b|(?:^|[^a-z])n/?c(?:$|[^a-z])|不贴|空贴|不装|不焊", blob):
+            continue
+        value = str(row.get("value", row.get("Value", "")) or "").strip()
+        footprint = str(row.get("footprint", row.get("Footprint", "")) or "").strip()
+        lcsc = str(row.get("lcsc", row.get("LCSC Part #", "")) or "").strip()
+        key = (value.lower(), footprint.lower(), lcsc.upper())
+        group = groups.setdefault(key, {"designators": [], "value": value,
+                                        "footprint": footprint, "lcsc": lcsc,
+                                        "quantity": 0})
+        designators = split_designators(des)
+        group["designators"].extend(designators)
+        try:
+            q = int(float(str(row.get("quantity", row.get("Quantity", "")) or "")))
+        except (TypeError, ValueError):
+            q = len(designators)
+        group["quantity"] = int(group["quantity"]) + max(q, len(designators))
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(("Designator", "Quantity", "Value", "Footprint", "LCSC Part #"))
+    for group in groups.values():
+        des = list(dict.fromkeys(group["designators"]))
+        writer.writerow((",".join(des), len(des), group["value"], group["footprint"], group["lcsc"]))
+    return out.getvalue()
+
+
+export_cleaned_bom_csv = cleaned_bom_csv
 
 
 def parse_cpl(filename: str, data: bytes) -> CplInfo:
