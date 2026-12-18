@@ -20,6 +20,93 @@ COMPONENT_TYPES = (
     "sensor", "generic",
 )
 
+# Community-maintained JLC/KiCad-CPL orientation hints.  Values are
+# suggestions only and are intentionally conservative.  They describe the
+# extra angle commonly needed when a footprint's pin-1/polarity marking does
+# not match the JLC SMT library convention.
+ORIENTATION_RULES = (
+    ("sot-23", (r"sot[-_ ]?23",), 180, "SOT-23 引脚/丝印方向常与贴片库定义相差 180°", "medium"),
+    ("sot-223", (r"sot[-_ ]?223",), 180, "SOT-223 大焊盘与 1 脚方向需核对", "medium"),
+    ("qfn", (r"\bqfn\b", r"\bdfn\b", r"\blga\b"), 0, "QFN/DFN 依 1 脚圆点核对，经验角度 0°", "low"),
+    ("qfp", (r"\bqfp\b", r"\blqfp\b", r"\btqfp\b"), 0, "QFP 依 1 脚标记核对，经验角度 0°", "low"),
+    ("soic", (r"\bsoic?\b", r"\bsop\b", r"\bssop\b"), 0, "SOIC 缺口/圆点方向需核对，经验角度 0°", "low"),
+    ("usb", (r"usb", r"type[-_ ]?c", r"micro[-_ ]?usb"), 0, "USB 外壳与引脚编号方向需核对", "low"),
+    ("led", (r"\bled\b", r"发光", r"指示灯"), 180, "LED 阴极标记与库方向常需核对", "medium"),
+    ("diode", (r"diode", r"二极管", r"zener", r"tvs", r"esd"), 180, "二极管阴极线方向需核对", "medium"),
+    ("electrolytic", (r"electrolytic", r"电解", r"tantalum", r"钽"), 180, "电解/钽电容正负标记需核对", "medium"),
+    ("crystal", (r"crystal", r"xtal", r"晶振"), 0, "晶振无极性但焊盘编号需核对", "low"),
+)
+# Public alias used by lightweight integrations that only need to inspect the
+# community table without running a full report.
+ORIENTATION_TABLE = ORIENTATION_RULES
+
+
+def orientation_recommendation(designator: str = "", footprint: str = "",
+                               value: str = "", rotation: object = None) -> dict[str, object] | None:
+    """Return a review-only SMT direction suggestion for one placement.
+
+    The table is a community heuristic, never an automatic correction.  The
+    caller should display ``confidence`` and ask the user to verify each part
+    in the JLC SMT preview.
+    """
+    blob = " ".join(_norm(x) for x in (designator, footprint, value) if x)
+    for package, patterns, angle, reason, confidence in ORIENTATION_RULES:
+        if any(re.search(p, blob, re.I) for p in patterns) or (
+                package in ("led", "diode") and re.match(r"^d\d", _norm(designator))):
+            try:
+                current = float(rotation) if rotation is not None and str(rotation).strip() else 0.0
+            except (TypeError, ValueError):
+                current = 0.0
+            return {"designator": str(designator), "footprint": str(footprint),
+                    "value": str(value), "package": package,
+                    "current_angle": current, "suggested_angle": (current + angle) % 360,
+                    "suggested_rotation": (current + angle) % 360,
+                    "angle_offset": angle, "confidence": confidence,
+                    "reason": reason,
+                    "disclaimer": "社区经验值，必须在嘉立创 SMT 预览逐个确认"}
+    if re.match(r"^d\d", _norm(designator)):
+        try:
+            current = float(rotation) if rotation is not None and str(rotation).strip() else 0.0
+        except (TypeError, ValueError):
+            current = 0.0
+        return {"designator": str(designator), "footprint": str(footprint), "value": str(value),
+                "package": "diode", "current_angle": current,
+                "suggested_angle": (current + 180) % 360, "suggested_rotation": (current + 180) % 360,
+                "angle_offset": 180, "confidence": "low",
+                "reason": "D 位号通常为二极管/LED，阴极方向需核对",
+                "disclaimer": "社区经验值，必须在嘉立创 SMT 预览逐个确认"}
+    return None
+
+
+def orientation_recommendations(records: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Build a stable list of orientation review suggestions."""
+    out = []
+    for row in records:
+        item = orientation_recommendation(row.get("designator", ""),
+                                          row.get("footprint", ""),
+                                          row.get("value", ""),
+                                          row.get("rotation"))
+        if item:
+            out.append(item)
+    return out
+
+
+def orientation_csv(records: list[dict[str, object]] | dict[str, object]) -> str:
+    """Serialize review suggestions for an order package CSV."""
+    import csv
+    import io
+    if isinstance(records, dict):
+        records = records.get("records", [])
+    rows = orientation_recommendations(list(records))
+    buf = io.StringIO()
+    buf.write("# 免责声明：社区经验值，必须在嘉立创 SMT 预览逐个确认，绝不自动修改原 CPL\n")
+    w = csv.writer(buf)
+    w.writerow(("Designator", "Footprint", "CurrentAngle", "SuggestedAngle", "Offset", "Confidence", "Reason"))
+    for r in rows:
+        w.writerow((r["designator"], r["footprint"], r["current_angle"],
+                    r["suggested_angle"], r["angle_offset"], r["confidence"], r["reason"]))
+    return buf.getvalue()
+
 # Order matters.  A package such as ``LED_0603`` must be an LED rather than a
 # resistor, and ``USB-C-16P`` must be recognised before the generic header
 # patterns below it.
@@ -187,13 +274,13 @@ def component_statistics(bom: Any = None, cpl: Any = None) -> dict[str, Any]:
             value = b.get("value", "") or p.get("value", "")
             records.append({"designator": des, "type": classify_footprint(fp, value, des),
                             "footprint": fp, "value": value,
-                            "layer": p.get("layer", "")})
+                            "layer": p.get("layer", ""), "rotation": p.get("rotation", p.get("rot", ""))})
     else:
         for des, b in bmap.items():
             records.append({"designator": des, "type": classify_footprint(
                 b.get("footprint", ""), b.get("value", ""), des),
                 "footprint": b.get("footprint", ""), "value": b.get("value", ""),
-                "layer": ""})
+                "layer": "", "rotation": ""})
     # Orientation is deliberately a review list. A Gerber/CPL export does
     # not contain enough information to rotate a part safely, so only flag
     # references that should be checked in the SMT preview.
@@ -221,11 +308,13 @@ def component_statistics(bom: Any = None, cpl: Any = None) -> dict[str, Any]:
         else:
             r["orientation_risk"] = False
     counts = Counter(r["type"] for r in records)
+    recommendations = orientation_recommendations(records)
     bottom = sum(1 for r in records if str(r.get("layer", "")).lower() in
                  ("b", "bot", "bottom", "底层", "反面") or "bottom" in str(r.get("layer", "")).lower())
     return {"total": len(records), "placed": len(placements), "bottom": bottom,
             "counts": {k: counts.get(k, 0) for k in COMPONENT_TYPES if counts.get(k, 0)},
             "records": records, "orientation_risks": orientation_risks,
+            "orientation_recommendations": recommendations,
             "polarized": orientation_risks}
 
 

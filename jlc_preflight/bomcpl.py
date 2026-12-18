@@ -153,6 +153,42 @@ def map_columns(headers: list[str]) -> dict[str, str]:
     return mapping
 
 
+def detect_table_kind(filename: str, data: bytes) -> str | None:
+    """Best-effort identify a BOM or CPL table from name and headers.
+
+    Order archives frequently contain files exported with generic names such
+    as ``components.csv`` or ``positions.csv``.  Relying on the basename alone
+    silently drops those files from checks and revision diffs, so use the
+    normalized header map as a fallback.  The function deliberately returns
+    ``None`` for ordinary CSV/text files without a designator column.
+    """
+    low = filename.lower()
+    ext = low.rsplit(".", 1)[-1] if "." in low else ""
+    if ext not in {"csv", "xlsx", "txt", "pos"}:
+        return None
+    if any(k in low for k in ("bom", "物料")):
+        return "bom"
+    if any(k in low for k in ("cpl", "pick", "place", "pos", "坐标", "贴片", "placement")):
+        return "cpl"
+    try:
+        rows = read_table(filename, data)
+        if not rows:
+            return None
+        cols = map_columns(list(rows[0].keys()))
+    except Exception:
+        return None
+    if "designator" not in cols:
+        return None
+    # Coordinates, layer and rotation are characteristic of pick-and-place.
+    if any(k in cols for k in ("x", "y", "layer", "rotation")):
+        return "cpl"
+    # BOMs generally have at least one part metadata column.  Treat a table
+    # with only a designator column as unknown to avoid swallowing notes.
+    if any(k in cols for k in ("value", "footprint", "lcsc", "quantity")):
+        return "bom"
+    return None
+
+
 def split_designators(cell: str) -> list[str]:
     parts = re.split(r"[,;、\s]+", cell.strip())
     return [p for p in parts if p]

@@ -147,6 +147,66 @@ APERTURES = "\n".join([
     "%ADD24R,1.000X0.600*%",   # crystal pad
 ])
 
+# The synthetic board is also used as a spacing regression fixture.  Its
+# copper fixture uses sparse reference routes so the good board has a clear
+# measured pass while the broken board can add one known 0.05 mm defect.
+APERTURES_SAFE = "\n".join([
+    "%ADD10C,0.200*%",
+    "%ADD11C,1.000*%",
+    "%ADD12C,0.450*%",
+    "%ADD13R,0.900X0.450*%",
+    "%ADD14R,0.450X0.900*%",
+    "%ADD15R,1.000X0.900*%",
+    "%ADD16C,1.700*%",
+    "%ADD17C,4.200*%",
+    "%ADD18R,3.400X3.400*%",
+    "%ADD20C,0.350*%",
+    "%ADD21C,0.600*%",
+    "%ADD22R,1.800X1.200*%",
+    "%ADD23R,0.700X0.300*%",
+    "%ADD24R,1.000X0.600*%",
+    "%ADD30C,0.500*%",
+])
+
+
+def _top_copper_spacing_fixture():
+    """Compact copper geometry used by the spacing regression samples."""
+    body = _region([(1.2, 1.2), (48.8, 1.2), (48.8, 38.8), (1.2, 38.8)])
+    body += _path([(1.5, 1.5), (48.5, 1.5)], ap=10)
+    body += _path([(1.5, 1.5), (1.5, 38.5)], ap=10)
+    body += _flashes(HEADER, ap=16)
+    body += _flashes(MOUNT, ap=17)
+    body += _flashes(QFN_T + QFN_B, ap=13)
+    body += _flashes(QFN_L + QFN_R, ap=14)
+    body += _flashes([(16, 20)], ap=18)
+    body += _flashes(RC_PADS, ap=15)
+    body += _flashes(SENSOR_PADS + SENSOR_AUX, ap=15)
+    body += _flashes(LED_ROW + BUTTON_PADS, ap=15)
+    body += _flashes(USB_CC, ap=15)
+    body += _flashes(USB_FINE, ap=23)
+    body += _flashes(USB_SHELL, ap=22)
+    body += _flashes(CRYSTAL_PADS + CRYSTAL_LOAD, ap=24)
+    body += _flashes(TESTPOINTS, ap=11)
+    body += _flashes(FIDUCIALS, ap=11)
+    body += _flashes(VIAS, ap=12)
+    return body
+
+
+def _bottom_copper_spacing_fixture():
+    body = _region([(1.2, 1.2), (48.8, 1.2), (48.8, 38.8), (1.2, 38.8)])
+    body += _path([(1.5, 38.5), (48.5, 38.5)], ap=10)
+    body += _path([(48.5, 1.5), (48.5, 38.5)], ap=10)
+    body += _flashes(HEADER, ap=16)
+    body += _flashes(MOUNT, ap=17)
+    body += _flashes(VIAS, ap=12)
+    body += _flashes(LED_ROW + BUTTON_PADS, ap=15)
+    body += _flashes(SENSOR_PADS + SENSOR_AUX, ap=15)
+    body += _flashes([(33.15, 12), (34.85, 12)], ap=15)
+    body += _flashes(TESTPOINTS, ap=11)
+    body += _flashes(USB_FINE, ap=23)
+    body += _flashes(USB_SHELL, ap=22)
+    return body
+
 
 def _top_copper():
     body = []
@@ -388,11 +448,17 @@ def _top_silk():
 
 def board_files(broken: bool = False) -> dict[str, str]:
     silk_ap = "%ADD10C,0.150*%\n%ADD11C,0.600*%"
+    top_cu_body = _top_copper_spacing_fixture()
+    if broken:
+        # One deliberately isolated 0.05 mm copper gap for DRC regression.
+        # The bad sample retains its original four hard failures and adds this
+        # advisory-only geometry defect.
+        top_cu_body += _flashes([(25.0, 5.0), (25.55, 5.0)], 30)
     files = {
         "sample-TopLayer.GTL": _gerber(
-            "Copper,L1,Top", _top_copper(), APERTURES),
+            "Copper,L1,Top", top_cu_body, APERTURES_SAFE),
         "sample-BottomLayer.GBL": _gerber(
-            "Copper,L2,Bot", _bottom_copper(), APERTURES),
+            "Copper,L2,Bot", _bottom_copper_spacing_fixture(), APERTURES_SAFE),
         "sample-TopSolderMask.GTS": _gerber(
             "Soldermask,Top",
             _flashes(HEADER, 16) + _flashes(QFN_T + QFN_B, 13)

@@ -2,7 +2,7 @@
 
 面向国内大学生和研究生的 Gerber 下单前检查工具。将课程作业、电赛或毕设的压缩包拖入网页，即可查看板子预览、检查图层与板框、核对钻孔和线宽，并对 BOM 与坐标文件做交叉检查。报告以 0–100 分呈现，区分必改项和警告，并为每条问题说明原因、修改方式和验证步骤。
 
-v1.0.0 保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊盘粗检、贴片方向风险清单和下单包等功能。网页和 CLI 都在本地运行，报告舞台展示用户数据生成的裸板 Gerber 预览，也支持添加用户自己的板子照片或 EDA 3D 截图作为实物图。照片只在浏览器本地处理，不会上传；找位号和问题位置只在 Gerber 预览中高亮。拼板结果必须在嘉立创预览确认，V-cut 需要满足直线贯穿切割规则，异形板按包围盒处理。
+v1.1.0 保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊盘粗检、贴片方向风险清单和下单包等功能。网页和 CLI 都在本地运行，报告舞台展示用户数据生成的裸板 Gerber 预览，也支持添加用户自己的板子照片或 EDA 3D 截图作为实物图。照片只在浏览器本地处理，不会上传；找位号和问题位置只在 Gerber 预览中高亮。拼板结果必须在嘉立创预览确认，V-cut 需要满足直线贯穿切割规则，异形板按包围盒处理。
 
 **隐私优先：文件不上传任何服务器。** 网页版是一个单文件 HTML，断网双击就能用；CLI 版使用 Python 标准库，无第三方依赖。
 
@@ -10,7 +10,7 @@ v1.0.0 保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊�
 
 ## 更新记录
 
-- **v1.0.0**：移除合成器件渲染，报告舞台改为裸板 Gerber 预览；新增本地用户照片上传、实物图视图、旋转/缩放/平移和带用户照片的海报导出。找位号仍在 Gerber 预览中使用。
+- **v1.1.0**：加入保守几何 DRC、CPL 方向修正建议、工艺边/工具孔/光学点/连接桥拼板选项、参考阻抗计算器和 Gerber 版本 diff。方向建议来自社区经验表，原 CPL 不会改写。
 - **v0.9.0**：网页视觉设计与报告层级更新；保留原有检查、预览、拼板、找位号和下单包功能。
 
 ## 它查什么
@@ -28,6 +28,9 @@ v1.0.0 保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊�
 | CPL 坐标 | 位号/坐标/角度/层四要素；顶底层分布；缺角度；坐标跑出板框提醒（常见原点/单位错误） |
 | BOM×CPL | 两边位号互查：坐标有 BOM 没有（必改）、BOM 有坐标没有（警告） |
 | DFM 粗检 | 顶/底层丝印与铜箔焊盘的保守几何重叠提示，位置在预览标记 |
+| 几何 DRC（advisory） | 同层走线/焊盘间距、焊盘环宽、孔边到铜的近似实测，显示位置和采样披露；不影响分数 |
+| SMT 方向建议 | SOT-23/SOT-223、QFN/QFP、SOIC、USB、LED、二极管、电解、晶振等经验角度和置信度 |
+| 工程工具 | 工艺边、3.2mm NPTH 工具孔、1mm 铜光学点/2mm 阻焊窗、邮票孔连接桥；参考叠层阻抗和版本 diff |
 | 实用工具 | 自动拼板、焊接找位号、按值+封装分组的焊接清单、极性/IC 方向风险 |
 | 学生下单提示 | 免费打样尺寸/层数范围、优惠券提醒、SMT/手焊建议、5 片打样备件提示；缺立创编号给出立创商城搜索参考 |
 
@@ -71,6 +74,9 @@ python -m jlc_preflight check your-board.zip
 python -m jlc_preflight check your-board.zip --bom bom.csv --cpl cpl.csv
 python -m jlc_preflight check ./gerber-folder --html report.html
 python -m jlc_preflight panel your-board.zip --panel 2x2 --panel-gap 2 --panel-style mousebite -o panel.zip
+python -m jlc_preflight panel your-board.zip --panel 2x2 --panel-rails --panel-tool-holes --panel-fiducials -o panel-rails.zip
+python -m jlc_preflight impedance --stackup 4layer_1.6mm --width 0.2 --target 50
+python -m jlc_preflight diff old.zip new.zip --json
 python -m jlc_preflight check your-board.zip --json   # 适合脚本/CI，有必改项时退出码为 1
 python -m jlc_preflight check your-board.zip --bom bom.csv --cpl cpl.csv --pack order-package.zip
 ```
@@ -102,7 +108,13 @@ python -m jlc_preflight check examples/sample_broken.zip \
 - 最小板尺寸 3×3mm；最大约 560×460mm（HDI）
 - 丝印线宽 ≥0.15mm、字高 ≥1mm（当前只做丝印压焊盘保守粗检，线宽/字高仍未自动测量）
 
-注意：最细走线是按铜箔层最小圆形光圈的**估算**，区域填充、矩形光圈画的线测不到；板子尺寸按坐标范围推算，含线宽近似；**板子预览是近似 Gerber 几何渲染**（弧线按端点连线、光圈宏按外形框近似、元素超过约 6 万个时抽样；照片视图只是用户图片展示，不参与几何对齐），**铜到边/孔到边按板框包围盒估算**（异形板为近似值），所以这两项只给警告不给必改。费用区间同样是粗略估算，实际价格、SMT 贴装费和优惠券以嘉立创下单页实时报价及工程审核为准。它是下单前的快速体检，不替代 DFM 和工程审核。
+注意：最细走线是按铜箔层最小圆形光圈的**估算**，区域填充、矩形光圈画的线测不到；板子尺寸按坐标范围推算，含线宽近似；**板子预览是近似 Gerber 几何渲染**（弧线按端点连线、光圈宏按外形框近似、元素超过约 6 万个时抽样；照片视图只是用户图片展示，不参与几何对齐），**铜到边/孔到边按板框包围盒估算**（异形板为近似值）。几何 DRC 使用约 1mm 网格、0.5mm 搜索半径和去重后的候选对，边缘距离不超过 0.001mm 的相接图形会合并为同一连通分量，间距统计排除这些分量。候选对超过 200 万时才会采样并披露原因，0.5mm 半径内没有独立图形对时返回未测状态。铺铜区域与走线的设计间隙单独跳过，阻焊桥 sliver 当前不做。所有新 DRC 项目都是 advisory，不扣分。实际价格、SMT 贴装费和优惠券以嘉立创下单页实时报价及工程审核为准。它是下单前的快速体检，不替代 EDA DRC、阻抗计算器和嘉立创工程审核。
+
+贴片方向 CSV 是社区经验表，不是嘉立创官方数据。角度建议和置信度只用于建立核对清单，必须在嘉立创 SMT 预览逐个确认，工具不会直接旋转或覆盖原 CPL。
+
+阻抗卡使用 IPC-2141 风格微带线和边耦合差分近似，叠层中的介质厚度、Er 和铜厚都是公开常见参考值。它支持 50Ω 单端和 90/100Ω 差分的线宽反推，不能代替嘉立创阻抗计算器、实际压合叠层或下单页确认。
+
+版本 diff 只在本机读取两个 ZIP 的元数据，比较层数、板框尺寸、钻孔数量和孔径分布，并按位号比较 BOM/CPL 的增删和值变化。它不做 Gerber 像素或完整拓扑差异判定，图形变化仍需在 EDA 或 CAM 预览中复核。
 
 拼板限制也要提前说清楚：矩形板按板框尺寸阵列，异形板使用包围盒，邮票孔桥和 V-cut 线只是生成建议，嘉立创可能收拼板费且免费打样券通常不适用。V-cut 必须满足板厂的直线贯穿切割规则。生成 ZIP 后务必在嘉立创预览确认。
 
@@ -149,7 +161,7 @@ python -m unittest discover -s tests -v
 
 ## English
 
-**jlc-preflight v1.0.0** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
+**jlc-preflight v1.1.0** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
 Drop in your Gerber zip (plus optional BOM / pick-and-place CSV) and get a rendered
 a Gerber bare-board preview (with problem holes circled in red) and an optional user-provided board photo plus a 0–100 report card: layer
 completeness, board outline, drill sizes, minimum trace width estimate,

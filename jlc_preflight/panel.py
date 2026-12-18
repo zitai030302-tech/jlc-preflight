@@ -1,4 +1,4 @@
-"""Local Gerber panelization helpers for jlc-preflight v1.0.0.
+"""Local Gerber panelization helpers for jlc-preflight v1.1.0.
 
 The panelizer intentionally works on the simplified geometry retained by the
 preflight parser.  It is suitable for rectangular student boards and emits a
@@ -30,6 +30,10 @@ class PanelResult:
     warnings: list[str]
     drill_holes: int
     layer_files: list[str]
+    rails: bool = False
+    tool_holes: int = 0
+    fiducials: int = 0
+    tab_width_mm: float = 0.1
 
     @property
     def zip_bytes(self) -> bytes:
@@ -90,7 +94,7 @@ def _write_layer(name: str, file_function: str,
         elif g[0] == "region":
             aps.append(("C", 0.1, 0.1))
     amap, defs = _aperture_defs(aps)
-    out = ["G04 jlc-preflight panel v1.0.0*%",
+    out = ["G04 jlc-preflight panel v1.1.0*%",
            "%TF.GenerationSoftware,jlc-preflight*%",
            f"%TF.FileFunction,{file_function}*%",
            "%FSLAX46Y46*%", "%MOMM*%"]
@@ -140,7 +144,7 @@ def _write_layer(name: str, file_function: str,
 
 def _outline_geoms(width: float, height: float, cols: int, rows: int,
                    board_w: float, board_h: float, gap: float,
-                   style: str) -> tuple[list[tuple], list[tuple[float, float, float]]]:
+                   style: str, tab_width: float = 0.1) -> tuple[list[tuple], list[tuple[float, float, float]]]:
     geoms: list[tuple] = []
     tabs: list[tuple[float, float, float]] = []
     if style == "vcut":
@@ -192,7 +196,8 @@ def _outline_geoms(width: float, height: float, cols: int, rows: int,
                 y0 = r * (board_h + gap) + board_h / 2
                 # A narrow closed bridge contour keeps endpoint parity valid
                 # for CAM outline checkers while visually connecting edges.
-                ylo, yhi = y0 - 0.05, y0 + 0.05
+                half = max(0.05, float(tab_width) / 2)
+                ylo, yhi = y0 - half, y0 + half
                 geoms.extend([("seg", x, ylo, x + gap, ylo, 0.1),
                               ("seg", x + gap, ylo, x + gap, yhi, 0.1),
                               ("seg", x + gap, yhi, x, yhi, 0.1),
@@ -204,7 +209,8 @@ def _outline_geoms(width: float, height: float, cols: int, rows: int,
             for c in range(cols):
                 y = (r + 1) * board_h + r * gap
                 x0 = c * (board_w + gap) + board_w / 2
-                xlo, xhi = x0 - 0.05, x0 + 0.05
+                half = max(0.05, float(tab_width) / 2)
+                xlo, xhi = x0 - half, x0 + half
                 geoms.extend([("seg", xlo, y, xlo, y + gap, 0.1),
                               ("seg", xlo, y + gap, xhi, y + gap, 0.1),
                               ("seg", xhi, y + gap, xhi, y, 0.1),
@@ -254,7 +260,9 @@ def _read_source(source) -> tuple[list[G.GerberInfo], list[DrillInfo]]:
 
 
 def _panelize_impl(source, cols: int, rows: int, gap_mm: float = 2.0,
-                   style: str = "mousebite") -> PanelResult:
+                   style: str = "mousebite", rails: bool = False,
+                   tool_holes: bool = False, fiducials: bool = False,
+                   tab_width_mm: float = 0.1) -> PanelResult:
     """Panelize a Gerber archive/folder or parsed ``GerberInfo`` list.
 
     Board coordinates are normalized to the outline bounding-box origin. A
@@ -288,8 +296,11 @@ def _panelize_impl(source, cols: int, rows: int, gap_mm: float = 2.0,
     board_w, board_h = xmax - xmin, ymax - ymin
     if board_w <= 0 or board_h <= 0:
         raise ValueError("板框尺寸无效")
-    width = cols * board_w + (cols - 1) * gap_mm
-    height = rows * board_h + (rows - 1) * gap_mm
+    core_width = cols * board_w + (cols - 1) * gap_mm
+    core_height = rows * board_h + (rows - 1) * gap_mm
+    rail = 5.0 if rails else 0.0
+    width = core_width + 2 * rail
+    height = core_height + 2 * rail
     warnings = ["拼板后免费打样券通常不适用，可能收拼板费，以嘉立创下单页为准。",
                 "生成后务必在嘉立创预览确认。"]
     if outline and outline.geometry:
@@ -314,8 +325,8 @@ def _panelize_impl(source, cols: int, rows: int, gap_mm: float = 2.0,
             typ = item[0]
             for r in range(rows):
                 for c in range(cols):
-                    ox = c * (board_w + gap_mm) - xmin
-                    oy = r * (board_h + gap_mm) - ymin
+                    ox = rail + c * (board_w + gap_mm) - xmin
+                    oy = rail + r * (board_h + gap_mm) - ymin
                     if typ == "seg":
                         _, x1, y1, x2, y2, w = item
                         layer_geoms[key].append(("seg", x1 + ox, y1 + oy,
@@ -325,20 +336,77 @@ def _panelize_impl(source, cols: int, rows: int, gap_mm: float = 2.0,
                         layer_geoms[key].append(("flash", x + ox, y + oy, w, h, shape))
                     elif typ == "region":
                         layer_geoms[key].append(("region", tuple((x + ox, y + oy) for x, y in item[1])))
-    outline_items, tab_holes = _outline_geoms(width, height, cols, rows,
-                                               board_w, board_h, gap_mm, style)
+    # Generate the panel profile in board coordinates, translate it onto the
+    # rails, then add the true outer rectangle around the complete panel.
+    outline_items, tab_holes = _outline_geoms(core_width, core_height, cols, rows,
+                                               board_w, board_h, gap_mm, style, tab_width_mm)
+    if rail:
+        shifted = []
+        for g in outline_items:
+            if g[0] == "seg":
+                shifted.append(("seg", g[1] + rail, g[2] + rail, g[3] + rail, g[4] + rail, g[5]))
+            elif g[0] == "flash":
+                shifted.append(("flash", g[1] + rail, g[2] + rail, g[3], g[4], g[5]))
+            elif g[0] == "region":
+                shifted.append(("region", tuple((x + rail, y + rail) for x, y in g[1])))
+            else:
+                shifted.append(g)
+        outline_items = shifted
+        tab_holes = [(x + rail, y + rail, d) for x, y, d in tab_holes]
+    # Always carry the outside manufacturing boundary.  For no rails this is
+    # already present in _outline_geoms, while rails need the larger contour.
+    if rail:
+        outline_items[:0] = [("seg", 0, 0, width, 0, 0.1),
+                             ("seg", width, 0, width, height, 0.1),
+                             ("seg", width, height, 0, height, 0.1),
+                             ("seg", 0, height, 0, 0, 0.1)]
     layer_geoms[G.OUTLINE] = outline_items
     layer_names[G.OUTLINE] = "outline"
+    if rail:
+        # Put a visible rail boundary on the top legend layer as well as the
+        # mechanical profile.  This makes the 5 mm processing edge apparent
+        # in a CAM preview and keeps the panel archive self-describing.
+        silk = layer_geoms.setdefault(G.TOP_SILK, [])
+        inset = 1.0
+        silk.extend([
+            ("seg", inset, inset, width - inset, inset, 0.1),
+            ("seg", width - inset, inset, width - inset, height - inset, 0.1),
+            ("seg", width - inset, height - inset, inset, height - inset, 0.1),
+            ("seg", inset, height - inset, inset, inset, 0.1),
+        ])
     # Merge and transform drill holes, preserving distinct diameters.
     all_holes: list[tuple[float, float, float]] = []
     for d in drills:
         for x, y, dia in d.holes:
             for r in range(rows):
                 for c in range(cols):
-                    ox = c * (board_w + gap_mm) - xmin
-                    oy = r * (board_h + gap_mm) - ymin
+                    ox = rail + c * (board_w + gap_mm) - xmin
+                    oy = rail + r * (board_h + gap_mm) - ymin
                     all_holes.append((x + ox, y + oy, dia or 0.3))
     all_holes.extend(tab_holes)
+    tool_count = 0
+    if tool_holes:
+        # Four 3.2 mm NPTH tools, 2.5 mm in from each rail corner.
+        inset = 2.5
+        all_holes.extend([(inset, inset, 3.2), (width - inset, inset, 3.2),
+                          (width - inset, height - inset, 3.2),
+                          (inset, height - inset, 3.2)])
+        tool_count = 4
+    fid_count = 0
+    if fiducials:
+        # Fiducials are placed on the rail area, one per corner when rails are
+        # enabled.  Copper pad is 1 mm, soldermask opening is 2 mm.
+        pts = [(rail / 2, rail / 2), (width - rail / 2, rail / 2),
+               (rail / 2, height - rail / 2), (width - rail / 2, height - rail / 2)] if rail else [(2.0, 2.0), (width - 2.0, height - 2.0)]
+        for x, y in pts:
+            layer_geoms.setdefault(G.TOP_CU, []).append(("flash", x, y, 1.0, 1.0, "C"))
+            layer_geoms.setdefault(G.TOP_MASK, []).append(("flash", x, y, 2.0, 2.0, "C"))
+            layer_geoms.setdefault(G.TOP_SILK, []).extend([
+                ("seg", x - 1.2, y - 1.2, x + 1.2, y - 1.2, 0.1),
+                ("seg", x + 1.2, y - 1.2, x + 1.2, y + 1.2, 0.1),
+                ("seg", x + 1.2, y + 1.2, x - 1.2, y + 1.2, 0.1),
+                ("seg", x - 1.2, y + 1.2, x - 1.2, y - 1.2, 0.1)])
+            fid_count += 1
     # Emit zip members with descriptive names and one canonical layer per kind.
     output = io.BytesIO()
     layer_files: list[str] = []
@@ -364,7 +432,7 @@ def _panelize_impl(source, cols: int, rows: int, gap_mm: float = 2.0,
                 key = round(dia, 6)
                 if key not in tool_by_dia:
                     tool_by_dia[key] = len(tool_by_dia) + 1
-            lines = ["M48", ";FILE_FORMAT=4:3", "; Generated by jlc-preflight v1.0.0", "METRIC,TZ"]
+            lines = ["M48", ";FILE_FORMAT=4:3", "; Generated by jlc-preflight v1.1.0", "; NPTH tool holes are included; verify drill type in JLC preview", "METRIC,TZ"]
             for dia, t in tool_by_dia.items():
                 lines.append(f"T{t:02d}C{dia:.3f}")
             lines.append("%")
@@ -376,15 +444,19 @@ def _panelize_impl(source, cols: int, rows: int, gap_mm: float = 2.0,
             zf.writestr(dname, ("\n".join(lines) + "\n").encode("ascii"))
             layer_files.append(dname)
         zf.writestr("README_拼板说明.txt", ("\n".join([
-            "jlc-preflight v1.0.0 自动拼板结果", f"阵列 {cols}×{rows}，间隙 {gap_mm:g} mm，方式 {style}",
+            "jlc-preflight v1.1.0 自动拼板结果", f"阵列 {cols}×{rows}，间隙 {gap_mm:g} mm，方式 {style}",
+            f"工艺边：{'上下左右各 5 mm' if rails else '未启用'}；工具孔：{tool_count}；光学点：{fid_count}；桥宽：{tab_width_mm:g} mm",
             *warnings, "V-cut 需要直线贯穿切割，具体规则以嘉立创下单页为准。",
         ]) + "\n").encode("utf-8"))
     return PanelResult(output.getvalue(), cols, rows, gap_mm, style,
-                       width, height, warnings, len(all_holes), layer_files)
+                       width, height, warnings, len(all_holes), layer_files,
+                       bool(rails), tool_count, fid_count, float(tab_width_mm))
 
 
 
-def panelize(source, *args, cols=None, rows=None, gap_mm=2.0, style="mousebite", drills=None, gap=None, panel_gap=None) -> PanelResult:
+def panelize(source, *args, cols=None, rows=None, gap_mm=2.0, style="mousebite", drills=None, gap=None, panel_gap=None,
+             rails=False, tool_holes=False, fiducials=False, tab_width_mm=0.1,
+             panel_rails=None, panel_tool_holes=None, panel_fiducials=None, breakaway_tab_width=None) -> PanelResult:
     """Panelize a path or analyzed objects.
 
     Accepted forms include ``panelize(path, 2, 2)``,
@@ -396,6 +468,14 @@ def panelize(source, *args, cols=None, rows=None, gap_mm=2.0, style="mousebite",
         gap_mm = gap
     if panel_gap is not None:
         gap_mm = panel_gap
+    if panel_rails is not None:
+        rails = panel_rails
+    if panel_tool_holes is not None:
+        tool_holes = panel_tool_holes
+    if panel_fiducials is not None:
+        fiducials = panel_fiducials
+    if breakaway_tab_width is not None:
+        tab_width_mm = breakaway_tab_width
     # Preserve concise positional APIs used by the CLI and library callers.
     if args:
         if isinstance(args[0], (list, tuple)):
@@ -426,12 +506,13 @@ def panelize(source, *args, cols=None, rows=None, gap_mm=2.0, style="mousebite",
         raise ValueError("cols and rows are required")
     if drills is not None:
         source = list(source) + list(drills)
-    return _panelize_impl(source, int(cols), int(rows), float(gap_mm), style)
+    return _panelize_impl(source, int(cols), int(rows), float(gap_mm), style,
+                          bool(rails), bool(tool_holes), bool(fiducials), float(tab_width_mm))
 
 def panelize_zip(source: str, output: str, cols: int, rows: int,
-                 gap_mm: float = 2.0, style: str = "mousebite") -> PanelResult:
+                 gap_mm: float = 2.0, style: str = "mousebite", **options) -> PanelResult:
     """Convenience API used by the CLI and external scripts."""
-    result = panelize(source, cols, rows, gap_mm, style)
+    result = panelize(source, cols, rows, gap_mm, style, **options)
     result.write(output)
     return result
 

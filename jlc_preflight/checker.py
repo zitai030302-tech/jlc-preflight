@@ -15,9 +15,11 @@ import zipfile
 from dataclasses import dataclass, field
 
 from . import gerber as G
-from .bomcpl import BomInfo, CplInfo, decode_bytes, parse_bom, parse_cpl
+from .bomcpl import (BomInfo, CplInfo, decode_bytes, detect_table_kind,
+                      parse_bom, parse_cpl)
 from .drill import DrillInfo, parse_drill
-from .assembly import component_statistics, estimate_price
+from .assembly import component_statistics, estimate_price, orientation_csv
+from .drc import findings_for_drc, run_drc
 
 PASS, WARN, FAIL, INFO = "pass", "warn", "fail", "info"
 DEDUCTIONS = {FAIL: 15, WARN: 5, PASS: 0, INFO: 0}
@@ -162,6 +164,11 @@ class Report:
     # Conservative geometry check for silkscreen ink crossing copper pads.
     # Kept separately so the web renderer can draw toggleable markers.
     silkscreen_over_pad: dict = field(default_factory=dict)
+    # Advisory geometry DRC metrics.  They intentionally do not affect the
+    # headline score because Gerber data has no reliable net information.
+    drc: dict = field(default_factory=dict)
+    orientation_suggestions: list[dict] = field(default_factory=list)
+    impedance: dict = field(default_factory=dict)
 
     def add(self, level: str, category: str, title: str, detail: str = "",
             fix: str = ""):
@@ -221,6 +228,9 @@ class Report:
             "polarized": (self.assembly.get("polarized", [])
                            if self.assembly else []),
             "silkscreen_over_pad": self.silkscreen_over_pad,
+            "drc": self.drc,
+            "orientation_suggestions": self.orientation_suggestions,
+            "impedance": self.impedance,
             "price_estimate": self.price_estimate,
             "bom": None if not self.bom else {
                 "filename": self.bom.filename,
@@ -326,13 +336,11 @@ def run_check(path: str, bom_path: str | None = None,
             continue
         # Gerber/Excellon are ASCII; latin-1 decode is fast and lossless here.
         head = data[:8000].decode("latin-1")
-        if lower.endswith((".csv", ".xlsx", ".txt", ".pos")) and bom_data is None and \
-                any(k in lower for k in ("bom", "物料")):
+        table_kind = detect_table_kind(base, data)
+        if table_kind == "bom" and bom_data is None:
             bom_data = (base, data)
             continue
-        if lower.endswith((".csv", ".xlsx", ".txt", ".pos")) and cpl_data is None and \
-                any(k in lower for k in ("cpl", "pick", "place", "pos",
-                                         "坐标", "贴片", "placement")):
+        if table_kind == "cpl" and cpl_data is None:
             cpl_data = (base, data)
             continue
         if G.looks_like_drill(head) or G.identify_layer(base, head) == G.DRILL:
@@ -368,6 +376,8 @@ def run_check(path: str, bom_path: str | None = None,
     jlc_eda_package = any(os.path.basename(n).lower() == "flyingprobetesting.json"
                           for n, _ in files)
     _check_drill(report, drills, jlc_eda_package=jlc_eda_package)
+    # Geometry checks are advisory and excluded from score deductions.
+    _check_geometry_drc(report, gerbers)
     if bom_data:
         try:
             report.bom = parse_bom(*bom_data)
@@ -391,10 +401,33 @@ def run_check(path: str, bom_path: str | None = None,
     report.free_prototype = free_prototype_eligibility(
         report.board_size_mm, report.layer_count)
     report.assembly = component_statistics(report.bom, report.cpl)
+    report.orientation_suggestions = report.assembly.get("orientation_recommendations", [])
     report.price_estimate = estimate_price(report.board_size_mm, report.layer_count,
                                            report.free_prototype)
     report.order_checklist = _build_order_checklist(report, gerbers)
     return report
+
+
+def _check_geometry_drc(report: Report, gerbers: list[G.GerberInfo]):
+    """Run conservative geometry checks and add advisory DFM findings.
+
+    DRC findings use category ``DFM`` which is excluded from score
+    deductions.  This preserves the v1.0 score contract while exposing the
+    measured values in text, HTML and JSON reports.
+    """
+    try:
+        report.drc = run_drc(gerbers, report.drill, report.layer_count)
+    except Exception as exc:  # malformed artwork must not break preflight
+        report.drc = {"error": f"{type(exc).__name__}: {exc}"}
+        report.add(INFO, "DFM", "几何 DRC 未完成",
+                   "Gerber 几何过于特殊，已跳过近似间距检查。请在 EDA DRC 中复核。")
+        return
+    for finding in findings_for_drc(report.drc):
+        report.add(finding["level"], "DFM", finding["title"],
+                   finding.get("detail", ""), finding.get("fix", ""))
+    if report.drc.get("sampled"):
+        report.add(INFO, "DFM", "几何 DRC 使用了采样",
+                   report.drc.get("sampling_disclosure", "结果为近似值。"))
 
 
 def write_order_package(output_path: str, source_path: str,
@@ -477,6 +510,12 @@ def write_order_package(output_path: str, source_path: str,
             ext = os.path.splitext(cpl_data[0])[1] or ".csv"
             zf.writestr("CPL_坐标文件" + ext, cpl_data[1])
             lines.append("- CPL_坐标文件" + ext)
+            # Keep the original CPL untouched and provide a separate,
+            # review-only orientation suggestion file when the experience
+            # table matched at least one placement.
+            if report.orientation_suggestions:
+                zf.writestr("CPL_方向修正建议.csv", orientation_csv(report.assembly).encode("utf-8-sig"))
+                lines.append("- CPL_方向修正建议.csv（社区经验值，须在 SMT 预览逐个确认）")
         else:
             lines.append("- 未找到 CPL（如需贴片请补充）")
         zf.writestr("下单说明.txt", "\n".join(lines) + "\n")

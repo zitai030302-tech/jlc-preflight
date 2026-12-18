@@ -61,12 +61,39 @@ def render_text(report: Report) -> str:
             lines.append("贴片元件统计：" + "、".join(
                 f"{_COMPONENT_LABELS.get(k, k)} {v}" for k, v in counts.items()))
             lines.append("")
+    if report.orientation_suggestions:
+        lines.append("CPL 方向修正建议（社区经验值，必须在嘉立创 SMT 预览逐个确认）")
+        for item in report.orientation_suggestions:
+            lines.append("    " + " · ".join(str(item.get(k, "")) for k in (
+                "designator", "suggested_angle", "confidence", "reason")))
+        lines.append("    原 CPL 不会自动修改；建议角度不是官方数据。")
+        lines.append("")
+    if report.drc:
+        lines.append("【DFM 几何实测（advisory）】")
+        for key, value in report.drc.get("metrics", {}).items():
+            if isinstance(value, dict):
+                status = value.get("status", "advisory")
+                measured = value.get("measured_mm", value.get("value", "未知"))
+                limit = value.get("limit_mm", "—")
+                pos = value.get("position")
+                where = f" @ {pos}" if pos else ""
+                lines.append(f"    {key}：{measured} mm · 限值 {limit} mm · {status}{where}")
+        if report.drc.get("sampled"):
+            lines.append("    " + report.drc.get("sampling_disclosure", "几何结果已采样。"))
+        lines.append("    阻焊桥 sliver 未纳入，铺铜与走线间隙按设计间隙单独处理或跳过。")
+        lines.append("")
         risks = report.assembly.get("orientation_risks", [])
         if risks:
             lines.append("贴片方向风险清单（请在嘉立创 SMT 预览逐项核对）")
             for item in risks:
                 lines.append(f"    ⚠ {item.get('designator', '')}：{item.get('reason', '')}")
             lines.append("    不自动修改旋转角度；极性/1脚方向需以封装和 SMT 预览为准。")
+            lines.append("")
+        suggestions = report.assembly.get("orientation_recommendations", [])
+        if suggestions:
+            lines.append("CPL 方向修正建议（社区经验值，必须在嘉立创 SMT 预览逐个确认）")
+            for item in suggestions:
+                lines.append(f"    {item.get('designator', '')}：建议角度 {item.get('suggested_angle')}°（偏移 {item.get('angle_offset')}°，置信度 {item.get('confidence')}）")
             lines.append("")
     if report.silkscreen_over_pad and report.silkscreen_over_pad.get("count"):
         n = report.silkscreen_over_pad["count"]
@@ -191,6 +218,33 @@ def render_html(report: Report) -> str:
                 f'<li>⚠ {html.escape(str(x.get("designator", "")))}：{html.escape(str(x.get("reason", "")))}</li>' for x in risks
             ) + '</ul><div class="note">不自动修改旋转角度，极性/1脚方向需以封装和 SMT 预览为准。</div>'
         assembly_html = f'<div class="checklist"><h3>贴片元件统计</h3><div>{bits}</div>{risk_html}</div>'
+    direction_html = ""
+    if report.orientation_suggestions:
+        rows_d = "".join(
+            f"<tr><td>{html.escape(str(x.get('designator','')))}</td>"
+            f"<td>{html.escape(str(x.get('suggested_angle','')))}°</td>"
+            f"<td>{html.escape(str(x.get('confidence','')))}</td>"
+            f"<td>{html.escape(str(x.get('reason','')))}</td></tr>"
+            for x in report.orientation_suggestions)
+        direction_html = ('<div class="checklist"><h3>CPL 方向修正建议</h3>'
+                          '<div class="note">社区经验值，必须在嘉立创 SMT 预览逐个确认，原 CPL 不修改。</div>'
+                          '<table><tr><td>位号</td><td>建议角度</td><td>置信度</td><td>原因</td></tr>'
+                          + rows_d + '</table></div>')
+    drc_html = ""
+    if report.drc:
+        rows_m = []
+        for key, value in report.drc.get("metrics", {}).items():
+            if isinstance(value, dict):
+                rows_m.append('<tr><td>' + html.escape(str(key)) + '</td><td>'
+                              + html.escape(str(value.get("measured_mm", value.get("value", "未知"))))
+                              + '</td><td>' + html.escape(str(value.get("limit_mm", "—")))
+                              + '</td><td>' + html.escape(str(value.get("status", "advisory")))
+                              + '</td><td>' + html.escape(str(value.get("position", "—"))) + '</td></tr>')
+        drc_note = report.drc.get("sampling_disclosure", "采用 0.5mm 空间网格搜索并排除连通分量；区域填充未纳入统计。")
+        drc_html = ('<div class="checklist"><h3>DFM 几何实测（advisory）</h3>'
+                    '<div class="note">' + html.escape(str(drc_note)) + ' 阻焊桥 sliver 未检查。</div>'
+                    '<table><tr><td>项目</td><td>实测 mm</td><td>JLC 参考 mm</td><td>结果</td><td>位置</td></tr>'
+                    + ''.join(rows_m) + '</table></div>') if rows_m else ""
     silk_html = ""
     if report.silkscreen_over_pad and report.silkscreen_over_pad.get("count"):
         silk_html = (f'<div class="checklist"><h3>丝印压焊盘粗检：约 {report.silkscreen_over_pad["count"]} 处</h3>'
@@ -225,7 +279,7 @@ def render_html(report: Report) -> str:
         f'<div class="meta">{html.escape(report.source)} · '
         f"{' · '.join(meta)}</div>\n"
         f"<ul>{''.join(rows)}</ul>\n"
-        f"{checklist_html}{bom_html}{free_html}{assembly_html}{silk_html}{price_html}\n"
+        f"{checklist_html}{bom_html}{free_html}{assembly_html}{direction_html}{drc_html}{silk_html}{price_html}\n"
         '<div class="foot">jlc-preflight 本地生成 · 文件未上传任何服务器 · '
         "非嘉立创官方工具，最终以嘉立创工程审核为准。</div>\n"
         "</div></body></html>"
