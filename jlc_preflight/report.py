@@ -60,7 +60,7 @@ def render_text(report: Report) -> str:
             fp.get("eligible"), "无法判断")
         lines.append(f"免费打样范围：{status}")
         lines.append(f"    {fp.get('hint', '')}")
-        lines.append("    规则提醒：每月 2 张券、有效期 30 天，FR-4 1–6 层、长宽均 ≤100mm，免费券表面处理为 OSP；以官网最新规则为准。")
+        lines.append("    规则提醒：每月 2 张券、有效期 30 天，FR-4 1–6 层、长宽均 ≤100mm，免费券分 OSP 券与沉金券（沉金每月限免1次、沉金面积≤整板20%）；以官网最新规则为准。")
         lines.append(f"    官方说明：{fp.get('official_url', 'https://www.jlc.com/portal/server_guide_65083.html')}")
         lines.append("")
     if report.assembly:
@@ -221,7 +221,7 @@ def render_html(report: Report) -> str:
         label = {True: "在尺寸/层数范围内", False: "超出尺寸/层数范围", None: "无法判断"}.get(eligible, "无法判断")
         free_html = (f'<div class="{cls}"><b>免费打样范围提醒：{label}</b>'
                      f'<div>{html.escape(fp.get("hint", ""))}</div>'
-                     '<div>每月 2 张券、有效期 30 天，FR-4 1–6 层、长宽均 ≤100mm，免费券表面处理为 OSP。以嘉立创官网最新规则为准。 '
+                     '<div>每月 2 张券、有效期 30 天，FR-4 1–6 层、长宽均 ≤100mm，免费券分 OSP 券与沉金券（沉金每月限免1次、沉金面积≤整板20%）。以嘉立创官网最新规则为准。 '
                      f'<a href="{html.escape(fp.get("official_url", "https://www.jlc.com/portal/server_guide_65083.html"))}">查看官方说明</a></div></div>')
     assembly_html = ""
     if report.assembly and report.assembly.get("counts"):

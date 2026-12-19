@@ -14,7 +14,7 @@ from .bomcpl import (is_valid_lcsc_code, validate_lcsc_code, parse_lcsc_code, cl
 from .stencil import stencil_info_card, suggested_frame_size, stencil_info_from_report
 from .kicad import parse_kicad_pcb, load_kicad, parse_kicad_file, parse_kicad, to_gerber_infos, export_kicad_dru, export_altium_summary
 
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 __all__ = ["Report", "run_check", "write_order_package", "free_prototype_eligibility",
            "classify_footprint", "component_statistics", "dfa_checks", "analyze_dfa", "run_dfa_checks", "PACKAGE_SIZE_TABLE", "estimate_price", "quote_facts", "quote_facts_summary",
            "orientation_recommendation", "orientation_recommendations", "orientation_csv", "ORIENTATION_RULES", "ORIENTATION_TABLE",

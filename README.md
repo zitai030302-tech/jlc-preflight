@@ -2,7 +2,7 @@
 
 面向国内大学生和研究生的 Gerber 下单前检查工具。将课程作业、电赛或毕设的压缩包拖入网页，即可查看板子预览、检查图层与板框、核对钻孔和线宽，并对 BOM 与坐标文件做交叉检查。报告以 0–100 分呈现，区分必改项和警告，并为每条问题说明原因、修改方式和验证步骤。
 
-v1.4.0 在保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊盘粗检、贴片方向风险清单和下单包的基础上，升级了裸板查看器。网页和 CLI 都在本地运行，报告舞台展示用户数据生成的裸板 Gerber 预览，也支持添加用户自己的板子照片或 EDA 3D 截图作为实物图。照片只在浏览器本地处理，不会上传；找位号和问题位置只在 Gerber 预览中高亮。拼板结果必须在嘉立创预览确认，V-cut 需要满足直线贯穿切割规则，异形板按包围盒处理。
+v1.4.1 在保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压焊盘粗检、贴片方向风险清单和下单包的基础上，升级了裸板查看器。网页和 CLI 都在本地运行，报告舞台展示用户数据生成的裸板 Gerber 预览，也支持添加用户自己的板子照片或 EDA 3D 截图作为实物图。照片只在浏览器本地处理，不会上传；找位号和问题位置只在 Gerber 预览中高亮。拼板结果必须在嘉立创预览确认，V-cut 需要满足直线贯穿切割规则，异形板按包围盒处理。
 
 **隐私优先：文件不上传任何服务器。** 网页版是一个单文件 HTML，断网双击就能用；CLI 版使用 Python 标准库，无第三方依赖。
 
@@ -10,7 +10,7 @@ v1.4.0 在保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压�
 
 ## 更新记录
 
-- **v1.4.0**：支持 KiCad `.kicad_pcb` 近似导入、KiCad/Altium 规则导出、BOM LCSC 校验与清理导出、钢网信息卡、PWA 离线壳和不含设计文件的分享摘要链接。EasyEDA JSON 本版暂不导入。
+- **v1.4.1**：支持 KiCad `.kicad_pcb` 近似导入、KiCad/Altium 规则导出、BOM LCSC 校验与清理导出、钢网信息卡、PWA 离线壳和不含设计文件的分享摘要链接。EasyEDA JSON 本版暂不导入。
 - **v1.3.0**：增加嘉立创、华秋、PCBWay 与自定义规则档案，CLI 支持 `--profile`，网页可本地保存及导入导出 JSON。新增报价事实卡（尺寸、面积、层数、孔数、SMT/THT）和表面处理/板厚选择。DFM/DFA 新增项目均为 advisory，参考值以厂商当前能力和工程审核为准。
 - **v1.3.0 DFM/DFA 深度**：增加阻焊桥 sliver、锐角/酸陷阱近似、Via-in-pad、G85 槽孔与内部切口、板边金属化孔提示，以及器件碰撞、CPL 重叠、锡膏开口比例、立碑风险、Fiducial 和极性丝印提示。真实网络、阻焊膨胀和封装 courtyard 仍需 EDA 与厂商工程审核。
 
@@ -56,7 +56,7 @@ v1.4.0 在保留自动拼板（邮票孔/V-cut）、焊接找位号、丝印压�
 
 报告会单独检查板框推算的长宽和层数是否落在免费打样的尺寸范围内：FR-4、1–6 层，长和宽都不超过 100mm。超出时会显示超出的毫米数，并提示缩小到 10cm 内。它只代表尺寸/层数范围，**不承诺免费**。嘉立创规则可能变化，表面处理、优惠券类型和账户条件要在下单页确认。
 
-按[嘉立创官网帮助页](https://www.jlc.com/portal/server_guide_65083.html)（2026-12-17 核对，以官网最新规则为准），每月有 2 张免费打样券，券有效期 30 天，免费券表面处理为 OSP。上月付费 PCB 订单少于 ¥20 时仅能使用 EDA 专用券，设计需为原生立创EDA；满足条件时才可能使用通用券。领取入口为 [嘉立创优惠券](https://www.jlc.com/coupons)。
+按[嘉立创官网帮助页](https://www.jlc.com/portal/server_guide_65083.html)（2026-12-17 核对，以官网最新规则为准），每月有 2 张免费打样券，券有效期 30 天，免费券分 OSP 券与沉金券（沉金每月限免1次、沉金面积≤整板20%）。上月付费 PCB 订单少于 ¥20 时仅能使用 EDA 专用券，设计需为原生立创EDA；满足条件时才可能使用通用券。领取入口为 [嘉立创优惠券](https://www.jlc.com/coupons)。
 
 费用卡会并列显示 5 片和 10 片两个场景。≤10×10cm 的 5 片特价按约 ¥20 量级作粗略锚点，较大板按面积给出区间（约 ¥330–350/㎡量级并可能加约 ¥20 工程费）。SMT 只提示会有开钢网、贴装点数等费用，避免虚构精确数字。页面同时建议缩小到 ≤10×10cm 争取免费券、使用每月优惠券，比较 OSP 与沉金，并提醒拼板可能影响免费券资格。所有金额均为估算，以嘉立创下单页实时报价为准。
 
@@ -186,7 +186,7 @@ python -m unittest discover -s tests -v
 
 ## English
 
-**jlc-preflight v1.4.0** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
+**jlc-preflight v1.4.1** is a local-first pre-order checker for JLCPCB （嘉立创） PCB orders.
 Drop in your Gerber zip (plus optional BOM / pick-and-place CSV) and get a rendered
 a Gerber bare-board preview (with problem holes circled in red) and an optional user-provided board photo plus a 0–100 report card: layer
 completeness, board outline, drill sizes, minimum trace width estimate,

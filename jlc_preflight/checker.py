@@ -45,7 +45,7 @@ def free_prototype_eligibility(
 
     ``eligible`` is ``True`` or ``False`` when both inputs are known and
     ``None`` when the Gerber data cannot establish the range.  This does not
-    promise a free order.  FR-4, OSP, coupon account conditions, quantity and
+    promise a free order.  FR-4, surface-finish coupon type (OSP/ENIG), coupon account conditions, quantity and
     other options still have to match the current JLC rules.
     """
     size_ok: bool | None
@@ -91,7 +91,7 @@ def free_prototype_eligibility(
     elif size_ok is True and layers_ok is True:
         eligible = True
         status = "within_range"
-        hint = "尺寸和层数在免费打样范围内，仍需在下单页确认 FR-4、OSP 与优惠券条件。"
+        hint = "尺寸和层数在免费打样范围内，仍需在下单页确认 FR-4、表面处理券种（OSP/沉金）与优惠券条件。"
     else:
         eligible = None
         status = "unknown"
@@ -1319,7 +1319,7 @@ def _build_order_checklist(report: Report,
         report.board_size_mm, report.layer_count)
     if fp.get("eligible") is True:
         put("免费打样资格（尺寸/层数）", "在范围内",
-            "≤100×100mm、1–6 层；还需 FR-4、OSP 和可用优惠券")
+            "≤100×100mm、1–6 层；还需 FR-4、表面处理券种（OSP/沉金）和可用优惠券")
     elif fp.get("eligible") is False:
         put("免费打样资格（尺寸/层数）", "超出范围",
             fp.get("hint", "缩小到 10cm 内可走免费打样；最终以官网最新规则为准"))
